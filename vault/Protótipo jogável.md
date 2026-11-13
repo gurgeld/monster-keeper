@@ -32,7 +32,3 @@ Escolher 1 de 3 raças, chocar na hora (base da raça ±10%) e treinar 52 semana
 - Arte: o monstro aparece só como texto e números.
 - Personalidade, mutação, estudo de palavras, procriação entre monstros do jogador, batalha, exploração.
 - Save.
-
-## Em aberto
-
-- A tela mostra "A" ou "E" para taxa fora de 0,5 a 1,5. A regra decidida é S e F (ver [[Stats]]). As telas do ciclo completo estão em [[Fluxo de telas]].

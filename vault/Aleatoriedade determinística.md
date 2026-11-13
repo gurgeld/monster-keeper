@@ -19,6 +19,6 @@ Decidido no mapa de design (ticket "Saves"). Ver [[Save]].
 
 **Por quê:** com um único gerador, uma mecânica nova muda a ordem e altera todos os sorteios seguintes. Com a seed por evento, um sorteio não afeta o outro.
 
-**Mudança no código:** hoje, `game.gd` usa um único gerador. Isso muda quando o save for implementado.
+**Mudança no código:** a versão 3 do protótipo usa a seed por evento em `Game` e `Egg`. Antes, `game.gd` usava um único gerador.
 
 Usado em: [[Ovo]], [[Palavra]], [[Personalidade]], [[Mutação]], [[Procriação]], [[Economia]] (troca da loja).

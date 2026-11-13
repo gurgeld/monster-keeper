@@ -37,7 +37,7 @@ Decidido no mapa de design (ticket "Rancho"). Ver [[Progressão]].
 - Para cada ovo, o jogador vê raça, preço e as letras de taxa do pai e da mãe.
 - **Preço** depende da qualidade esperada: q = média da soma das taxas dos dois pais.
   Preço = 650 + (q − 6,0) × 1250, arredondado para dezena, limitado a **400–900**.
-- O jogador compra quantos ovos quiser, se tiver dinheiro. A loja troca os ovos não comprados a cada 4 semanas. Ver [[Economia]].
+- O jogador compra quantos ovos quiser, se tiver dinheiro. A loja troca os ovos não comprados a cada 4 semanas (semanas 5, 9, 13…). Ver [[Economia]].
   *Mudança (ticket "Economia"):* antes, o jogador comprava 1 ovo. Para formar um par, ele precisa comprar mais de um.
 
 ## Em aberto
