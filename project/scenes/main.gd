@@ -15,15 +15,33 @@ const SCREENS := {
 	"game": "Jogo",
 }
 
+const EXPORT_FILE_NAME := "monster-keeper-save.json"
+
 var game: Game
+## The last week report. It goes in the save, so it shows again when the player comes back.
 var last_report := {}
+var store := SaveStore.new()
+## A message about the save, shown once on the Week screen.
+var notice := ""
+## Why the save could not open. Empty when a game is open.
+var blocked_reason := ""
+## Keeps the JavaScript callback of the file upload alive while the browser waits.
+var file_callback: JavaScriptObject
 
 @onready var content: VBoxContainer = $Margin/Content
 
 
 func _ready() -> void:
-	# The game seed is rolled with no choice by the player.
-	game = Game.new(load(RULES_PATH) as GameRules, randi())
+	var result := store.read()
+	if not result["found"]:
+		start_new_game()
+		return
+	if result["status"] != SaveFormat.Status.OK:
+		show_blocked(result["error"])
+		return
+	load_save(result["data"])
+	if result["used_backup"]:
+		notice = "O save principal estava com defeito. O jogo abriu a cópia anterior."
 	show_week()
 
 
@@ -53,6 +71,7 @@ func add_button(text: String, on_pressed: Callable, parent: Node = content) -> B
 func show_week() -> void:
 	clear_content()
 	add_label("Semana %d" % game.week, 28)
+	show_save_warnings()
 	add_label("Dinheiro: %d   Vagas: %d" % [game.money, game.slots])
 
 	if not last_report.is_empty():
@@ -77,12 +96,160 @@ func show_week() -> void:
 
 func on_advance_week() -> void:
 	last_report = game.advance_week()
+	# Save before the report shows: if the tab closes now, the report shows on return.
+	save_now()
 	show_week()
+
+
+# --- Save (vault/Save.md) ---
+
+func start_new_game() -> void:
+	# The game seed is rolled with no choice by the player.
+	game = Game.new(load(RULES_PATH) as GameRules, randi())
+	last_report = {}
+	save_now()
+	show_week()
+
+
+func load_save(data: Dictionary) -> void:
+	game = Game.from_dict(data["game"], load(RULES_PATH) as GameRules)
+	last_report = data["report"]
+
+
+## Call after each week and each immediate action. There is no save button.
+func save_now() -> void:
+	var error := store.write(SaveFormat.make(game, last_report))
+	if error != OK:
+		notice = "O jogo não conseguiu salvar (erro %d)." % error
+
+
+func show_save_warnings() -> void:
+	if not OS.is_userfs_persistent():
+		add_warning("Atenção: este navegador pode não guardar o save (ex.: aba anônima). Use Exportar na tela Jogo.")
+	if notice != "":
+		add_warning(notice)
+		notice = ""
+
+
+func add_warning(text: String) -> void:
+	var label := add_label(text)
+	label.add_theme_color_override("font_color", Color.ORANGE)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+## The save could not open: newer than the game, or invalid with no good backup.
+## The game does not change the save. The player can export it or start a new game.
+func show_blocked(reason: String) -> void:
+	blocked_reason = reason
+	clear_content()
+	add_label("Não foi possível abrir o save", 28)
+	add_warning(reason)
+	if notice != "":
+		add_warning(notice)
+		notice = ""
+	add_label("O save não foi alterado. Exporte o save para guardar uma cópia, ou comece um novo jogo.")
+	add_button("Exportar", on_export).grab_focus()
+	add_button("Novo jogo", on_new_game)
+
+
+func show_game_screen() -> void:
+	clear_content()
+	add_label(SCREENS["game"], 28)
+	show_save_warnings()
+	add_label("O jogo salva sozinho depois de cada semana e de cada ação.")
+	add_button("Novo jogo", on_new_game)
+	add_button("Exportar save", on_export)
+
+	add_label("Importar", 22)
+	if OS.has_feature("web"):
+		add_button("Importar arquivo", on_pick_file)
+	add_label("Ou cole o texto do save:")
+	var paste := TextEdit.new()
+	paste.custom_minimum_size = Vector2(0, 120)
+	content.add_child(paste)
+	add_button("Importar texto", func() -> void: on_import_text(paste.text))
+	add_button("Voltar", show_week).grab_focus()
+
+
+func on_new_game() -> void:
+	confirm("Novo jogo apaga o save atual. A partida atual não volta. Continuar?", start_new_game)
+
+
+func on_export() -> void:
+	# With no game open (blocked save), export the file as it is, without change.
+	var text := store.raw_text() if game == null \
+		else JSON.stringify(SaveFormat.make(game, last_report), "\t")
+	if OS.has_feature("web"):
+		JavaScriptBridge.download_buffer(text.to_utf8_buffer(), EXPORT_FILE_NAME, "application/json")
+	else:
+		DisplayServer.clipboard_set(text)
+		notice = "O texto do save foi copiado para a área de transferência."
+		if game == null:
+			show_blocked(blocked_reason)
+		else:
+			show_game_screen()
+
+
+## Opens the browser's file picker with an <input type="file">.
+func on_pick_file() -> void:
+	file_callback = JavaScriptBridge.create_callback(on_web_file_read)
+	JavaScriptBridge.eval("""
+		window.monsterKeeperPickSave = function (callback) {
+			const input = document.createElement('input');
+			input.type = 'file';
+			input.accept = '.json,application/json,text/plain';
+			input.onchange = function () {
+				if (input.files.length > 0) {
+					input.files[0].text().then(function (text) { callback(text); });
+				}
+			};
+			input.click();
+		};
+	""", true)
+	JavaScriptBridge.get_interface("window").monsterKeeperPickSave(file_callback)
+
+
+## Called by the browser with [file text].
+func on_web_file_read(args: Array) -> void:
+	on_import_text.call_deferred(String(args[0]))
+
+
+func on_import_text(text: String) -> void:
+	var result := SaveFormat.parse(text)
+	if result["status"] != SaveFormat.Status.OK:
+		notice = "Não foi possível importar: %s" % result["error"]
+		show_game_screen()
+		return
+	var data: Dictionary = result["data"]
+	confirm("Importar substitui o save atual pelo save da semana %d. Continuar?" % int(data["game"]["week"]),
+		func() -> void:
+			load_save(data)
+			save_now()
+			notice = "Save importado."
+			show_week())
+
+
+func confirm(text: String, on_confirmed: Callable) -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Confirmação"
+	dialog.dialog_text = text
+	dialog.dialog_autowrap = true
+	dialog.ok_button_text = "Sim"
+	dialog.cancel_button_text = "Cancelar"
+	dialog.confirmed.connect(on_confirmed)
+	dialog.visibility_changed.connect(func() -> void:
+		if not dialog.visible:
+			dialog.queue_free())
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(480, 0))
 
 
 # --- Other screens (empty for now) ---
 
 func show_screen(screen: String) -> void:
+	if screen == "game":
+		show_game_screen()
+		return
 	clear_content()
 	add_label(SCREENS[screen], 28)
 	add_label("Esta tela ainda está vazia.")
