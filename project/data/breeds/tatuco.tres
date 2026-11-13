@@ -45,6 +45,7 @@ unlock_min = 120
 
 [resource]
 script = ExtResource("1")
+id = "tatuco"
 name = "Tatuço"
 growth_rates = Array[float]([1.4, 1.0, 0.7, 0.8, 0.7, 1.4])
 initial_stats = Array[int]([80, 50, 20, 40, 25, 85])

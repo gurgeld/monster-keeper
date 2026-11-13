@@ -45,6 +45,7 @@ unlock_min = 185
 
 [resource]
 script = ExtResource("1")
+id = "runoxa"
 name = "Runoxa"
 growth_rates = Array[float]([0.8, 0.7, 1.4, 1.2, 1.0, 0.9])
 initial_stats = Array[int]([40, 25, 85, 65, 50, 35])
