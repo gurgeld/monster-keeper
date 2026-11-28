@@ -24,6 +24,7 @@
 script = ExtResource("1")
 starting_money = 1000
 starting_slots = 3
+slot_prices = Array[int]([1000, 2000, 4000])
 breeds = Array[ExtResource("2")]([ExtResource("breed_tatuco"), ExtResource("breed_vulpi"), ExtResource("breed_runoxa")])
 aspects = Array[ExtResource("3")]([ExtResource("aspect_esforcado"), ExtResource("aspect_preguicoso"), ExtResource("aspect_rebelde"), ExtResource("aspect_leal"), ExtResource("aspect_calmo"), ExtResource("aspect_ansioso"), ExtResource("aspect_robusto"), ExtResource("aspect_sensivel")])
 shop_size = 5
@@ -37,6 +38,7 @@ egg_price_per_quality = 1250.0
 egg_min_price = 400
 egg_max_price = 900
 egg_sale_share = 0.2
+old_monster_sale_share = 0.5
 incubation_weeks = 4
 word_wear = 0.75
 word_study_price = 100
