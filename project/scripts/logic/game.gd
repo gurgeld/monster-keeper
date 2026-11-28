@@ -170,6 +170,22 @@ func monster_sale_price(monster: Monster) -> int:
 	return price
 
 
+## Sells a living monster for the price of its level. The monster leaves the ranch and does not go
+## to the memorial; its entries are cancelled and the fees go back (vault/Progressão.md, Venda).
+## Returns "" on success, or the reason for the refusal.
+func sell_monster(monster_id: int) -> String:
+	var monster := monster_of(monster_id)
+	if monster == null:
+		return "Este monstro não está no rancho."
+	# The free egg must not become a source of money (vault/Progressão.md, Venda).
+	if monsters.size() == 1 and eggs.is_empty() and incubations.is_empty():
+		return "Você não pode vender o último monstro quando não tem ovo."
+	money += monster_sale_price(monster)
+	monsters.erase(monster)
+	cancel_entries_of(monster_id)
+	return ""
+
+
 func free_slots() -> int:
 	return slots - monsters.size() - incubations.size()
 
