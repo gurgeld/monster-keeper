@@ -114,6 +114,7 @@ func _initialize() -> void:
 		"test_grid_shows_phase_changes_and_death",
 		"test_death_cancels_future_entries_and_gives_the_fees_back",
 		"test_slots_cost_1000_2000_4000_and_the_7th_is_refused",
+		"test_sale_price_follows_the_level_and_is_half_when_old",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -2169,4 +2170,21 @@ func test_slots_cost_1000_2000_4000_and_the_7th_is_refused() -> bool:
 	game.money = 100000
 	check(game.next_slot_price() == -1, "there is no 7th slot to buy")
 	check(game.buy_slot() != "" and game.slots == 6 and game.money == 100000, "the 7th slot is refused")
+	return true
+
+
+func test_sale_price_follows_the_level_and_is_half_when_old() -> bool:
+	var game := game_with_monster(41)
+	var monster: Monster = game.monsters[0]
+	var prices := []
+	for level: int in [REGIONAL, NATIONAL, WORLD]:
+		monster.level = level
+		prices.append(game.monster_sale_price(monster))
+	check(prices == [100, 300, 800], "the sale price is 100, 300 and 800 by level")
+	monster.age = 110
+	check(game.monster_sale_price(monster) == 800, "the last week of the prime phase has the full price")
+	monster.age = 111
+	check(game.monster_sale_price(monster) == 400, "the old phase has half the price")
+	monster.level = REGIONAL
+	check(game.monster_sale_price(monster) == 50, "an old Regional monster sells for 50")
 	return true

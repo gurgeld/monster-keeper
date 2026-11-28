@@ -162,6 +162,14 @@ func buy_slot() -> String:
 	return ""
 
 
+## The sale price depends only on the level, and the old phase halves it (vault/Economia.md, Venda).
+func monster_sale_price(monster: Monster) -> int:
+	var price := rules.tournament_levels[monster.level].monster_sale_price
+	if rules.phase_of(monster.age) == rules.phase_last_weeks.size():
+		price = roundi(price * rules.old_monster_sale_share)
+	return price
+
+
 func free_slots() -> int:
 	return slots - monsters.size() - incubations.size()
 

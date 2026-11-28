@@ -38,6 +38,7 @@ egg_price_per_quality = 1250.0
 egg_min_price = 400
 egg_max_price = 900
 egg_sale_share = 0.2
+old_monster_sale_share = 0.5
 incubation_weeks = 4
 word_wear = 0.75
 word_study_price = 100

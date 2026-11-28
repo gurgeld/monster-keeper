@@ -27,6 +27,8 @@ extends Resource
 @export var egg_max_price: int = 900
 ## A stored egg sells for this share of its shop price.
 @export var egg_sale_share: float = 0.2
+## In the old phase, a monster sells for this share of the price of its level (vault/Economia.md, Venda).
+@export var old_monster_sale_share: float = 0.5
 
 
 @export_group("Incubation and word")
