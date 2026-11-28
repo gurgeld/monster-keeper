@@ -331,7 +331,7 @@ func start_incubation(egg_id: int, word: String) -> String:
 	if free_slots() <= 0:
 		return "Sem vaga livre: o ovo em incubação usa 1 vaga."
 	if not WordEffect.is_valid(word):
-		return "Palavra inválida: use de 3 a 7 letras, sem espaço e sem número."
+		return WordEffect.refusal_text()
 	var incubation := Incubation.new()
 	incubation.egg = eggs[index]
 	incubation.word = WordEffect.normalize(word)
@@ -364,7 +364,7 @@ func notebook_effect(word: String) -> WordEffect:
 ## Returns "" if the player can study this word now, or the reason for the refusal.
 func study_refusal(word: String) -> String:
 	if not WordEffect.is_valid(word):
-		return "Palavra inválida: use de 3 a 7 letras, sem espaço e sem número."
+		return WordEffect.refusal_text()
 	if notebook.has(WordEffect.normalize(word)):
 		return "Esta palavra já está no caderno."
 	if money < rules.word_study_price:

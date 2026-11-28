@@ -386,12 +386,12 @@ func on_sell_egg(egg_id: int) -> void:
 func show_cast_word(egg_id: int, word := "") -> void:
 	clear_content()
 	add_label("Lançar a palavra", 28)
-	add_label("Digite uma palavra de 3 a 7 letras. Ela não muda depois.")
+	add_label("Digite uma palavra de %d a %d letras. Ela não muda depois." % [WordEffect.MIN_LETTERS, WordEffect.MAX_LETTERS])
 	add_label("Dinheiro: %d" % game.money)
 	show_refusal()
 	var field := LineEdit.new()
 	field.placeholder_text = "palavra"
-	field.max_length = 7
+	field.max_length = WordEffect.MAX_LETTERS
 	field.text = word
 	content.add_child(field)
 	var preview := VBoxContainer.new()
@@ -741,7 +741,7 @@ func show_words() -> void:
 	content.add_child(row)
 	var field := LineEdit.new()
 	field.placeholder_text = "palavra"
-	field.max_length = 7
+	field.max_length = WordEffect.MAX_LETTERS
 	field.custom_minimum_size.x = 160
 	row.add_child(field)
 	var study := add_button("Estudar", func() -> void: on_study_word(field.text, show_words), row)

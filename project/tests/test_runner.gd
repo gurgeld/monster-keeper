@@ -293,6 +293,11 @@ func test_word_validation() -> bool:
 	check(not WordEffect.is_valid("ab1"), "digits are not letters")
 	check(not WordEffect.is_valid("a b c"), "spaces are not letters")
 	check(WordEffect.is_valid("Ação"), "accented letters are valid")
+	check(WordEffect.MIN_LETTERS == 3 and WordEffect.MAX_LETTERS == 7, "the screens read the word limits from WordEffect")
+	var game := game_with_eggs(5, 1)
+	check(game.start_incubation(game.eggs[0].id, "ab") == game.study_refusal("ab")
+		and WordEffect.refusal_text() == "Palavra inválida: use de 3 a 7 letras, sem espaço e sem número.",
+		"incubation and study refuse an invalid word with the same text")
 	return true
 
 
