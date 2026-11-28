@@ -143,6 +143,25 @@ func sell_egg(egg_id: int) -> String:
 	return ""
 
 
+## The price of the next slot, or -1 when the ranch has the maximum number of slots.
+func next_slot_price() -> int:
+	var index := slots - rules.starting_slots
+	return rules.slot_prices[index] if index < rules.slot_prices.size() else -1
+
+
+## Buys 1 slot. It does not use an action or a week (vault/Progressão.md, Rancho).
+## Returns "" on success, or the reason for the refusal.
+func buy_slot() -> String:
+	var price := next_slot_price()
+	if price == -1:
+		return "O rancho já tem o máximo de %d vagas." % slots
+	if money < price:
+		return "Dinheiro insuficiente: a vaga custa %d e você tem %d." % [price, money]
+	money -= price
+	slots += 1
+	return ""
+
+
 func free_slots() -> int:
 	return slots - monsters.size() - incubations.size()
 

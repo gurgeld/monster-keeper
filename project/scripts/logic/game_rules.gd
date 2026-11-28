@@ -4,6 +4,9 @@ extends Resource
 
 @export var starting_money: int = 1000
 @export var starting_slots: int = 3
+## The price of each slot after the starting ones, in order. The last one is the maximum
+## (vault/Economia.md, Vagas).
+@export var slot_prices: Array[int] = []
 @export var breeds: Array[Breed] = []
 @export var aspects: Array[Aspect] = []
 

@@ -24,6 +24,7 @@
 script = ExtResource("1")
 starting_money = 1000
 starting_slots = 3
+slot_prices = Array[int]([1000, 2000, 4000])
 breeds = Array[ExtResource("2")]([ExtResource("breed_tatuco"), ExtResource("breed_vulpi"), ExtResource("breed_runoxa")])
 aspects = Array[ExtResource("3")]([ExtResource("aspect_esforcado"), ExtResource("aspect_preguicoso"), ExtResource("aspect_rebelde"), ExtResource("aspect_leal"), ExtResource("aspect_calmo"), ExtResource("aspect_ansioso"), ExtResource("aspect_robusto"), ExtResource("aspect_sensivel")])
 shop_size = 5

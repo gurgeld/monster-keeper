@@ -113,6 +113,7 @@ func _initialize() -> void:
 		"test_monster_dies_in_week_156_and_goes_to_the_memorial",
 		"test_grid_shows_phase_changes_and_death",
 		"test_death_cancels_future_entries_and_gives_the_fees_back",
+		"test_slots_cost_1000_2000_4000_and_the_7th_is_refused",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -2150,4 +2151,22 @@ func test_grid_shows_phase_changes_and_death() -> bool:
 		"only the last week of life has the death")
 	monster.age = 109
 	check(game.monster_grid(monster.id)[2]["phase_change"] == 2, "the grid marks the old phase in week 111")
+	return true
+
+
+# --- Slots and monster sale (vault/Economia.md, Vagas and Venda; vault/Progressão.md, Rancho) ---
+
+func test_slots_cost_1000_2000_4000_and_the_7th_is_refused() -> bool:
+	var game := new_game(40)
+	check(game.slots == 3, "the game starts with 3 slots")
+	game.money = 999
+	check(game.buy_slot() != "" and game.slots == 3 and game.money == 999, "a slot with too little money is refused")
+	game.money = 7000
+	check(game.next_slot_price() == 1000, "the 4th slot costs 1000")
+	check(game.buy_slot() == "" and game.slots == 4 and game.money == 6000, "the 4th slot is bought for 1000")
+	check(game.buy_slot() == "" and game.slots == 5 and game.money == 4000, "the 5th slot is bought for 2000")
+	check(game.buy_slot() == "" and game.slots == 6 and game.money == 0, "the 6th slot is bought for 4000")
+	game.money = 100000
+	check(game.next_slot_price() == -1, "there is no 7th slot to buy")
+	check(game.buy_slot() != "" and game.slots == 6 and game.money == 100000, "the 7th slot is refused")
 	return true
