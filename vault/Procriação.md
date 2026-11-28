@@ -44,6 +44,16 @@ Decidido no mapa de design (ticket "Procriação").
 - **O jogador pode vender a mãe grávida.** O jogo avisa, e o ovo se perde.
 - **A concepção fixa** a seed do ovo e uma cópia dos dados dos pais (letras, aspectos e alelos). A venda ou a morte do pai não muda a gestação, e o ovo guardado continua válido depois que os pais morrem.
 
+**Contagem das semanas e marcação** (decidido no ticket DAN-37, com a leitura mais simples do vault):
+
+- A semana da concepção é a **semana 1 da gestação**. O ovo vai para os ovos guardados na etapa "Procriação" da 9ª semana. Exemplo: concepção na semana 10 do jogo, ovo no fim da semana 18. Com esta conta, a mãe que concebe na semana 147 de vida recebe o ovo na semana 155, antes da morte na 156.
+- A recuperação começa depois do ovo. A mãe fica bloqueada nas 3 semanas seguintes e pode conceber de novo na 4ª semana depois do ovo.
+- "Conceber nesta semana" vale só para a semana que o jogador vai passar. A marcação acaba quando a semana passa.
+- A tela Procriação mostra também os pares com um pai jovem, com o motivo "jovem". Assim, o jogador vê o par antes do auge.
+- Um monstro tem só 1 concepção marcada por semana. Um monstro com concepção marcada não pode se inscrever em um torneio da mesma semana, e um monstro inscrito não pode conceber na mesma semana (1 ação por semana, ver [[Treino semanal]]).
+- A venda de um pai ou de uma mãe com concepção marcada tira a marcação. A venda da mãe grávida mostra o aviso na confirmação, e o ovo se perde. A venda do pai durante a gestação não muda o ovo.
+- O sexo do ovo é sorteado na concepção. O preço do ovo de procriação usa as taxas dos pais (ver [[Economia]]).
+
 **Por quê há um limite:** sem limite, um par no auge faz 70 ovos em 70 semanas, e o jogador pode vender esses ovos.
 
 **Por quê o limite fica na mãe:** *decisão do Daniel.* O tempo da gestação dá o limite, e a mãe continua útil durante esse tempo. O número de fêmeas e de vagas limita a quantidade de ovos do rancho: com 1 macho e 5 fêmeas, são no máximo 5 ovos a cada 12 semanas.

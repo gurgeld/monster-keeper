@@ -7,6 +7,8 @@ extends RefCounted
 const GRID_WEEKS := 12
 ## The action of a monster with an entry this week (Routine.REST and Monster.Stat are the others).
 const TOURNAMENT := -2
+## The action of the 2 parents in the week of a marked conception.
+const CONCEPTION := -3
 ## The 6 fights of a tournament: everyone against everyone. Fighter 0 is the monster of the player.
 const ROUND_ROBIN := [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]
 
@@ -39,6 +41,9 @@ var entries: Array[Dictionary] = []
 ## Records of the dead monsters, oldest first: {"id", "name", "breed" (ID), "stats", "wins",
 ## "titles"}. A record has no effect on the game (vault/Treino semanal.md, Tempo de vida).
 var memorial: Array[Dictionary] = []
+## Conceptions marked for the week to play: {"mother": ID, "father": ID}. The week runs them,
+## then the list is empty (vault/Procriação.md).
+var conceptions: Array[Dictionary] = []
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -69,17 +74,24 @@ func new_entity_id() -> int:
 func advance_week() -> Dictionary:
 	var report := {"week": week}
 	# 1. Decide each monster's action, with the values of the start of the week.
-	# A tournament entry comes first, and the list does not move in that week.
+	# A tournament entry comes first, then a marked conception, then the routine.
+	# The list does not move in a tournament or conception week.
 	var decided: Array[int] = []
 	for monster in monsters:
-		decided.append(TOURNAMENT if _entry_this_week(monster.id) \
-			else monster.routine.take_action(monster.fatigue, monster.stress))
-	# 2. Run the actions, then the tournaments of the week.
+		if _entry_this_week(monster.id):
+			decided.append(TOURNAMENT)
+		elif not _conception_of(monster.id).is_empty():
+			decided.append(CONCEPTION)
+		else:
+			decided.append(monster.routine.take_action(monster.fatigue, monster.stress))
+	# 2. Run the actions, then the conceptions and the tournaments of the week.
 	report["actions"] = _run_actions(decided)
+	report["conceptions"] = _run_conceptions()
 	report["tournaments"] = _run_tournaments()
 	# 3. Age:
 	_advance_ages(report)
-	# 4. Breeding. (This step comes with the next tickets.)
+	# 4. Breeding:
+	_advance_breeding(report)
 	# 5. Incubation:
 	report["births"] = _advance_incubations()
 	# 6. World:
@@ -183,6 +195,17 @@ func sell_monster(monster_id: int) -> String:
 	money += monster_sale_price(monster)
 	monsters.erase(monster)
 	cancel_entries_of(monster_id)
+	# A marked conception needs both parents. An egg already conceived keeps its copy of the
+	# father; the egg of a sold mother is lost with her (vault/Procriação.md).
+	conceptions.erase(_conception_of(monster_id))
+	return ""
+
+
+## A warning the sale screen shows before the player confirms, or "".
+func sale_warning(monster_id: int) -> String:
+	var monster := monster_of(monster_id)
+	if monster != null and monster.gestation_left > 0:
+		return "%s está grávida: o ovo se perde com a venda." % monster.name
 	return ""
 
 
@@ -355,6 +378,9 @@ func enter_tournament(monster_id: int, edition_week: int, level: int, strategy: 
 		return "Esta edição já tem um monstro inscrito."
 	if entries.any(func(entry: Dictionary) -> bool: return entry["week"] == edition_week and entry["monster"] == monster_id):
 		return "Este monstro já está inscrito em um torneio nesta semana."
+	# The monster has 1 action per week (vault/Treino semanal.md, Semana de concepção).
+	if edition_week == week and not _conception_of(monster_id).is_empty():
+		return "Este monstro tem uma concepção marcada nesta semana."
 	if money < level_data.entry_fee:
 		return "Dinheiro insuficiente: a taxa é %d e você tem %d." % [level_data.entry_fee, money]
 	money -= level_data.entry_fee
@@ -392,10 +418,88 @@ func cancel_entries_of(monster_id: int) -> int:
 	return refund
 
 
+## Returns "" if this pair can conceive in the week to play, or the reason it cannot
+## (vault/Procriação.md). The mark of this same pair does not block it.
+func conception_refusal(mother_id: int, father_id: int) -> String:
+	var mother := monster_of(mother_id)
+	var father := monster_of(father_id)
+	if mother == null or father == null:
+		return "Este monstro não está no rancho."
+	if mother.sex != Monster.Sex.FEMALE or father.sex != Monster.Sex.MALE:
+		return "O par precisa de 1 fêmea (a mãe) e 1 macho (o pai)."
+	if mother.breed != father.breed:
+		return "Os 2 pais precisam ser da mesma raça."
+	for parent: Monster in [mother, father]:
+		if rules.phase_of(parent.age) == 0:
+			return "%s é jovem: só procria na fase auge ou velho." % parent.name
+	if mother.gestation_left > 0:
+		return "%s já está grávida." % mother.name
+	if mother.recovery_left > 0:
+		return "%s está em recuperação depois do ovo: falta%s %d semana%s." % [mother.name,
+			"m" if mother.recovery_left > 1 else "", mother.recovery_left, "s" if mother.recovery_left > 1 else ""]
+	if rules.lifespan_weeks - mother.age < rules.gestation_weeks:
+		return "%s não tem %d semanas de vida restantes para a gestação." % [mother.name, rules.gestation_weeks]
+	for parent: Monster in [mother, father]:
+		if _entry_this_week(parent.id):
+			return "%s tem inscrição no torneio nesta semana." % parent.name
+	for conception in conceptions:
+		if conception["mother"] == mother_id and conception["father"] == father_id:
+			continue
+		for parent: Monster in [mother, father]:
+			if parent.id in conception.values():
+				return "%s já tem uma concepção marcada nesta semana." % parent.name
+	return ""
+
+
+## Marks "Conceber nesta semana" for a pair. Returns "" on success, or the reason for the refusal.
+func mark_conception(mother_id: int, father_id: int) -> String:
+	if conceptions.has({"mother": mother_id, "father": father_id}):
+		return "Este par já tem a concepção marcada nesta semana."
+	var refusal := conception_refusal(mother_id, father_id)
+	if refusal != "":
+		return refusal
+	conceptions.append({"mother": mother_id, "father": father_id})
+	return ""
+
+
+## Removes the mark of a pair. Returns "" on success, or the reason for the refusal.
+func unmark_conception(mother_id: int, father_id: int) -> String:
+	var conception := {"mother": mother_id, "father": father_id}
+	if not conceptions.has(conception):
+		return "Este par não tem concepção marcada nesta semana."
+	conceptions.erase(conception)
+	return ""
+
+
+## The possible pairs of the ranch: same breed, 1 female and 1 male. Each one:
+## {"mother": ID, "father": ID, "blocked": reason or "", "marked": bool} (vault/Fluxo de telas.md).
+func breeding_pairs() -> Array[Dictionary]:
+	var pairs: Array[Dictionary] = []
+	for mother in monsters:
+		if mother.sex != Monster.Sex.FEMALE:
+			continue
+		for father in monsters:
+			if father.sex == Monster.Sex.MALE and father.breed == mother.breed:
+				pairs.append({"mother": mother.id, "father": father.id,
+					"blocked": conception_refusal(mother.id, father.id),
+					"marked": conceptions.has({"mother": mother.id, "father": father.id})})
+	return pairs
+
+
+## The marked conception of a parent in the week to play, or {}.
+func _conception_of(monster_id: int) -> Dictionary:
+	for conception in conceptions:
+		if monster_id in conception.values():
+			return conception
+	return {}
+
+
 ## The action the monster does next week with its current values (rules first, then the list).
 func next_action(monster: Monster) -> int:
 	if _entry_this_week(monster.id):
 		return TOURNAMENT
+	if not _conception_of(monster.id).is_empty():
+		return CONCEPTION
 	return monster.routine.action_for(monster.fatigue, monster.stress)
 
 
@@ -406,7 +510,8 @@ func _entry_this_week(monster_id: int) -> bool:
 ## The next 12 weeks of a monster, from the next week to play. Each entry is a Dictionary with
 ## "week", "routine" (the planned action of the list; rules are not in the plan, because they
 ## can change the action at once), "phase_change" (the phase that starts in that week, or -1) and
-## "death" (true in the last week of life; the grid ends there).
+## "death" (true in the last week of life; the grid ends there), "conception" (true in the week to
+## play when the conception is marked) and "gestation" (the gestation week of the mother, 1 to 9, or 0).
 ## Empty for a monster not in the ranch (vault/Fluxo de telas.md, Ficha).
 func monster_grid(monster_id: int) -> Array[Dictionary]:
 	var grid: Array[Dictionary] = []
@@ -414,8 +519,15 @@ func monster_grid(monster_id: int) -> Array[Dictionary]:
 	if monster == null:
 		return grid
 	var plan := monster.routine.plan(GRID_WEEKS)
-	# "tournament" is the level of an entry, or -1. The list does not move in a tournament week,
-	# so "routine" there is the step that waits.
+	var conceives := not _conception_of(monster_id).is_empty()
+	# The gestation week of the week to play: the conception week is week 1.
+	var gestation_now := 0
+	if monster.gestation_left > 0:
+		gestation_now = rules.gestation_weeks - monster.gestation_left + 1
+	elif conceives and monster.sex == Monster.Sex.FEMALE:
+		gestation_now = 1
+	# "tournament" is the level of an entry, or -1. The list does not move in a tournament or
+	# conception week, so "routine" there is the step that waits.
 	var step := 0
 	for i in mini(GRID_WEEKS, rules.lifespan_weeks - monster.age + 1):
 		var age := monster.age + i
@@ -426,8 +538,9 @@ func monster_grid(monster_id: int) -> Array[Dictionary]:
 				tournament = entry["level"]
 		grid.append({"week": week + i, "routine": plan[step], "tournament": tournament,
 			"phase_change": phase if phase != rules.phase_of(age - 1) else -1,
-			"death": age == rules.lifespan_weeks})
-		if tournament == -1:
+			"death": age == rules.lifespan_weeks, "conception": conceives and i == 0,
+			"gestation": gestation_now + i if gestation_now > 0 and gestation_now + i <= rules.gestation_weeks else 0})
+		if tournament == -1 and not (conceives and i == 0):
 			step += 1
 	return grid
 
@@ -446,8 +559,8 @@ func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 	for i in monsters.size():
 		var monster := monsters[i]
 		var gain := 0
-		if decided[i] == TOURNAMENT:
-			pass # The tournament runs after the other actions, with no stat gain.
+		if decided[i] == TOURNAMENT or decided[i] == CONCEPTION:
+			pass # These run after the other actions, with no stat gain. The conception adds no fatigue.
 		elif decided[i] == Routine.REST:
 			monster.rest()
 		else:
@@ -632,6 +745,51 @@ func _process_death(monster: Monster) -> Dictionary:
 		"stats": monster.stats.duplicate(), "wins": monster.wins, "titles": monster.titles}
 	memorial.append(record)
 	return record
+
+
+## Runs the marked conceptions. The conception always works. It fixes the egg: its ID (so its
+## seed) and a copy of the parents, so a later death or sale of a parent does not change it
+## (vault/Procriação.md). Returns [{"mother", "father", "egg"}] (IDs).
+func _run_conceptions() -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	for conception in conceptions:
+		var mother := monster_of(conception["mother"])
+		var father := monster_of(conception["father"])
+		var egg := Egg.new()
+		egg.id = new_entity_id()
+		egg.breed = mother.breed
+		var rng := RandomNumberGenerator.new()
+		rng.seed = event_seed(game_seed, week, egg.id, "conception")
+		egg.sex = rng.randi_range(0, 1) as Monster.Sex
+		egg.father = Monster.from_dict(father.to_dict(), rules)
+		egg.mother = Monster.from_dict(mother.to_dict(), rules)
+		egg.price = rules.egg_price(egg.expected_quality())
+		mother.gestation_egg = egg
+		mother.gestation_left = rules.gestation_weeks
+		results.append({"mother": mother.id, "father": father.id, "egg": egg.id})
+	conceptions.clear()
+	return results
+
+
+## The gestation and the recovery move 1 week. The week of the conception is the first week of
+## the gestation. Adds to the report: "gestation_eggs" [egg ID] and "recoveries" [mother ID].
+func _advance_breeding(report: Dictionary) -> void:
+	var gestation_eggs: Array[int] = []
+	var recoveries: Array[int] = []
+	for monster in monsters:
+		if monster.gestation_left > 0:
+			monster.gestation_left -= 1
+			if monster.gestation_left == 0:
+				eggs.append(monster.gestation_egg)
+				gestation_eggs.append(monster.gestation_egg.id)
+				monster.gestation_egg = null
+				monster.recovery_left = rules.recovery_weeks
+		elif monster.recovery_left > 0:
+			monster.recovery_left -= 1
+			if monster.recovery_left == 0:
+				recoveries.append(monster.id)
+	report["gestation_eggs"] = gestation_eggs
+	report["recoveries"] = recoveries
 
 
 ## The word effect of a monster, with the strength it got at the cast.
@@ -829,6 +987,7 @@ func to_dict() -> Dictionary:
 		"calendar": calendar.duplicate(true),
 		"entries": entries.duplicate(true),
 		"memorial": memorial.duplicate(true),
+		"conceptions": conceptions.duplicate(true),
 	}
 
 
@@ -865,6 +1024,11 @@ static func dict_error(data: Dictionary) -> String:
 		for key: String in ["level", "wins", "titles", "last_strategy"]:
 			if not _is_whole_number(monster.get(key)):
 				return "Um monstro não tem nível, vitórias, títulos ou última estratégia."
+		var egg: Variant = monster.get("gestation_egg", 0)
+		if not (_is_whole_number(monster.get("gestation_left")) and _is_whole_number(monster.get("recovery_left"))
+				and (egg == null or (egg is Dictionary and egg.get("father") is Dictionary
+					and egg.get("mother") is Dictionary))):
+			return "Um monstro não tem gestação ou recuperação completa."
 	if not data.get("notebook") is Dictionary or not data["notebook"].values().all(_is_whole_number):
 		return "O campo \"notebook\" não é um caderno."
 	if not data.get("calendar") is Array or not data["calendar"].all(_is_edition):
@@ -879,7 +1043,14 @@ static func dict_error(data: Dictionary) -> String:
 				and record["stats"].all(_is_whole_number)
 				and _is_whole_number(record.get("wins")) and _is_whole_number(record.get("titles"))):
 			return "Um registro do memorial está incompleto."
+	if not data.get("conceptions") is Array or not data["conceptions"].all(_is_conception):
+		return "O campo \"conceptions\" não é uma lista de concepções."
 	return ""
+
+
+static func _is_conception(conception: Variant) -> bool:
+	return conception is Dictionary and _is_whole_number(conception.get("mother")) \
+		and _is_whole_number(conception.get("father"))
 
 
 static func _is_edition(edition: Variant) -> bool:
@@ -926,4 +1097,6 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 		stats.assign(record["stats"].map(func(value: Variant) -> int: return int(value)))
 		game.memorial.append({"id": int(record["id"]), "name": record["name"], "breed": record["breed"],
 			"stats": stats, "wins": int(record["wins"]), "titles": int(record["titles"])})
+	game.conceptions.assign(data["conceptions"].map(func(conception: Dictionary) -> Dictionary:
+		return {"mother": int(conception["mother"]), "father": int(conception["father"])}))
 	return game

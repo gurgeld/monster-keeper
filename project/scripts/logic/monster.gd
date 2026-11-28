@@ -52,6 +52,11 @@ var routine := Routine.new()
 @export var titles: int = 0
 ## The game suggests it at the next entry (vault/Batalha.md, Estratégia).
 @export var last_strategy: Battle.Strategy = Battle.Strategy.BALANCED
+## Only for a mother (vault/Procriação.md): the gestation weeks left, with the week to play
+## (0 = not pregnant), the egg fixed at the conception, and the recovery weeks left after the egg.
+@export var gestation_left: int = 0
+var gestation_egg: Egg = null
+@export var recovery_left: int = 0
 
 
 ## Trains one stat and returns how much it went up (vault/Treino semanal.md, Números das fases).
@@ -142,6 +147,9 @@ func to_dict() -> Dictionary:
 		"titles": titles,
 		"last_strategy": last_strategy,
 		"unlocked_skills": unlocked_skills.duplicate(),
+		"gestation_left": gestation_left,
+		"gestation_egg": gestation_egg.to_dict() if gestation_egg != null else null,
+		"recovery_left": recovery_left,
 	}
 
 
@@ -167,6 +175,10 @@ static func from_dict(data: Dictionary, rules: GameRules) -> Monster:
 	monster.titles = int(data["titles"])
 	monster.last_strategy = int(data["last_strategy"]) as Battle.Strategy
 	monster.unlocked_skills.assign(data["unlocked_skills"].map(func(index: Variant) -> int: return int(index)))
+	monster.gestation_left = int(data["gestation_left"])
+	if data["gestation_egg"] != null:
+		monster.gestation_egg = Egg.from_dict(data["gestation_egg"], rules)
+	monster.recovery_left = int(data["recovery_left"])
 	return monster
 
 

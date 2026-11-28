@@ -105,6 +105,14 @@ func show_week() -> void:
 			add_tournament_card(result)
 		for record: Dictionary in last_report.get("deaths", []):
 			add_death_card(record)
+		for egg_id: Variant in last_report.get("gestation_eggs", []):
+			add_label("Um ovo saiu da gestação e está nos ovos guardados (ovo %d)." % int(egg_id), 20) \
+				.add_theme_color_override("font_color", Color.GOLD)
+		for conception: Dictionary in last_report.get("conceptions", []):
+			add_label("%s e %s conceberam. A gestação dura %d semanas." % [monster_name(int(conception["mother"])),
+				monster_name(int(conception["father"])), game.rules.gestation_weeks])
+		for monster_id: Variant in last_report.get("recoveries", []):
+			add_label("%s pode procriar de novo." % monster_name(int(monster_id)))
 		for change: Dictionary in last_report.get("phase_changes", []):
 			var changed := game.monster_of(int(change["monster"]))
 			if changed:
@@ -164,6 +172,7 @@ func add_report_actions(actions: Array) -> void:
 		var action := int(entry["action"])
 		var text := "descansou" if action == Routine.REST \
 			else "lutou no torneio" if action == Game.TOURNAMENT \
+			else "concebeu" if action == Game.CONCEPTION \
 			else "%s +%d" % [STAT_NAMES[action], int(entry["gain"])]
 		add_label("%s: %s" % [monster_name, text], 16, lines)
 
@@ -176,9 +185,17 @@ func memorial_name(monster_id: int) -> String:
 	return "Monstro %d" % monster_id
 
 
+## The name of a monster in the ranch or in the memorial.
+func monster_name(monster_id: int) -> String:
+	var monster := game.monster_of(monster_id)
+	return monster.name if monster else memorial_name(monster_id)
+
+
 func action_name(action: int) -> String:
 	if action == Game.TOURNAMENT:
 		return "Torneio"
+	if action == Game.CONCEPTION:
+		return "Concepção"
 	return "Descansar" if action == Routine.REST else STAT_NAMES[action]
 
 
@@ -526,6 +543,11 @@ func draw_sheet(monster_id: int) -> void:
 		game.rules.lifespan_weeks, monster.fatigue, monster.stress])
 	add_label("Nível %s — vitórias %d — títulos %d" % [game.rules.tournament_levels[monster.level].name,
 		monster.wins, monster.titles])
+	if monster.gestation_left > 0:
+		add_label("Grávida: semana %d de %d da gestação" % [game.rules.gestation_weeks - monster.gestation_left + 1,
+			game.rules.gestation_weeks])
+	elif monster.recovery_left > 0:
+		add_label("Em recuperação depois do ovo: pode procriar em %d semana(s)" % monster.recovery_left)
 	add_obedience(monster)
 	show_refusal()
 
@@ -537,7 +559,11 @@ func draw_sheet(monster_id: int) -> void:
 		var action := action_name(entry["routine"])
 		if entry["tournament"] != -1:
 			action = "Torneio %s" % game.rules.tournament_levels[entry["tournament"]].name
+		elif entry["conception"]:
+			action = "Concepção"
 		var text := "S%d: %s" % [entry["week"], action]
+		if entry["gestation"] > 0:
+			text += " (gestação %d/%d)" % [entry["gestation"], game.rules.gestation_weeks]
 		if entry["phase_change"] != -1:
 			text += " (%s)" % PHASE_NAMES[entry["phase_change"]]
 		if entry["death"]:
@@ -777,6 +803,55 @@ func on_entry_command(result: String, edition_week: int, level_index: int) -> vo
 	show_entry(edition_week, level_index)
 
 
+# --- Breeding (vault/Procriação.md) ---
+
+## The possible pairs, with the letters of the 2 parents side by side and the aspects.
+## A blocked pair shows the reason; a free pair has "Conceber nesta semana".
+func show_breeding() -> void:
+	clear_content()
+	add_label(SCREENS["breeding"], 28)
+	show_refusal()
+	var pairs := game.breeding_pairs()
+	if pairs.is_empty():
+		add_label("Nenhum par no rancho: o par precisa de 1 macho e 1 fêmea da mesma raça.")
+	for pair: Dictionary in pairs:
+		var mother := game.monster_of(pair["mother"])
+		var father := game.monster_of(pair["father"])
+		var card := PanelContainer.new()
+		content.add_child(card)
+		var box := VBoxContainer.new()
+		card.add_child(box)
+		add_label("%s (mãe) x %s (pai) — %s" % [mother.name, father.name, mother.breed.name], 20, box)
+		var letters := PackedStringArray()
+		for i in Monster.STAT_COUNT:
+			letters.append("%s %s/%s" % [STAT_SHORT_NAMES[i], Monster.grade(mother.growth_rates[i]),
+				Monster.grade(father.growth_rates[i])])
+		add_label("Taxas (mãe/pai): " + "  ".join(letters), 16, box)
+		for parent: Monster in [mother, father]:
+			var row := HBoxContainer.new()
+			box.add_child(row)
+			add_label("Aspectos de %s:" % parent.name, 16, row)
+			for aspect in parent.aspects:
+				add_label(aspect.name, 16, row).add_theme_color_override("font_color", aspect.color)
+		if pair["marked"]:
+			add_label("Concepção marcada nesta semana.", 16, box).add_theme_color_override("font_color", Color.GOLD)
+			add_button("Desmarcar", func() -> void:
+				on_breeding_command(game.unmark_conception(mother.id, father.id)), box)
+		elif pair["blocked"] != "":
+			add_label("Bloqueado: " + pair["blocked"], 16, box).add_theme_color_override("font_color", Color.ORANGE)
+		else:
+			add_button("Conceber nesta semana", func() -> void:
+				on_breeding_command(game.mark_conception(mother.id, father.id)), box)
+	add_button("Voltar", show_week).grab_focus()
+
+
+func on_breeding_command(result: String) -> void:
+	refusal = result
+	if refusal == "":
+		save_now()
+	show_breeding()
+
+
 # --- Save (vault/Save.md) ---
 
 func start_new_game() -> void:
@@ -974,6 +1049,9 @@ func on_sell_monster(monster_id: int, then: Callable) -> void:
 		game.monster_sale_price(monster)]
 	if game.entries.any(func(entry: Dictionary) -> bool: return entry["monster"] == monster_id):
 		text += " As inscrições dele são canceladas, e as taxas voltam."
+	var warning := game.sale_warning(monster_id)
+	if warning != "":
+		text += " Atenção: " + warning
 	confirm(text, func() -> void:
 		refusal = game.sell_monster(monster_id)
 		if refusal == "":
@@ -1012,6 +1090,9 @@ func show_screen(screen: String) -> void:
 		return
 	if screen == "memorial":
 		show_memorial()
+		return
+	if screen == "breeding":
+		show_breeding()
 		return
 	if screen == "slots":
 		show_slots()

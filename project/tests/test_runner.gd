@@ -113,10 +113,20 @@ func _initialize() -> void:
 		"test_monster_dies_in_week_156_and_goes_to_the_memorial",
 		"test_grid_shows_phase_changes_and_death",
 		"test_death_cancels_future_entries_and_gives_the_fees_back",
+		"test_conception_gives_an_egg_after_9_weeks",
+		"test_each_block_refuses_the_conception_with_its_reason",
+		"test_conception_uses_the_action_of_both_parents_and_adds_no_fatigue",
+		"test_mother_waits_3_weeks_after_the_egg_and_father_has_no_wait",
+		"test_child_gets_one_allele_from_each_real_parent_and_no_repeated_or_opposite_aspect",
+		"test_egg_comes_out_after_the_father_dies_in_the_gestation",
+		"test_grid_shows_the_conception_and_the_gestation",
 		"test_slots_cost_1000_2000_4000_and_the_7th_is_refused",
 		"test_sale_price_follows_the_level_and_is_half_when_old",
 		"test_sale_that_leaves_no_monster_and_no_egg_is_refused",
 		"test_selling_an_entered_monster_cancels_the_entry_and_gives_the_fee_back",
+		"test_selling_a_pregnant_mother_warns_and_loses_the_egg",
+		"test_egg_comes_out_after_the_father_is_sold_in_the_gestation",
+		"test_selling_a_parent_removes_the_marked_conception",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -738,8 +748,25 @@ func test_save_round_trip() -> bool:
 	old_monster.id = original.new_entity_id()
 	old_monster.age = original.rules.lifespan_weeks
 	original.monsters.append(old_monster)
+	# A prime pair conceives in this week, a second female gets a mark after it, and a monster
+	# is in recovery.
+	var parent_ids: Array[int] = []
+	for sex: Monster.Sex in [Monster.Sex.FEMALE, Monster.Sex.MALE, Monster.Sex.FEMALE]:
+		var parent := Monster.from_dict(monster.to_dict(), load_rules())
+		parent.id = original.new_entity_id()
+		parent.sex = sex
+		parent.age = 60
+		parent.level = 0
+		original.monsters.append(parent)
+		parent_ids.append(parent.id)
+	check(original.mark_conception(parent_ids[0], parent_ids[1]) == "", "the pair conceives")
 	original.advance_week()
 	check(original.memorial.size() == 1, "the saved game has a record in the memorial")
+	var mother := original.monster_of(parent_ids[0])
+	check(mother.gestation_left == 8 and mother.gestation_egg != null, "the saved game has a pregnant mother")
+	check(original.mark_conception(parent_ids[2], parent_ids[1]) == "",
+		"the saved game has a marked conception")
+	monster.recovery_left = 2
 	check(monster.stress > 0 and monster.routine.next_step == 1 and monster.routine.rules.size() == 1,
 		"the saved game has a routine on the way, stress and age")
 	original.money += original.next_slot_price()
@@ -767,6 +794,13 @@ func test_save_round_trip() -> bool:
 	check(loaded_monster.level == NATIONAL and loaded_monster.wins == 4 and loaded_monster.titles == 1
 		and loaded_monster.last_strategy == Battle.Strategy.GUARD, "level, wins, titles and last strategy survive the save")
 	check(loaded.memorial == original.memorial, "the memorial survives the save")
+	var loaded_mother := loaded.monster_of(mother.id)
+	check(loaded_mother.gestation_left == 8 and loaded_mother.gestation_egg.id == mother.gestation_egg.id
+		and loaded_mother.gestation_egg.father.alleles_a == mother.gestation_egg.father.alleles_a,
+		"the gestation and its egg survive the save")
+	check(loaded.monster_of(monster.id).recovery_left == 2, "the recovery survives the save")
+	check(loaded.conceptions.size() == 1 and loaded.conceptions == original.conceptions,
+		"the marked conceptions survive the save")
 	check(loaded.slots == 4 and loaded.next_slot_price() == 2000, "the bought slots survive the save")
 	play_weeks(original, 5)
 	play_weeks(loaded, 5)
@@ -1314,7 +1348,8 @@ func test_old_save_migrates_to_current_version() -> bool:
 		"save_version": 1,
 		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4,
 			"shop": [], "shop_refresh_week": 9, "eggs": [],
-			"incubations": [], "monsters": [], "notebook": {}, "calendar": [], "entries": [], "memorial": []},
+			"incubations": [], "monsters": [], "notebook": {}, "calendar": [], "entries": [], "memorial": [],
+			"conceptions": []},
 		"report": {"week": 6},
 	}
 	var result := SaveFormat.parse(JSON.stringify(old_save), 3, fake_migrations())
@@ -1408,6 +1443,15 @@ func test_invalid_save_is_detected() -> bool:
 	var no_skills: Dictionary = with_monster.duplicate(true)
 	no_skills["monsters"][0].erase("unlocked_skills")
 	bad_texts["monster with no unlocked skills"] = JSON.stringify({"save_version": 1, "game": no_skills, "report": {}})
+	var no_gestation: Dictionary = with_monster.duplicate(true)
+	no_gestation["monsters"][0].erase("gestation_left")
+	bad_texts["monster with no gestation"] = JSON.stringify({"save_version": 1, "game": no_gestation, "report": {}})
+	var broken_gestation_egg: Dictionary = with_monster.duplicate(true)
+	broken_gestation_egg["monsters"][0]["gestation_egg"] = {"id": 9}
+	bad_texts["gestation egg with no parents"] = JSON.stringify({"save_version": 1, "game": broken_gestation_egg, "report": {}})
+	var bad_conception: Dictionary = good["game"].duplicate()
+	bad_conception["conceptions"] = [{"mother": "Bolota", "father": 2}]
+	bad_texts["conception with a mother that is not an ID"] = JSON.stringify({"save_version": 1, "game": bad_conception, "report": {}})
 
 	for label: String in bad_texts:
 		var result := SaveFormat.parse(bad_texts[label])
@@ -1492,7 +1536,8 @@ func test_store_copies_the_original_before_migration() -> bool:
 		"save_version": 1,
 		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4,
 			"shop": [], "shop_refresh_week": 9, "eggs": [],
-			"incubations": [], "monsters": [], "notebook": {}, "calendar": [], "entries": [], "memorial": []},
+			"incubations": [], "monsters": [], "notebook": {}, "calendar": [], "entries": [], "memorial": [],
+			"conceptions": []},
 		"report": {},
 	})
 	var main := FileAccess.open(TEST_SAVE_DIR + SaveStore.MAIN_FILE, FileAccess.WRITE)
@@ -2160,6 +2205,241 @@ func test_grid_shows_phase_changes_and_death() -> bool:
 	return true
 
 
+# --- Breeding (vault/Procriação.md) ---
+
+## A game with a male and a female of the same breed in the prime phase. They come from the
+## fictitious parents of a shop egg, so each seed gives other alleles and aspects.
+func game_with_pair(game_seed: int) -> Game:
+	var game := new_game(game_seed)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = game_seed
+	var breed: Breed = game.rules.breeds[game_seed % game.rules.breeds.size()]
+	var egg := Egg.from_random_parents(breed, rng, -0.1, 0.1, game.rules.aspects)
+	for parent: Monster in [egg.father, egg.mother]:
+		parent.id = game.new_entity_id()
+		parent.name = "Pai" if parent.sex == Monster.Sex.MALE else "Mãe"
+		parent.stats.assign(breed.initial_stats)
+		parent.age = 50
+		parent.unlock_skills()
+		game.monsters.append(parent)
+	return game
+
+
+func father_of(game: Game) -> Monster:
+	return game.monsters[0]
+
+
+func mother_of(game: Game) -> Monster:
+	return game.monsters[1]
+
+
+func test_conception_gives_an_egg_after_9_weeks() -> bool:
+	var game := game_with_pair(1)
+	var mother := mother_of(game)
+	var father := father_of(game)
+	check(game.mark_conception(mother.id, father.id) == "", "a prime pair can conceive")
+	for i in 8:
+		var week_report := game.advance_week()
+		check(week_report["gestation_eggs"].is_empty(), "no egg before the end of the gestation (week %d)" % (i + 1))
+	check(game.eggs.is_empty() and mother.gestation_left == 1, "the mother is in the last week of the gestation")
+	var report := game.advance_week()
+	check(game.eggs.size() == 1 and report["gestation_eggs"] == [game.eggs[0].id],
+		"after 9 weeks the egg goes to the stored eggs")
+	var egg: Egg = game.eggs[0]
+	check(egg.breed == mother.breed and egg.mother.alleles_a == mother.alleles_a
+		and egg.father.alleles_b == father.alleles_b, "the egg has the breed and a copy of the parents")
+	check(egg.price == game.rules.egg_price(egg.expected_quality()), "the egg has a price from the parents' rates")
+	check(mother.gestation_left == 0 and mother.gestation_egg == null, "the mother is not pregnant after the egg")
+	return true
+
+
+func blocked_reason(game: Game) -> String:
+	return game.breeding_pairs()[0]["blocked"]
+
+
+func test_each_block_refuses_the_conception_with_its_reason() -> bool:
+	var game := game_with_pair(2)
+	var mother := mother_of(game)
+	var father := father_of(game)
+	var pairs := game.breeding_pairs()
+	check(pairs.size() == 1 and pairs[0]["mother"] == mother.id and pairs[0]["father"] == father.id
+		and pairs[0]["blocked"] == "" and not pairs[0]["marked"], "the ranch has 1 free pair")
+
+	father.age = 40
+	var young := "Pai é jovem: só procria na fase auge ou velho."
+	check(blocked_reason(game) == young and game.mark_conception(mother.id, father.id) == young,
+		"a young parent blocks the pair")
+	father.age = 41
+	check(blocked_reason(game) == "", "a parent in the prime phase can breed")
+
+	mother.age = 148
+	var no_life := "Mãe não tem 9 semanas de vida restantes para a gestação."
+	check(blocked_reason(game) == no_life and game.mark_conception(mother.id, father.id) == no_life,
+		"a mother with less than 9 weeks of life is blocked")
+	mother.age = 147
+	check(blocked_reason(game) == "", "a mother in week 147 of life can conceive")
+	mother.age = 50
+
+	game.week = 4
+	game.money = 1000
+	game.enter_tournament(father.id, 4, 0, Battle.Strategy.BALANCED)
+	var entry := "Pai tem inscrição no torneio nesta semana."
+	check(blocked_reason(game) == entry and game.mark_conception(mother.id, father.id) == entry,
+		"a tournament entry in the same week blocks the pair")
+	game.cancel_entry(4, 0)
+
+	check(game.mark_conception(mother.id, father.id) == "", "the free pair conceives")
+	check(game.breeding_pairs()[0]["marked"], "the pair shows the mark")
+	check(game.enter_tournament(father.id, 4, 0, Battle.Strategy.BALANCED)
+		== "Este monstro tem uma concepção marcada nesta semana.",
+		"a parent with a marked conception cannot enter a tournament in the same week")
+	check(game.unmark_conception(mother.id, father.id) == "" and not game.breeding_pairs()[0]["marked"],
+		"the player can remove the mark")
+	check(game.unmark_conception(mother.id, father.id) == "Este par não tem concepção marcada nesta semana.",
+		"removing a mark that does not exist is refused")
+	game.mark_conception(mother.id, father.id)
+	game.advance_week()
+	var pregnant := "Mãe já está grávida."
+	check(blocked_reason(game) == pregnant and game.mark_conception(mother.id, father.id) == pregnant,
+		"a pregnant mother is blocked")
+	for i in 8:
+		game.advance_week()
+	var recovery := "Mãe está em recuperação depois do ovo: faltam 3 semanas."
+	check(blocked_reason(game) == recovery and game.mark_conception(mother.id, father.id) == recovery,
+		"a mother in recovery is blocked")
+	check(game.mark_conception(father.id, mother.id) == "O par precisa de 1 fêmea (a mãe) e 1 macho (o pai).",
+		"a pair with the sexes swapped is refused")
+	return true
+
+
+func test_conception_uses_the_action_of_both_parents_and_adds_no_fatigue() -> bool:
+	var game := game_with_pair(3)
+	var mother := mother_of(game)
+	var father := father_of(game)
+	for parent: Monster in [mother, father]:
+		game.set_routine(parent.id, [Monster.Stat.POWER, Monster.Stat.SPEED], [])
+		parent.fatigue = 30
+		parent.stress = 20
+	game.mark_conception(mother.id, father.id)
+	check(game.next_action(mother) == Game.CONCEPTION and game.next_action(father) == Game.CONCEPTION,
+		"the next action of both parents is the conception")
+	var stats_before := [mother.stats.duplicate(), father.stats.duplicate()]
+	var report := game.advance_week()
+	check(report["actions"].all(func(entry: Dictionary) -> bool:
+		return entry["action"] == Game.CONCEPTION and entry["gain"] == 0), "the 2 parents spend the week action on the conception")
+	check(report["conceptions"] == [{"mother": mother.id, "father": father.id, "egg": mother.gestation_egg.id}],
+		"the report has the conception")
+	check(mother.fatigue == 30 and father.fatigue == 30 and mother.stress == 20 and father.stress == 20,
+		"the conception adds no fatigue and no stress")
+	check([mother.stats, father.stats] == stats_before, "the conception gives no stat gain")
+	check(mother.routine.next_step == 0 and father.routine.next_step == 0, "the list does not move in the conception week")
+	check(game.conceptions.is_empty(), "the mark ends with the week")
+	report = game.advance_week()
+	check(report["actions"].all(func(entry: Dictionary) -> bool: return entry["action"] == Monster.Stat.POWER),
+		"the pregnant mother and the father follow the routine the next week")
+	return true
+
+
+func test_mother_waits_3_weeks_after_the_egg_and_father_has_no_wait() -> bool:
+	var game := game_with_pair(4)
+	var mother := mother_of(game)
+	var father := father_of(game)
+	var second := Monster.from_dict(mother.to_dict(), game.rules)
+	second.id = game.new_entity_id()
+	second.name = "Segunda"
+	game.monsters.append(second)
+	game.mark_conception(mother.id, father.id)
+	game.advance_week()
+	check(game.mark_conception(second.id, father.id) == "", "the father can conceive again the next week")
+	for i in 8:
+		game.advance_week()
+	check(game.eggs.size() == 1, "the egg of the first mother is out")
+	var weeks_blocked := 0
+	while game.conception_refusal(mother.id, father.id) != "" and weeks_blocked < 10:
+		weeks_blocked += 1
+		game.advance_week()
+	check(weeks_blocked == 3, "the mother waits 3 weeks after the egg (waited %d)" % weeks_blocked)
+	check(game.eggs.size() == 2, "the egg of the second mother is out too")
+	return true
+
+
+## Conceives, waits for the egg, incubates it and returns the child.
+func breed_child(game: Game, game_seed: int) -> Monster:
+	game.mark_conception(mother_of(game).id, father_of(game).id)
+	for i in game.rules.gestation_weeks:
+		game.advance_week()
+	return incubate_and_hatch(game, "fogo", [[0, 0, 0], [0, 0, 0], [0, 0, 0],
+		[game_seed % 4, game_seed % 5, (game_seed / 5) % 5]])
+
+
+func test_child_gets_one_allele_from_each_real_parent_and_no_repeated_or_opposite_aspect() -> bool:
+	var alleles_ok := true
+	var aspects_ok := true
+	var stats_ok := true
+	var sides_seen := {}
+	for game_seed in 40:
+		var game := game_with_pair(game_seed)
+		var mother := mother_of(game)
+		var father := father_of(game)
+		var child := breed_child(game, game_seed)
+		for i in Monster.STAT_COUNT:
+			var from_father := father.alleles_a[i] if child.alleles_a[i] == father.alleles_a[i] else father.alleles_b[i]
+			var from_mother := mother.alleles_a[i] if child.alleles_b[i] == mother.alleles_a[i] else mother.alleles_b[i]
+			if child.alleles_a[i] != from_father or child.alleles_b[i] != from_mother:
+				alleles_ok = false
+			sides_seen[child.alleles_a[i] == father.alleles_a[i]] = true
+			if not is_within(child.stats[i], child.breed.initial_stats[i], 0.1):
+				stats_ok = false
+		if not (child.aspects.size() == 3 and child.aspects[1] in mother.aspects and child.aspects[2] in father.aspects):
+			aspects_ok = false
+		for aspect: Aspect in child.aspects:
+			for other: Aspect in child.aspects:
+				if other != aspect and (other.id == aspect.id or other.id == aspect.opposite_id):
+					aspects_ok = false
+	check(alleles_ok, "in 40 seeds, the child gets 1 allele of the father and 1 of the mother in each stat")
+	check(sides_seen.size() == 2, "both alleles of a parent can pass to the child")
+	check(stats_ok, "in 40 seeds, the initial stats of the child are the breed base ±10%")
+	check(aspects_ok, "in 40 seeds, the child gets 1 aspect of the mother and 1 of the father, never repeated or opposite")
+	return true
+
+
+func test_egg_comes_out_after_the_father_dies_in_the_gestation() -> bool:
+	var game := game_with_pair(5)
+	var mother := mother_of(game)
+	var father := father_of(game)
+	var father_alleles := father.alleles_a.duplicate()
+	game.mark_conception(mother.id, father.id)
+	game.advance_week()
+	father.age = game.rules.lifespan_weeks
+	game.advance_week()
+	check(game.monster_of(father.id) == null, "the father died in the gestation")
+	for i in 7:
+		game.advance_week()
+	check(game.eggs.size() == 1 and game.eggs[0].father.alleles_a == father_alleles,
+		"the egg comes out with the copy of the dead father")
+	return true
+
+
+func test_grid_shows_the_conception_and_the_gestation() -> bool:
+	var game := game_with_pair(6)
+	var mother := mother_of(game)
+	var father := father_of(game)
+	game.set_routine(mother.id, [Monster.Stat.POWER, Monster.Stat.SPEED], [])
+	game.mark_conception(mother.id, father.id)
+	var grid := game.monster_grid(mother.id)
+	check(grid[0]["conception"] and not grid[1]["conception"] and game.monster_grid(father.id)[0]["conception"],
+		"the grid of both parents marks the conception in the week to play")
+	check(grid.map(func(entry: Dictionary) -> int: return entry["gestation"]) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 0, 0],
+		"the grid of the mother shows the 9 gestation weeks")
+	check(game.monster_grid(father.id).all(func(entry: Dictionary) -> bool: return entry["gestation"] == 0),
+		"the father has no gestation")
+	check(grid[1]["routine"] == Monster.Stat.POWER, "the list does not move in the conception week of the grid")
+	game.advance_week()
+	check(game.monster_grid(mother.id)[0]["gestation"] == 2 and not game.monster_grid(mother.id)[0]["conception"],
+		"the next week shows the second gestation week")
+	return true
+
+
 # --- Slots and monster sale (vault/Economia.md, Vagas and Venda; vault/Progressão.md, Rancho) ---
 
 func test_slots_cost_1000_2000_4000_and_the_7th_is_refused() -> bool:
@@ -2232,4 +2512,47 @@ func test_selling_an_entered_monster_cancels_the_entry_and_gives_the_fee_back() 
 	check(game.sell_monster(monster.id) == "", "the entered monster is sold")
 	check(game.entries.is_empty(), "the sale cancels the entry")
 	check(game.money == money + fee + 300, "the sale gives the fee back and the Nacional price")
+	return true
+
+
+func test_selling_a_pregnant_mother_warns_and_loses_the_egg() -> bool:
+	var game := game_with_pair(7)
+	var mother := mother_of(game)
+	var father := father_of(game)
+	check(game.sale_warning(mother.id) == "", "a mother that is not pregnant has no warning")
+	game.mark_conception(mother.id, father.id)
+	game.advance_week()
+	check(game.sale_warning(mother.id) == "Mãe está grávida: o ovo se perde com a venda.",
+		"selling a pregnant mother warns that the egg is lost")
+	check(game.sale_warning(father.id) == "", "selling the father has no warning")
+	check(game.sell_monster(mother.id) == "", "the pregnant mother is sold")
+	for i in 8:
+		game.advance_week()
+	check(game.eggs.is_empty(), "the egg of the sold mother never comes out")
+	return true
+
+
+func test_egg_comes_out_after_the_father_is_sold_in_the_gestation() -> bool:
+	var game := game_with_pair(8)
+	var mother := mother_of(game)
+	var father := father_of(game)
+	var father_alleles := father.alleles_b.duplicate()
+	game.mark_conception(mother.id, father.id)
+	game.advance_week()
+	check(game.sell_monster(father.id) == "", "the father is sold in the gestation")
+	for i in 8:
+		game.advance_week()
+	check(game.eggs.size() == 1 and game.eggs[0].father.alleles_b == father_alleles,
+		"the egg comes out with the copy of the sold father")
+	return true
+
+
+func test_selling_a_parent_removes_the_marked_conception() -> bool:
+	var game := game_with_pair(9)
+	var mother := mother_of(game)
+	var father := father_of(game)
+	game.mark_conception(mother.id, father.id)
+	check(game.sell_monster(father.id) == "", "a parent with a marked conception is sold")
+	check(game.conceptions.is_empty() and game.next_action(mother) == Routine.REST,
+		"the mark goes away, and the other parent follows the routine")
 	return true

@@ -60,6 +60,13 @@ extends Resource
 @export var decline_interval_weeks: int = 4
 @export var decline_share: float = 0.02
 
+@export_group("Breeding")
+## Weeks of pregnancy, from the week of the conception. Then the egg goes to the stored eggs
+## (vault/Procriação.md, Concepção, gestação e recuperação).
+@export var gestation_weeks: int = 9
+## Weeks after the egg in which the mother cannot conceive. The father has no wait.
+@export var recovery_weeks: int = 3
+
 @export_group("Tournament")
 ## Index = level of a monster: Regional, Nacional, Mundial (vault/Progressão.md, Níveis).
 @export var tournament_levels: Array[TournamentLevel] = []
