@@ -710,6 +710,12 @@ func obedience(monster: Monster) -> int:
 	return clampi(roundi(total), 0, rules.obedience_max)
 
 
+## True when the obedience is below the skip threshold: in a fight, the monster can skip its action
+## (vault/Batalha.md, Estratégia e obediência).
+func may_skip_orders(monster: Monster) -> bool:
+	return obedience(monster) < rules.battle_rules.skip_threshold
+
+
 ## Runs the tournaments of this week that have an entry. The entries go away.
 func _run_tournaments() -> Array[Dictionary]:
 	var results: Array[Dictionary] = []

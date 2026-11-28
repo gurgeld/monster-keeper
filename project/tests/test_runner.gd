@@ -2071,6 +2071,13 @@ func test_obedience_follows_the_formula_with_its_parts() -> bool:
 	monster.fatigue = 0
 	check(game.obedience(monster) == 80, "Intelligence adds at most 40")
 	check(game.rules.obedience_max == 100, "the obedience limit is in the data")
+	check(not game.may_skip_orders(monster), "obedience 80 obeys every order")
+	monster.stats[Monster.Stat.INTELLIGENCE] = 50
+	monster.stress = 8
+	# 40 + 10 − 2 = 48: below 50, the monster can skip its action (vault/Batalha.md).
+	check(game.obedience(monster) == 48 and game.may_skip_orders(monster), "below 50 the monster can skip its action")
+	monster.stress = 0
+	check(game.obedience(monster) == 50 and not game.may_skip_orders(monster), "obedience 50 obeys every order")
 	return true
 
 

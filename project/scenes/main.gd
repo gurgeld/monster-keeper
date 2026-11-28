@@ -648,8 +648,8 @@ func draw_sheet(monster_id: int) -> void:
 	add_button("Voltar", show_week).grab_focus()
 
 
-## "Obediência 32: Base 40, Inteligência +4, estresse −12", and a warning below 50
-## (vault/Atributos de estado.md, Obediência).
+## "Obediência 32: Base 40, Inteligência +4, estresse −12", and a warning when the monster can skip
+## its action (vault/Atributos de estado.md, Obediência).
 func add_obedience(monster: Monster, parent: Node = content) -> void:
 	var parts := PackedStringArray()
 	for part: Dictionary in game.obedience_parts(monster):
@@ -657,8 +657,9 @@ func add_obedience(monster: Monster, parent: Node = content) -> void:
 			else "Base %d" % roundi(part["value"]))
 	var value := game.obedience(monster)
 	add_label("Obediência %d: %s" % [value, ", ".join(parts)], 16, parent)
-	if value < 50:
-		add_label("Abaixo de 50: o monstro pode ignorar a ordem e não fazer nada durante a luta.", 16, parent) \
+	if game.may_skip_orders(monster):
+		add_label("Abaixo de %d: o monstro pode ignorar a ordem e não fazer nada durante a luta."
+			% game.rules.battle_rules.skip_threshold, 16, parent) \
 			.add_theme_color_override("font_color", Color.ORANGE)
 
 
