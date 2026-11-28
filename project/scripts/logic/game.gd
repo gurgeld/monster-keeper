@@ -245,16 +245,22 @@ func next_action(monster: Monster) -> int:
 
 
 ## The next 12 weeks of a monster, from the next week to play. Each entry is a Dictionary with
-## "week" and "routine" (the planned action of the list; rules are not in the plan, because they
-## can change the action at once). Empty for a monster not in the ranch (vault/Fluxo de telas.md, Ficha).
+## "week", "routine" (the planned action of the list; rules are not in the plan, because they
+## can change the action at once), "phase_change" (the phase that starts in that week, or -1) and
+## "death" (true in the last week of life; the grid ends there).
+## Empty for a monster not in the ranch (vault/Fluxo de telas.md, Ficha).
 func monster_grid(monster_id: int) -> Array[Dictionary]:
 	var grid: Array[Dictionary] = []
 	var monster := monster_of(monster_id)
 	if monster == null:
 		return grid
 	var plan := monster.routine.plan(GRID_WEEKS)
-	for i in GRID_WEEKS:
-		grid.append({"week": week + i, "routine": plan[i]})
+	for i in mini(GRID_WEEKS, rules.lifespan_weeks - monster.age + 1):
+		var age := monster.age + i
+		var phase := rules.phase_of(age)
+		grid.append({"week": week + i, "routine": plan[i],
+			"phase_change": phase if phase != rules.phase_of(age - 1) else -1,
+			"death": age == rules.lifespan_weeks})
 	return grid
 
 

@@ -101,6 +101,7 @@ func _initialize() -> void:
 		"test_unlocked_skill_is_not_lost_in_the_decline",
 		"test_warning_when_8_weeks_of_life_are_left",
 		"test_monster_dies_in_week_156_and_goes_to_the_memorial",
+		"test_grid_shows_phase_changes_and_death",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -1816,4 +1817,24 @@ func test_monster_dies_in_week_156_and_goes_to_the_memorial() -> bool:
 	check(game.memorial == [record], "the memorial has the record: name, breed, final stats, wins and titles")
 	check(report["free_egg"] and game.eggs.size() == 1,
 		"with no monster, no egg and no money after the death, the free egg comes")
+	return true
+
+
+func test_grid_shows_phase_changes_and_death() -> bool:
+	var game := game_with_monster(35)
+	var monster: Monster = game.monsters[0]
+	monster.age = 38
+	var grid := game.monster_grid(monster.id)
+	var changes := grid.map(func(entry: Dictionary) -> int: return entry["phase_change"])
+	check(changes == [-1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1],
+		"the grid marks the prime phase in the week of life 41 (3 weeks after week 38)")
+	check(grid.all(func(entry: Dictionary) -> bool: return not entry["death"]), "a young monster has no death in the grid")
+	monster.age = 150
+	grid = game.monster_grid(monster.id)
+	check(grid.size() == 7 and grid[6]["death"] and grid[6]["week"] == game.week + 6,
+		"the grid ends with the death in the week of life 156")
+	check(grid.slice(0, 6).all(func(entry: Dictionary) -> bool: return not entry["death"]),
+		"only the last week of life has the death")
+	monster.age = 109
+	check(game.monster_grid(monster.id)[2]["phase_change"] == 2, "the grid marks the old phase in week 111")
 	return true
