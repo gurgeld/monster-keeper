@@ -8,6 +8,9 @@ extends Resource
 @export var name: String = ""
 ## ID of the opposite aspect, or "" when it has none.
 @export var opposite_id: String = ""
+## Short texts the monster sheet shows (vault/Personalidade.md, Lista de aspectos).
+@export var benefit: String = ""
+@export var cost: String = ""
 ## Color the incubation shows for this aspect.
 @export var color: Color = Color.GRAY
 ## Change to the training gain (0.1 = +10%).

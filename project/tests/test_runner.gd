@@ -739,6 +739,8 @@ func test_aspect_data() -> bool:
 	check(ids["esforcado"].training_gain == 0.1 and ids["esforcado"].training_fatigue_added == 5,
 		"Esforçado: training +10%, +5 fatigue")
 	check(ids["leal"].obedience == 15 and ids["rebelde"].obedience == -15, "Leal +15, Rebelde -15 obedience")
+	check(aspects.all(func(aspect: Aspect) -> bool: return aspect.benefit != "" and aspect.cost != ""),
+		"every aspect has a benefit and a cost text for the monster sheet")
 	return true
 
 
