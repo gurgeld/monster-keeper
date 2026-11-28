@@ -60,6 +60,12 @@ func _initialize() -> void:
 		"test_sell_last_egg_without_monster_is_refused",
 		"test_pending_buy_egg_turns_off_with_an_egg",
 		"test_free_egg_only_in_design_condition",
+		"test_start_incubation",
+		"test_start_incubation_refused_without_free_slot",
+		"test_start_incubation_refused_with_invalid_word",
+		"test_sell_incubating_egg_is_refused",
+		"test_adjust_incubation_once_per_week",
+		"test_egg_hatches_after_4_weeks",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -857,4 +863,106 @@ func test_free_egg_only_in_design_condition() -> bool:
 	again.money = 0
 	again.advance_week()
 	check(again.eggs[0].to_dict() == free_egg.to_dict(), "the same seed gives the same free egg")
+	return true
+
+
+# --- Incubation and hatch (vault/Personalidade.md, vault/Palavra.md, vault/Fluxo de telas.md) ---
+
+## A game with this many stored eggs and the money it had before the purchases.
+func game_with_eggs(game_seed: int, count: int) -> Game:
+	var game := new_game(game_seed)
+	game.money += 10000
+	for i in count:
+		game.buy_egg(0)
+	game.money -= 10000
+	return game
+
+
+func test_start_incubation() -> bool:
+	var game := game_with_eggs(7, 2)
+	var egg: Egg = game.eggs[0]
+	check(game.start_incubation(egg.id, " Fogo ") == "", "a stored egg with a free slot starts its incubation")
+	check(game.eggs.size() == 1 and not game.eggs.has(egg), "the incubated egg leaves the stored eggs")
+	check(game.incubations.size() == 1 and game.incubations[0].egg == egg, "the egg is in incubation")
+	check(game.incubations[0].word == "fogo", "the incubation keeps the normalized word")
+	check(game.free_slots() == 2, "the egg in incubation uses 1 of the 3 slots")
+	check(game.start_incubation(egg.id, "fogo") != "", "an egg already in incubation cannot start again")
+	return true
+
+
+func test_start_incubation_refused_without_free_slot() -> bool:
+	var game := game_with_eggs(7, 4)
+	for i in 3:
+		check(game.start_incubation(game.eggs[0].id, "fogo") == "", "incubation %d of 3 starts" % (i + 1))
+	var refusal := game.start_incubation(game.eggs[0].id, "fogo")
+	check(refusal != "", "with no free slot, the incubation is refused with a reason")
+	check(game.eggs.size() == 1 and game.incubations.size() == 3, "a refused incubation changes nothing")
+	return true
+
+
+func test_start_incubation_refused_with_invalid_word() -> bool:
+	var game := game_with_eggs(7, 1)
+	for word: String in ["ab", "abcdefgh", "fo go", "abc1"]:
+		check(game.start_incubation(game.eggs[0].id, word) != "", "the word '%s' is refused" % word)
+	check(game.incubations.is_empty() and game.eggs.size() == 1, "a refused word changes nothing")
+	return true
+
+
+func test_sell_incubating_egg_is_refused() -> bool:
+	var game := game_with_eggs(7, 2)
+	var egg_id: int = game.eggs[0].id
+	game.start_incubation(egg_id, "fogo")
+	var money_before := game.money
+	check(game.sell_egg(egg_id) != "", "selling an egg in incubation is refused")
+	check(game.incubations.size() == 1 and game.money == money_before, "a refused sale changes nothing")
+	check(game.sell_egg(game.eggs[0].id) == "", "with an egg in incubation, the last stored egg can be sold")
+	return true
+
+
+func test_adjust_incubation_once_per_week() -> bool:
+	var game := game_with_eggs(7, 1)
+	var egg_id: int = game.eggs[0].id
+	game.start_incubation(egg_id, "fogo")
+	var incubation: Incubation = game.incubations[0]
+	check(incubation.temperature == 2 and incubation.humidity == 2, "temperature and humidity start in the middle")
+	check(game.adjust_incubation(egg_id, 1, 0, 4) == "", "the first adjustment of the week is accepted")
+	check(incubation.music == 1 and incubation.temperature == 0 and incubation.humidity == 4, "the adjustment changes the values")
+	check(game.adjust_incubation(egg_id, 2, 2, 2) != "", "a second adjustment in the same week is refused")
+	check(incubation.music == 1, "a refused adjustment changes nothing")
+	check(game.adjust_incubation(egg_id, 4, 0, 0) != "" and game.adjust_incubation(egg_id, 0, 5, 0) != "",
+		"values out of the scale are refused")
+	game.advance_week()
+	check(game.adjust_incubation(egg_id, 2, 2, 2) == "", "a new week allows a new adjustment")
+	check(game.adjust_incubation(999, 0, 0, 0) != "", "an egg not in incubation cannot be adjusted")
+	return true
+
+
+func test_egg_hatches_after_4_weeks() -> bool:
+	var game := game_with_eggs(7, 1)
+	var egg: Egg = game.eggs[0]
+	game.start_incubation(egg.id, "fogo")
+	for week in 3:
+		game.adjust_incubation(egg.id, week, week, 4 - week)
+		var report := game.advance_week()
+		check(report["births"].is_empty() and game.incubations.size() == 1, "week %d of incubation: no hatch" % (week + 1))
+		var result: String = game.incubations[0].last_result
+		check(result == "" or game.rules.aspect_by_id(result) != null, "week %d shows an aspect or Indefinido" % (week + 1))
+	var report := game.advance_week()
+	check(report["births"].size() == 1, "after the 4th week the egg hatches and the report has the birth")
+	check(game.incubations.is_empty() and game.monsters.size() == 1, "the egg leaves incubation and the monster is in the ranch")
+	var monster: Monster = game.monsters[0]
+	check(report["births"][0] == monster.id and monster.id == egg.id, "the monster keeps the ID of its egg")
+	check(monster.breed == egg.breed and monster.sex == egg.sex, "the monster has the breed and sex of the egg")
+	check(monster.name != "" and game.rules.monster_names.has(monster.name), "the monster gets a name from the data")
+	check(monster.word == "fogo" and monster.word_strength == 1.0, "the monster keeps the word and its strength")
+	check(monster.aspects.size() == 3, "the monster has 3 aspects")
+	check(monster.aspects[1] in egg.mother.aspects and monster.aspects[2] in egg.father.aspects,
+		"aspect 2 comes from the mother, aspect 3 from the father")
+	var alleles_ok := true
+	for i in Monster.STAT_COUNT:
+		if not (monster.alleles_a[i] in [egg.father.alleles_a[i], egg.father.alleles_b[i]]
+				and monster.alleles_b[i] in [egg.mother.alleles_a[i], egg.mother.alleles_b[i]]):
+			alleles_ok = false
+	check(alleles_ok, "the monster gets 1 allele from each parent in each stat")
+	check(game.free_slots() == 2, "the monster uses the slot of its egg")
 	return true

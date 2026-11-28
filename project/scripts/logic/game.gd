@@ -17,6 +17,12 @@ var shop: Array[Egg] = []
 var shop_refresh_week: int
 ## Stored eggs: no limit, no time limit, no slot (vault/Ovo.md).
 var eggs: Array[Egg] = []
+## Eggs in incubation. Each one uses a slot until it hatches (vault/Ovo.md).
+var incubations: Array[Incubation] = []
+## Living monsters. Each one uses a slot.
+var monsters: Array[Monster] = []
+## Word notebook: normalized word -> number of uses (vault/Palavra.md, vault/Save.md).
+var notebook := {}
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -46,7 +52,9 @@ func new_entity_id() -> int:
 func advance_week() -> Dictionary:
 	var report := {"week": week}
 	# 1. Decide each monster's action. 2. Run the actions. 3. Age. 4. Breeding.
-	# 5. Incubation. (These steps come with monsters and eggs.)
+	# (These steps come with the next tickets.)
+	# 5. Incubation:
+	report["births"] = _advance_incubations()
 	# 6. World:
 	week += 1
 	report["shop_refreshed"] = week >= shop_refresh_week
@@ -85,15 +93,187 @@ func buy_egg(shop_index: int) -> String:
 
 ## Sells a stored egg for a share of its shop price. Returns "" on success, or the reason for the refusal.
 func sell_egg(egg_id: int) -> String:
+	if incubations.any(func(incubation: Incubation) -> bool: return incubation.egg.id == egg_id):
+		return "Você não pode vender um ovo em incubação."
 	var index := eggs.find_custom(func(egg: Egg) -> bool: return egg.id == egg_id)
 	if index == -1:
 		return "Este ovo não está guardado."
-	# Monsters come with the hatch, so the last egg is always the last thing the player has.
-	if eggs.size() == 1:
+	if eggs.size() == 1 and monsters.is_empty() and incubations.is_empty():
 		return "Você não pode vender o último ovo quando não tem monstro."
 	money += rules.egg_sale_price(eggs[index].price)
 	eggs.remove_at(index)
 	return ""
+
+
+func free_slots() -> int:
+	return slots - monsters.size() - incubations.size()
+
+
+## Starts the incubation of a stored egg and casts the word on it.
+## Returns "" on success, or the reason for the refusal.
+func start_incubation(egg_id: int, word: String) -> String:
+	var index := eggs.find_custom(func(egg: Egg) -> bool: return egg.id == egg_id)
+	if index == -1:
+		return "Este ovo não está guardado."
+	if free_slots() <= 0:
+		return "Sem vaga livre: o ovo em incubação usa 1 vaga."
+	if not WordEffect.is_valid(word):
+		return "Palavra inválida: use de 3 a 7 letras, sem espaço e sem número."
+	var incubation := Incubation.new()
+	incubation.egg = eggs[index]
+	incubation.word = WordEffect.normalize(word)
+	# Each use multiplies the strength for the next eggs by the wear (vault/Palavra.md, Desgaste).
+	var uses: int = notebook.get(incubation.word, 0)
+	incubation.word_strength = pow(rules.word_wear, uses)
+	notebook[incubation.word] = uses + 1
+	# The egg seed rolls the first music (vault/Personalidade.md, Tempo e ajustes).
+	var rng := RandomNumberGenerator.new()
+	rng.seed = event_seed(game_seed, 0, egg_id, "incubation_music")
+	incubation.music = rng.randi_range(0, Incubation.MUSIC_COUNT - 1)
+	eggs.remove_at(index)
+	incubations.append(incubation)
+	return ""
+
+
+## Makes the 1 adjustment of the week. music goes from 0 to 3; temperature and humidity
+## from 0 to 4. Returns "" on success, or the reason for the refusal.
+func adjust_incubation(egg_id: int, music: int, temperature: int, humidity: int) -> String:
+	var incubation := _incubation_of(egg_id)
+	if incubation == null:
+		return "Este ovo não está em incubação."
+	if incubation.adjusted:
+		return "Você já fez o ajuste desta semana."
+	if music < 0 or music >= Incubation.MUSIC_COUNT \
+			or temperature < 0 or temperature >= Incubation.GRID_SIZE \
+			or humidity < 0 or humidity >= Incubation.GRID_SIZE:
+		return "Valor fora da escala."
+	incubation.music = music
+	incubation.temperature = temperature
+	incubation.humidity = humidity
+	incubation.adjusted = true
+	return ""
+
+
+## Gives a new name to a monster. Returns "" on success, or the reason for the refusal.
+func rename(monster_id: int, new_name: String) -> String:
+	var index := monsters.find_custom(func(monster: Monster) -> bool: return monster.id == monster_id)
+	if index == -1:
+		return "Este monstro não está no rancho."
+	if new_name.strip_edges() == "":
+		return "O nome não pode ficar vazio."
+	monsters[index].name = new_name.strip_edges()
+	return ""
+
+
+## The 2 aspects that a music leads to. The game seed rolls this link once per game.
+## The player does not see it (vault/Personalidade.md, Balança): only for tests and logic.
+func music_pair(music: int) -> Array[Aspect]:
+	var order: Array[int] = []
+	for i in Incubation.MUSIC_COUNT:
+		order.append(i)
+	# A shuffle with our own generator: Array.shuffle() uses the global one.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = event_seed(game_seed, 0, 0, "music_pairs")
+	for i in range(order.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap := order[i]
+		order[i] = order[j]
+		order[j] = swap
+	var pair_index := order[music]
+	var pair: Array[Aspect] = [
+		rules.aspect_by_id(rules.incubation_pairs[pair_index * 2]),
+		rules.aspect_by_id(rules.incubation_pairs[pair_index * 2 + 1]),
+	]
+	return pair
+
+
+## Moves each incubation 1 week. After the last week, the egg hatches.
+## Returns the IDs of the new monsters.
+func _advance_incubations() -> Array[int]:
+	var births: Array[int] = []
+	for incubation: Incubation in incubations.duplicate():
+		incubation.weeks_done += 1
+		incubation.adjusted = false
+		var result := _incubation_result(incubation)
+		if incubation.weeks_done < rules.incubation_weeks:
+			# Weeks 1 to 3 are tests: they only show the result (vault/Personalidade.md).
+			incubation.last_result = result
+			continue
+		incubations.erase(incubation)
+		var monster := _hatch(incubation, result)
+		monsters.append(monster)
+		births.append(monster.id)
+	return births
+
+
+## Aspect ID that the current values give, or "" (Indefinido) outside the 2 zones of the egg profile.
+func _incubation_result(incubation: Incubation) -> String:
+	var pair := music_pair(incubation.music)
+	var zones := _egg_profile(incubation.egg.id)
+	var cell := Vector2i(incubation.temperature, incubation.humidity)
+	for side in 2:
+		if _grid_distance(cell, zones[side]) <= 1:
+			return pair[side].id
+	return ""
+
+
+## The egg profile: the center of the zone of each side of the pair. Each zone is the center and its
+## direct neighbors, so centers at distance 3 or more never share a cell (vault/Personalidade.md, Perfil do ovo).
+func _egg_profile(egg_id: int) -> Array[Vector2i]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = event_seed(game_seed, 0, egg_id, "incubation_profile")
+	var size := Incubation.GRID_SIZE
+	var first := Vector2i(rng.randi_range(0, size - 1), rng.randi_range(0, size - 1))
+	var options: Array[Vector2i] = []
+	for x in size:
+		for y in size:
+			if _grid_distance(Vector2i(x, y), first) >= 3:
+				options.append(Vector2i(x, y))
+	var second := options[rng.randi_range(0, options.size() - 1)]
+	# A coin decides which side gets the first center, so no side is rarer by rule.
+	var zones: Array[Vector2i] = [first, second]
+	if rng.randi_range(0, 1) == 1:
+		zones.reverse()
+	return zones
+
+
+static func _grid_distance(a: Vector2i, b: Vector2i) -> int:
+	return absi(a.x - b.x) + absi(a.y - b.y)
+
+
+## The newborn: genes from Egg.hatch, then 3 aspects (incubation, mother, father), a name
+## and the word with the strength fixed at the cast.
+func _hatch(incubation: Incubation, result: String) -> Monster:
+	var egg := incubation.egg
+	var effect := WordEffect.from_word(incubation.word, game_seed)
+	effect.strength = incubation.word_strength
+	var monster := egg.hatch(effect, event_seed(game_seed, week, egg.id, "hatch"))
+	monster.id = egg.id
+	monster.word = incubation.word
+	monster.word_strength = incubation.word_strength
+	var rng := RandomNumberGenerator.new()
+	rng.seed = event_seed(game_seed, week, egg.id, "hatch_aspects")
+	# Indefinido in the last week: the egg seed rolls 1 aspect of the pair of the music.
+	var incubation_aspect := rules.aspect_by_id(result) if result != "" \
+		else music_pair(incubation.music)[rng.randi_range(0, 1)]
+	var chosen: Array[Aspect] = [incubation_aspect]
+	for parent: Monster in [egg.mother, egg.father]:
+		var allowed := parent.aspects.filter(func(aspect: Aspect) -> bool:
+			return not chosen.any(func(other: Aspect) -> bool:
+				return other.id == aspect.id or other.opposite_id == aspect.id))
+		chosen.append(allowed[rng.randi_range(0, allowed.size() - 1)])
+	monster.aspects.assign(chosen)
+	var name_rng := RandomNumberGenerator.new()
+	name_rng.seed = event_seed(game_seed, 0, egg.id, "name")
+	monster.name = rules.monster_names[name_rng.randi_range(0, rules.monster_names.size() - 1)]
+	return monster
+
+
+func _incubation_of(egg_id: int) -> Incubation:
+	for incubation in incubations:
+		if incubation.egg.id == egg_id:
+			return incubation
+	return null
 
 
 ## Rolls an egg of a random breed with fictitious parents.

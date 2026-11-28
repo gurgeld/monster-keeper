@@ -13,6 +13,8 @@ var plus_stat: int
 var plus_points: int
 var minus_stat: int
 var minus_points: int
+## Multiplies both sides of the effect: wear ^ (previous uses) (vault/Palavra.md, Desgaste).
+var strength := 1.0
 
 
 static func normalize(word: String) -> String:
@@ -41,9 +43,9 @@ static func from_word(word: String, save_seed: int) -> WordEffect:
 ## Change to the growth rate of one stat.
 func modifier(stat: int) -> float:
 	if stat == plus_stat:
-		return plus_points * POINT
+		return plus_points * POINT * strength
 	if stat == minus_stat:
-		return -minus_points * POINT
+		return -minus_points * POINT * strength
 	return 0.0
 
 
