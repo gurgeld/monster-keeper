@@ -624,12 +624,19 @@ func _entry_this_week(monster_id: int) -> bool:
 ## "death" (true in the last week of life; the grid ends there), "conception" (true in the week to
 ## play when the conception is marked) and "gestation" (the gestation week of the mother, 1 to 9, or 0).
 ## Empty for a monster not in the ranch (vault/Fluxo de telas.md, Ficha).
-func monster_grid(monster_id: int) -> Array[Dictionary]:
+## draft_steps, when not empty, is a list the player edits and did not save yet: the grid shows it
+## as set_routine would start it, with no change to the routine.
+func monster_grid(monster_id: int, draft_steps: Array[int] = []) -> Array[Dictionary]:
 	var grid: Array[Dictionary] = []
 	var monster := monster_of(monster_id)
 	if monster == null:
 		return grid
-	var plan := monster.routine.plan(GRID_WEEKS)
+	var routine := monster.routine
+	if not draft_steps.is_empty() and draft_steps != routine.steps:
+		# A new list starts again at step 1 (set_routine).
+		routine = Routine.new()
+		routine.steps = draft_steps.duplicate()
+	var plan := routine.plan(GRID_WEEKS)
 	var conceives := not _conception_of(monster_id).is_empty()
 	# The gestation week of the week to play: the conception week is week 1.
 	var gestation_now := 0

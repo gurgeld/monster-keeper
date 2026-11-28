@@ -96,6 +96,7 @@ func _initialize() -> void:
 		"test_routine_training_uses_the_formula",
 		"test_fatigue_and_stress_follow_aspects_and_limits",
 		"test_grid_shows_the_routine_plan",
+		"test_grid_previews_a_draft_routine",
 		"test_editions_fall_on_multiples_of_4_8_and_12",
 		"test_entry_follows_the_rules_and_cancel_refunds_the_fee",
 		"test_cancel_entries_of_a_monster_refunds_every_fee",
@@ -1832,6 +1833,24 @@ func test_grid_shows_the_routine_plan() -> bool:
 	check(game.monster_grid(monster.id).all(func(entry: Dictionary) -> bool: return entry["routine"] == Monster.Stat.DEFENSE),
 		"the grid changes at once when the routine changes")
 	check(game.monster_grid(999).is_empty(), "no grid for a monster not in the ranch")
+	return true
+
+
+func test_grid_previews_a_draft_routine() -> bool:
+	var game := game_with_monster(26)
+	var monster: Monster = game.monsters[0]
+	game.set_routine(monster.id, [Monster.Stat.POWER, Monster.Stat.SPEED], [])
+	game.advance_week()
+	var draft: Array[int] = [Monster.Stat.DEFENSE, REST]
+	var actions := game.monster_grid(monster.id, draft).map(func(entry: Dictionary) -> int: return entry["routine"])
+	check(actions.slice(0, 3) == [Monster.Stat.DEFENSE, REST, Monster.Stat.DEFENSE],
+		"a new draft list shows from its step 1, as Salvar rotina would start it")
+	check(monster.routine.steps == [Monster.Stat.POWER, Monster.Stat.SPEED] and monster.routine.next_step == 1,
+		"the preview does not change the routine")
+	var same: Array[int] = [Monster.Stat.POWER, Monster.Stat.SPEED]
+	actions = game.monster_grid(monster.id, same).map(func(entry: Dictionary) -> int: return entry["routine"])
+	check(actions.slice(0, 2) == [Monster.Stat.SPEED, Monster.Stat.POWER],
+		"a draft equal to the current list keeps the next step")
 	return true
 
 

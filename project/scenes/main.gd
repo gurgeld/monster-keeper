@@ -595,7 +595,7 @@ func draw_sheet(monster_id: int) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 6
 	content.add_child(grid)
-	for entry in game.monster_grid(monster_id):
+	for entry in game.monster_grid(monster_id, draft_steps):
 		var action := action_name(entry["routine"])
 		if entry["tournament"] != -1:
 			action = "Torneio %s" % game.rules.tournament_levels[entry["tournament"]].name
@@ -674,7 +674,9 @@ func add_routine_editor(monster_id: int) -> void:
 		content.add_child(row)
 		add_label("%d." % (i + 1), 16, row)
 		var step := add_options(action_names, action_index(draft_steps[i]), row)
-		step.item_selected.connect(func(index: int) -> void: draft_steps[i] = index_action(index))
+		step.item_selected.connect(func(index: int) -> void:
+			draft_steps[i] = index_action(index)
+			draw_sheet(monster_id))
 		add_button("Tirar", func() -> void:
 			draft_steps.remove_at(i)
 			draw_sheet(monster_id), row)
