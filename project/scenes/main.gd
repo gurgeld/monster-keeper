@@ -200,20 +200,56 @@ func on_sell_egg(egg_id: int) -> void:
 # --- Incubation and birth ---
 
 ## First step of the incubation: cast the word (vault/Fluxo de telas.md, Incubação).
-## The word study comes with the word notebook, so only "Lançar sem estudar" exists for now.
-func show_cast_word(egg_id: int) -> void:
+## A word in the notebook shows its effect; another word shows Estudar and "Lançar sem estudar".
+func show_cast_word(egg_id: int, word := "") -> void:
 	clear_content()
 	add_label("Lançar a palavra", 28)
 	add_label("Digite uma palavra de 3 a 7 letras. Ela não muda depois.")
+	add_label("Dinheiro: %d" % game.money)
 	show_refusal()
 	var field := LineEdit.new()
 	field.placeholder_text = "palavra"
 	field.max_length = 7
+	field.text = word
 	content.add_child(field)
-	add_label("Efeito desconhecido.")
-	add_button("Lançar sem estudar", func() -> void: on_cast_word(egg_id, field.text))
+	var preview := VBoxContainer.new()
+	content.add_child(preview)
+	field.text_changed.connect(func(text: String) -> void: show_word_preview(preview, egg_id, text))
+	show_word_preview(preview, egg_id, word)
 	add_button("Voltar", show_eggs)
 	field.grab_focus()
+	field.caret_column = word.length()
+
+
+func show_word_preview(box: VBoxContainer, egg_id: int, word: String) -> void:
+	for child in box.get_children():
+		child.queue_free()
+	var effect := game.notebook_effect(word) if WordEffect.is_valid(word) else null
+	if effect != null:
+		add_label("Efeito: %s" % word_effect_text(effect), 16, box)
+		add_button("Lançar", func() -> void: on_cast_word(egg_id, word), box)
+		return
+	add_label("Efeito desconhecido.", 16, box)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	add_button("Estudar (%d)" % game.rules.word_study_price,
+		func() -> void: on_study_word(word, show_cast_word.bind(egg_id, word)), row) \
+		.disabled = game.study_refusal(word) != ""
+	add_button("Lançar sem estudar", func() -> void: on_cast_word(egg_id, word), row)
+
+
+## "força 75%: For +0.15, Int -0.04", with the current strength.
+func word_effect_text(effect: WordEffect) -> String:
+	return "força %d%%: %s %+.2f, %s %+.2f" % [roundi(effect.strength * 100),
+		STAT_SHORT_NAMES[effect.plus_stat], effect.modifier(effect.plus_stat),
+		STAT_SHORT_NAMES[effect.minus_stat], effect.modifier(effect.minus_stat)]
+
+
+func on_study_word(word: String, then: Callable) -> void:
+	refusal = game.study_word(word)
+	if refusal == "":
+		save_now()
+	then.call()
 
 
 func on_cast_word(egg_id: int, word: String) -> void:
@@ -315,6 +351,33 @@ func on_rename(monster_id: int, new_name: String) -> void:
 		save_now()
 	show_week()
 	show_refusal()
+
+# --- Word notebook (vault/Palavra.md, Caderno de palavras) ---
+
+func show_words() -> void:
+	clear_content()
+	add_label(SCREENS["words"], 28)
+	add_label("Dinheiro: %d   Estudo: %d" % [game.money, game.rules.word_study_price])
+	show_refusal()
+	var row := HBoxContainer.new()
+	content.add_child(row)
+	var field := LineEdit.new()
+	field.placeholder_text = "palavra"
+	field.max_length = 7
+	field.custom_minimum_size.x = 160
+	row.add_child(field)
+	var study := add_button("Estudar", func() -> void: on_study_word(field.text, show_words), row)
+	study.disabled = true
+	field.text_changed.connect(func(text: String) -> void: study.disabled = game.study_refusal(text) != "")
+	if game.notebook.is_empty():
+		add_label("O caderno está vazio. Use ou estude uma palavra.")
+	var words: Array = game.notebook.keys()
+	words.sort()
+	for word: String in words:
+		add_label("\"%s\" — %s — usos: %d" % [word, word_effect_text(game.notebook_effect(word)), game.notebook[word]])
+	add_button("Voltar", show_week)
+	field.grab_focus()
+
 
 # --- Save (vault/Save.md) ---
 
@@ -470,6 +533,9 @@ func show_screen(screen: String) -> void:
 		return
 	if screen == "incubation":
 		show_incubation()
+		return
+	if screen == "words":
+		show_words()
 		return
 	if screen == "game":
 		show_game_screen()

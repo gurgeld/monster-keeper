@@ -46,6 +46,7 @@ Decidido no mapa de design (ticket "Estudo de palavras"). O preço é um número
 - O jogador paga para aprender o efeito de uma palavra sem gastar um ovo.
 - O estudo **não conta como uso**. Ele mostra o efeito na força atual e coloca a palavra no [[#Caderno de palavras|caderno]].
 - Uma palavra que já está no caderno não precisa de estudo, e o jogo não cobra por ela.
+  *Versão 3 do protótipo:* o comando de estudo recusa essa palavra com o motivo "Esta palavra já está no caderno.", sem mudar o dinheiro. A tela já mostra o efeito, então ela não mostra o botão Estudar.
 - **Custo:** **100** de dinheiro, sempre o mesmo valor.
 - **Fluxo:** o efeito aparece na hora. O estudo não usa a ação de um monstro, e a semana não passa. O jogador não precisa ter monstro nem ovo.
 - **Sem limite:** o dinheiro é o único limite. Não há limite por semana.
@@ -93,4 +94,4 @@ Decidido no mapa de design (ticket "Efeito recessivo"). Substitui o nome "efeito
 
 ## Em aberto
 
-- Estudo de palavras, desgaste e caderno ainda não estão no protótipo.
+- Nada no momento. Estudo, desgaste e caderno estão na versão 3 do protótipo.
