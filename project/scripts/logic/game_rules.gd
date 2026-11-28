@@ -44,6 +44,9 @@ extends Resource
 @export var incubation_grid_size: int = 5
 @export var incubation_start_temperature: int = 2
 @export var incubation_start_humidity: int = 2
+## A zone of the egg profile is its center and the cells up to this grid distance
+## (vault/Personalidade.md, Perfil do ovo).
+@export var incubation_zone_radius: int = 1
 ## Names for the roll at the hatch (vault/Fluxo de telas.md, Nascimento).
 @export var monster_names: Array[String] = []
 
@@ -109,6 +112,8 @@ extends Resource
 @export var obedience_stress_divisor: float = 4.0
 @export var obedience_fatigue_limit: int = 60
 @export var obedience_fatigue_divisor: float = 2.0
+## Obedience goes from 0 to this. The opponents always have it (vault/Batalha.md, Oponentes).
+@export var obedience_max: int = 100
 
 
 func egg_price(quality: float) -> int:

@@ -1094,6 +1094,7 @@ func test_adjust_incubation_once_per_week() -> bool:
 		"the scale has 5 values and 4 musics in the data")
 	check(game.rules.incubation_start_temperature == 2 and game.rules.incubation_start_humidity == 2,
 		"the start values are in the data")
+	check(game.rules.incubation_zone_radius == 1, "each zone is the center and its direct neighbors, in the data")
 	check(incubation.temperature == 2 and incubation.humidity == 2, "temperature and humidity start in the middle")
 	check(game.adjust_incubation(egg_id, 1, 0, 4) == "", "the first adjustment of the week is accepted")
 	check(incubation.music == 1 and incubation.temperature == 0 and incubation.humidity == 4, "the adjustment changes the values")
@@ -2063,6 +2064,7 @@ func test_obedience_follows_the_formula_with_its_parts() -> bool:
 	monster.stress = 0
 	monster.fatigue = 0
 	check(game.obedience(monster) == 80, "Intelligence adds at most 40")
+	check(game.rules.obedience_max == 100, "the obedience limit is in the data")
 	return true
 
 

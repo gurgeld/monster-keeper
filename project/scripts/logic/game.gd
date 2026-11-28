@@ -702,12 +702,12 @@ func obedience_parts(monster: Monster) -> Array[Dictionary]:
 	return parts
 
 
-## 0 to 100, rounded.
+## 0 to the obedience limit, rounded.
 func obedience(monster: Monster) -> int:
 	var total := 0.0
 	for part in obedience_parts(monster):
 		total += part["value"]
-	return clampi(roundi(total), 0, 100)
+	return clampi(roundi(total), 0, rules.obedience_max)
 
 
 ## Runs the tournaments of this week that have an entry. The entries go away.
@@ -737,8 +737,9 @@ func _run_tournament(entry: Dictionary, monster: Monster) -> Dictionary:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = event_seed(game_seed, week, level, "tournament_opponent_%d" % i)
 		var stats := opponent_stats(breed, rng.randi_range(level_data.training_weeks_min, level_data.training_weeks_max))
-		# Opponents have no obedience and always use the balanced strategy.
-		fighters.append(Fighter.create(breed, stats, breed.skills_unlocked_by(stats), 100, Battle.Strategy.BALANCED))
+		# Opponents have no obedience rule (they always obey) and always use the balanced strategy.
+		fighters.append(Fighter.create(breed, stats, breed.skills_unlocked_by(stats), rules.obedience_max,
+			Battle.Strategy.BALANCED))
 
 	var points: Array[int] = [0, 0, 0, 0]
 	var life: Array[float] = [0.0, 0.0, 0.0, 0.0]
@@ -957,13 +958,14 @@ func _incubation_result(incubation: Incubation) -> String:
 	var zones := _egg_profile(incubation.egg.id)
 	var cell := Vector2i(incubation.temperature, incubation.humidity)
 	for side in 2:
-		if _grid_distance(cell, zones[side]) <= 1:
+		if _grid_distance(cell, zones[side]) <= rules.incubation_zone_radius:
 			return pair[side].id
 	return ""
 
 
-## The egg profile: the center of the zone of each side of the pair. Each zone is the center and its
-## direct neighbors, so centers at distance 3 or more never share a cell (vault/Personalidade.md, Perfil do ovo).
+## The egg profile: the center of the zone of each side of the pair. Each zone is the center and the
+## cells up to the zone radius, so centers at distance 2 × radius + 1 or more never share a cell
+## (vault/Personalidade.md, Perfil do ovo).
 func _egg_profile(egg_id: int) -> Array[Vector2i]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = event_seed(game_seed, 0, egg_id, "incubation_profile")
@@ -972,7 +974,7 @@ func _egg_profile(egg_id: int) -> Array[Vector2i]:
 	var options: Array[Vector2i] = []
 	for x in size:
 		for y in size:
-			if _grid_distance(Vector2i(x, y), first) >= 3:
+			if _grid_distance(Vector2i(x, y), first) > 2 * rules.incubation_zone_radius:
 				options.append(Vector2i(x, y))
 	var second := options[rng.randi_range(0, options.size() - 1)]
 	# A coin decides which side gets the first center, so no side is rarer by rule.
