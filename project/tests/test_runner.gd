@@ -113,6 +113,10 @@ func _initialize() -> void:
 		"test_monster_dies_in_week_156_and_goes_to_the_memorial",
 		"test_grid_shows_phase_changes_and_death",
 		"test_death_cancels_future_entries_and_gives_the_fees_back",
+		"test_slots_cost_1000_2000_4000_and_the_7th_is_refused",
+		"test_sale_price_follows_the_level_and_is_half_when_old",
+		"test_sale_that_leaves_no_monster_and_no_egg_is_refused",
+		"test_selling_an_entered_monster_cancels_the_entry_and_gives_the_fee_back",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -738,6 +742,8 @@ func test_save_round_trip() -> bool:
 	check(original.memorial.size() == 1, "the saved game has a record in the memorial")
 	check(monster.stress > 0 and monster.routine.next_step == 1 and monster.routine.rules.size() == 1,
 		"the saved game has a routine on the way, stress and age")
+	original.money += original.next_slot_price()
+	check(original.buy_slot() == "" and original.slots == 4, "the saved game has a bought slot")
 	# full_precision keeps every digit of the alleles.
 	var json := JSON.stringify(original.to_dict(), "", true, true)
 	var loaded := Game.from_dict(JSON.parse_string(json), load_rules())
@@ -761,6 +767,7 @@ func test_save_round_trip() -> bool:
 	check(loaded_monster.level == NATIONAL and loaded_monster.wins == 4 and loaded_monster.titles == 1
 		and loaded_monster.last_strategy == Battle.Strategy.GUARD, "level, wins, titles and last strategy survive the save")
 	check(loaded.memorial == original.memorial, "the memorial survives the save")
+	check(loaded.slots == 4 and loaded.next_slot_price() == 2000, "the bought slots survive the save")
 	play_weeks(original, 5)
 	play_weeks(loaded, 5)
 	check(loaded.to_dict() == original.to_dict(), "the weeks after loading give the same result")
@@ -2150,4 +2157,79 @@ func test_grid_shows_phase_changes_and_death() -> bool:
 		"only the last week of life has the death")
 	monster.age = 109
 	check(game.monster_grid(monster.id)[2]["phase_change"] == 2, "the grid marks the old phase in week 111")
+	return true
+
+
+# --- Slots and monster sale (vault/Economia.md, Vagas and Venda; vault/Progressão.md, Rancho) ---
+
+func test_slots_cost_1000_2000_4000_and_the_7th_is_refused() -> bool:
+	var game := new_game(40)
+	check(game.slots == 3, "the game starts with 3 slots")
+	game.money = 999
+	check(game.buy_slot() != "" and game.slots == 3 and game.money == 999, "a slot with too little money is refused")
+	game.money = 7000
+	check(game.next_slot_price() == 1000, "the 4th slot costs 1000")
+	check(game.buy_slot() == "" and game.slots == 4 and game.money == 6000, "the 4th slot is bought for 1000")
+	check(game.buy_slot() == "" and game.slots == 5 and game.money == 4000, "the 5th slot is bought for 2000")
+	check(game.buy_slot() == "" and game.slots == 6 and game.money == 0, "the 6th slot is bought for 4000")
+	game.money = 100000
+	check(game.next_slot_price() == -1, "there is no 7th slot to buy")
+	check(game.buy_slot() != "" and game.slots == 6 and game.money == 100000, "the 7th slot is refused")
+	return true
+
+
+func test_sale_price_follows_the_level_and_is_half_when_old() -> bool:
+	var game := game_with_monster(41)
+	var monster: Monster = game.monsters[0]
+	var prices := []
+	for level: int in [REGIONAL, NATIONAL, WORLD]:
+		monster.level = level
+		prices.append(game.monster_sale_price(monster))
+	check(prices == [100, 300, 800], "the sale price is 100, 300 and 800 by level")
+	monster.age = 110
+	check(game.monster_sale_price(monster) == 800, "the last week of the prime phase has the full price")
+	monster.age = 111
+	check(game.monster_sale_price(monster) == 400, "the old phase has half the price")
+	monster.level = REGIONAL
+	check(game.monster_sale_price(monster) == 50, "an old Regional monster sells for 50")
+	return true
+
+
+func test_sale_that_leaves_no_monster_and_no_egg_is_refused() -> bool:
+	var game := game_with_monster(42)
+	var monster: Monster = game.monsters[0]
+	check(game.eggs.is_empty() and game.incubations.is_empty(), "the ranch has only the monster")
+	var money := game.money
+	check(game.sell_monster(monster.id) != "" and game.monsters.size() == 1 and game.money == money,
+		"the sale of the last monster with no egg is refused")
+	check(game.sell_monster(999) != "", "the sale of a monster not in the ranch is refused")
+	game.money += 1000
+	game.buy_egg(0)
+	money = game.money
+	check(game.sell_monster(monster.id) == "", "with a stored egg, the sale is accepted")
+	check(game.monsters.is_empty() and game.money == money + 100, "the monster leaves the ranch for its price")
+	check(game.memorial.is_empty(), "a sold monster does not go to the memorial")
+	check(game.free_slots() == game.slots, "the sale frees the slot")
+
+	var other := game_with_monster(43)
+	other.money += 1000
+	other.buy_egg(0)
+	check(other.start_incubation(other.eggs[0].id, "lumo") == "", "the other ranch has an egg in incubation")
+	check(other.sell_monster(other.monsters[0].id) == "", "an egg in incubation counts as an egg for the sale")
+	return true
+
+
+func test_selling_an_entered_monster_cancels_the_entry_and_gives_the_fee_back() -> bool:
+	var game := game_with_monster(44)
+	var monster: Monster = game.monsters[0]
+	monster.level = NATIONAL
+	game.money = 2000
+	game.buy_egg(0)
+	game.enter_tournament(monster.id, 8, NATIONAL, Battle.Strategy.BALANCED)
+	check(game.entries.size() == 1, "the monster has an entry")
+	var money := game.money
+	var fee: int = game.rules.tournament_levels[NATIONAL].entry_fee
+	check(game.sell_monster(monster.id) == "", "the entered monster is sold")
+	check(game.entries.is_empty(), "the sale cancels the entry")
+	check(game.money == money + fee + 300, "the sale gives the fee back and the Nacional price")
 	return true

@@ -143,6 +143,49 @@ func sell_egg(egg_id: int) -> String:
 	return ""
 
 
+## The price of the next slot, or -1 when the ranch has the maximum number of slots.
+func next_slot_price() -> int:
+	var index := slots - rules.starting_slots
+	return rules.slot_prices[index] if index < rules.slot_prices.size() else -1
+
+
+## Buys 1 slot. It does not use an action or a week (vault/Progressão.md, Rancho).
+## Returns "" on success, or the reason for the refusal.
+func buy_slot() -> String:
+	var price := next_slot_price()
+	if price == -1:
+		return "O rancho já tem o máximo de %d vagas." % slots
+	if money < price:
+		return "Dinheiro insuficiente: a vaga custa %d e você tem %d." % [price, money]
+	money -= price
+	slots += 1
+	return ""
+
+
+## The sale price depends only on the level, and the old phase halves it (vault/Economia.md, Venda).
+func monster_sale_price(monster: Monster) -> int:
+	var price := rules.tournament_levels[monster.level].monster_sale_price
+	if rules.phase_of(monster.age) == rules.phase_last_weeks.size():
+		price = roundi(price * rules.old_monster_sale_share)
+	return price
+
+
+## Sells a living monster for the price of its level. The monster leaves the ranch and does not go
+## to the memorial; its entries are cancelled and the fees go back (vault/Progressão.md, Venda).
+## Returns "" on success, or the reason for the refusal.
+func sell_monster(monster_id: int) -> String:
+	var monster := monster_of(monster_id)
+	if monster == null:
+		return "Este monstro não está no rancho."
+	# The free egg must not become a source of money (vault/Progressão.md, Venda).
+	if monsters.size() == 1 and eggs.is_empty() and incubations.is_empty():
+		return "Você não pode vender o último monstro quando não tem ovo."
+	money += monster_sale_price(monster)
+	monsters.erase(monster)
+	cancel_entries_of(monster_id)
+	return ""
+
+
 func free_slots() -> int:
 	return slots - monsters.size() - incubations.size()
 

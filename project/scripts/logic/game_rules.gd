@@ -4,6 +4,9 @@ extends Resource
 
 @export var starting_money: int = 1000
 @export var starting_slots: int = 3
+## The price of each slot after the starting ones, in order. The last one is the maximum
+## (vault/Economia.md, Vagas).
+@export var slot_prices: Array[int] = []
 @export var breeds: Array[Breed] = []
 @export var aspects: Array[Aspect] = []
 
@@ -24,6 +27,8 @@ extends Resource
 @export var egg_max_price: int = 900
 ## A stored egg sells for this share of its shop price.
 @export var egg_sale_share: float = 0.2
+## In the old phase, a monster sells for this share of the price of its level (vault/Economia.md, Venda).
+@export var old_monster_sale_share: float = 0.5
 
 
 @export_group("Incubation and word")
