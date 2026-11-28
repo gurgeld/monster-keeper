@@ -60,6 +60,16 @@ func _initialize() -> void:
 		"test_sell_last_egg_without_monster_is_refused",
 		"test_pending_buy_egg_turns_off_with_an_egg",
 		"test_free_egg_only_in_design_condition",
+		"test_old_save_migrates_to_current_version",
+		"test_newer_save_is_refused",
+		"test_invalid_save_is_detected",
+		"test_store_with_no_save",
+		"test_store_keeps_the_previous_save_as_backup",
+		"test_store_uses_backup_when_main_is_invalid",
+		"test_store_does_not_change_a_newer_save",
+		"test_store_copies_the_original_before_migration",
+		"test_store_blocks_a_save_that_cannot_migrate",
+		"test_store_does_not_back_up_an_invalid_main_file",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -857,4 +867,198 @@ func test_free_egg_only_in_design_condition() -> bool:
 	again.money = 0
 	again.advance_week()
 	check(again.eggs[0].to_dict() == free_egg.to_dict(), "the same seed gives the same free egg")
+	return true
+
+
+# --- Save format (vault/Save.md) ---
+
+## Two fake migrations: version 1 had no slots, version 2 called money "cash".
+func fake_migrations() -> Array[Callable]:
+	return [
+		func(data: Dictionary) -> Dictionary:
+			data["game"]["slots"] = 3
+			return data,
+		func(data: Dictionary) -> Dictionary:
+			data["game"]["money"] = data["game"]["cash"]
+			data["game"].erase("cash")
+			return data,
+	]
+
+
+func test_old_save_migrates_to_current_version() -> bool:
+	var old_save := {
+		"save_version": 1,
+		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4},
+		"report": {"week": 6},
+	}
+	var result := SaveFormat.parse(JSON.stringify(old_save), 3, fake_migrations())
+	check(result["status"] == SaveFormat.Status.OK, "a version 1 save opens in a version 3 game")
+	check(result["from_version"] == 1, "the result tells the version of the file")
+	var data: Dictionary = result["data"]
+	check(data["save_version"] == 3, "the migrated save has the current version")
+	check(int(data["game"]["slots"]) == 3, "migration 1 -> 2 ran")
+	check(int(data["game"]["money"]) == 500 and not data["game"].has("cash"), "migration 2 -> 3 ran after it")
+	return true
+
+
+func test_newer_save_is_refused() -> bool:
+	var newer := {"save_version": 4, "game": {"game_seed": "42"}}
+	var result := SaveFormat.parse(JSON.stringify(newer), 3, fake_migrations())
+	check(result["status"] == SaveFormat.Status.NEWER, "a version 4 save does not open in a version 3 game")
+	check(result["data"].is_empty(), "a refused save gives no data to load")
+	check(result["error"] != "", "a refused save tells the reason")
+	return true
+
+
+func test_invalid_save_is_detected() -> bool:
+	var good := {
+		"save_version": 1,
+		"game": new_game(42).to_dict(),
+		"report": {},
+	}
+	check(SaveFormat.parse(JSON.stringify(good))["status"] == SaveFormat.Status.OK, "a good save is valid")
+
+	var bad_texts := {
+		"not JSON": "isto não é json {",
+		"JSON that is not an object": "[1, 2, 3]",
+		"no version": JSON.stringify({"game": good["game"], "report": {}}),
+		"version 0": JSON.stringify({"save_version": 0, "game": good["game"], "report": {}}),
+		"no game": JSON.stringify({"save_version": 1, "report": {}}),
+		"no report": JSON.stringify({"save_version": 1, "game": good["game"]}),
+	}
+	var no_week: Dictionary = good["game"].duplicate()
+	no_week.erase("week")
+	bad_texts["game with no week"] = JSON.stringify({"save_version": 1, "game": no_week, "report": {}})
+	var text_money: Dictionary = good["game"].duplicate()
+	text_money["money"] = "muito"
+	bad_texts["money as text"] = JSON.stringify({"save_version": 1, "game": text_money, "report": {}})
+	var bad_seed: Dictionary = good["game"].duplicate()
+	bad_seed["game_seed"] = "abc"
+	bad_texts["seed that is not a number"] = JSON.stringify({"save_version": 1, "game": bad_seed, "report": {}})
+
+	for label: String in bad_texts:
+		var result := SaveFormat.parse(bad_texts[label])
+		check(result["status"] == SaveFormat.Status.INVALID, "invalid save: %s" % label)
+		check(result["error"] != "", "invalid save tells the reason: %s" % label)
+	return true
+
+
+# --- Save store, with files in a test folder (vault/Save.md) ---
+
+const TEST_SAVE_DIR := "user://test_saves/"
+
+
+## A store in an empty test folder.
+func empty_store(current_version := SaveFormat.CURRENT_VERSION,
+		steps: Array[Callable] = SaveFormat.migrations()) -> SaveStore:
+	DirAccess.make_dir_recursive_absolute(TEST_SAVE_DIR)
+	for file: String in DirAccess.get_files_at(TEST_SAVE_DIR):
+		DirAccess.remove_absolute(TEST_SAVE_DIR + file)
+	return SaveStore.new(TEST_SAVE_DIR, current_version, steps)
+
+
+func save_of_week(week: int) -> Dictionary:
+	var game := new_game(42)
+	game.week = week
+	return SaveFormat.make(game, {"week": week - 1})
+
+
+func test_store_with_no_save() -> bool:
+	var result := empty_store().read()
+	check(result["found"] == false, "an empty folder has no save")
+	return true
+
+
+func test_store_keeps_the_previous_save_as_backup() -> bool:
+	var store := empty_store()
+	store.write(save_of_week(2))
+	store.write(save_of_week(3))
+	var result := store.read()
+	check(result["found"] and result["status"] == SaveFormat.Status.OK, "the written save opens")
+	check(int(result["data"]["game"]["week"]) == 3, "the main file has the last save")
+	check(result["used_backup"] == false, "a good main file does not use the backup")
+	var backup: Variant = JSON.parse_string(FileAccess.get_file_as_string(TEST_SAVE_DIR + SaveStore.BACKUP_FILE))
+	check(int(backup["game"]["week"]) == 2, "the backup has the save before it")
+	check(int(result["data"]["report"]["week"]) == 2, "the unseen report is in the save")
+	return true
+
+
+func test_store_uses_backup_when_main_is_invalid() -> bool:
+	var store := empty_store()
+	store.write(save_of_week(2))
+	store.write(save_of_week(3))
+	var main := FileAccess.open(TEST_SAVE_DIR + SaveStore.MAIN_FILE, FileAccess.WRITE)
+	main.store_string("{\"save_version\": 1, \"ga")  # The tab closed in the middle of the write.
+	main.close()
+	var result := store.read()
+	check(result["status"] == SaveFormat.Status.OK, "an invalid main file opens the backup")
+	check(result["used_backup"] == true, "the result tells that the backup was used")
+	check(int(result["data"]["game"]["week"]) == 2, "the data comes from the backup")
+	return true
+
+
+func test_store_does_not_change_a_newer_save() -> bool:
+	var store := empty_store()
+	store.write(save_of_week(2))
+	var newer_text := JSON.stringify({"save_version": 99, "game": {}, "report": {}})
+	var main := FileAccess.open(TEST_SAVE_DIR + SaveStore.MAIN_FILE, FileAccess.WRITE)
+	main.store_string(newer_text)
+	main.close()
+	var result := store.read()
+	check(result["status"] == SaveFormat.Status.NEWER, "a newer main file is refused")
+	check(result["used_backup"] == false, "a newer main file does not fall back to the older backup")
+	check(FileAccess.get_file_as_string(TEST_SAVE_DIR + SaveStore.MAIN_FILE) == newer_text,
+		"the newer save stays the same")
+	check(store.raw_text() == newer_text, "the newer save can still be exported")
+	return true
+
+
+func test_store_copies_the_original_before_migration() -> bool:
+	var store := empty_store(3, fake_migrations())
+	var old_text := JSON.stringify({
+		"save_version": 1,
+		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4},
+		"report": {},
+	})
+	var main := FileAccess.open(TEST_SAVE_DIR + SaveStore.MAIN_FILE, FileAccess.WRITE)
+	main.store_string(old_text)
+	main.close()
+	var result := store.read()
+	check(result["status"] == SaveFormat.Status.OK and result["data"]["save_version"] == 3,
+		"the old save opens at the current version")
+	check(FileAccess.get_file_as_string(TEST_SAVE_DIR + "save.v1.json") == old_text,
+		"a copy of the original is kept before the migration")
+	return true
+
+
+func test_store_blocks_a_save_that_cannot_migrate() -> bool:
+	var broken_step: Array[Callable] = [func(_data: Dictionary) -> Variant: return null]
+	var store := empty_store(2, broken_step)
+	var good_backup := save_of_week(2)
+	good_backup["save_version"] = 2
+	store.write(good_backup)
+	var old_text := JSON.stringify(save_of_week(5))  # Version 1: needs the broken step.
+	var main := FileAccess.open(TEST_SAVE_DIR + SaveStore.MAIN_FILE, FileAccess.WRITE)
+	main.store_string(old_text)
+	main.close()
+	var result := store.read()
+	check(result["status"] == SaveFormat.Status.CANNOT_MIGRATE, "a failed migration blocks the save")
+	check(result["used_backup"] == false, "a failed migration does not fall back to the backup")
+	check(FileAccess.get_file_as_string(TEST_SAVE_DIR + SaveStore.MAIN_FILE) == old_text,
+		"the save that cannot migrate stays the same")
+	return true
+
+
+func test_store_does_not_back_up_an_invalid_main_file() -> bool:
+	var store := empty_store()
+	store.write(save_of_week(2))
+	store.write(save_of_week(3))
+	var main := FileAccess.open(TEST_SAVE_DIR + SaveStore.MAIN_FILE, FileAccess.WRITE)
+	main.store_string("{\"save_version\": 1, \"ga")
+	main.close()
+	store.write(save_of_week(4))
+	var backup: Variant = JSON.parse_string(FileAccess.get_file_as_string(TEST_SAVE_DIR + SaveStore.BACKUP_FILE))
+	check(backup is Dictionary and int(backup["game"]["week"]) == 2,
+		"writing over an invalid main file keeps the good backup")
+	check(int(store.read()["data"]["game"]["week"]) == 4, "the new save is in the main file")
 	return true
