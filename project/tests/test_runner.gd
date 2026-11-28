@@ -71,6 +71,8 @@ func _initialize() -> void:
 		"test_word_wear_reduces_strength_by_25_percent",
 		"test_hatched_aspects_never_repeat_or_oppose",
 		"test_rename_and_name_roll",
+		"test_pending_incubate_and_adjust",
+		"test_no_free_egg_with_incubation_or_monster",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -624,17 +626,22 @@ func test_event_seed() -> bool:
 	return true
 
 
-## Runs the same commands on a game: some weeks, with new entities, purchases and sales on the way.
+## Runs the same commands on a game: some weeks, with new entities, purchases, sales,
+## incubations and adjustments on the way.
 func play_weeks(game: Game, weeks: int) -> void:
 	for i in weeks:
 		if i % 3 == 0:
 			game.new_entity_id()
 		if i % 4 == 1:
-			game.money += 2000
-			game.buy_egg(0)
-			game.buy_egg(0)
+			game.money += 4000
+			for j in 4:
+				game.buy_egg(0)
 		if i % 4 == 2:
 			game.sell_egg(game.eggs[0].id)
+		if i % 2 == 1 and not game.eggs.is_empty():
+			game.start_incubation(game.eggs[0].id, "lumo")
+		for incubation: Incubation in game.incubations:
+			game.adjust_incubation(incubation.egg.id, i % 4, i % 5, (i + 2) % 5)
 		game.advance_week()
 
 
@@ -653,11 +660,23 @@ func test_save_round_trip() -> bool:
 	var original := new_game(big_seed)
 	play_weeks(original, 5)
 	check(not original.eggs.is_empty(), "the saved game has eggs")
+	check(not original.incubations.is_empty() and original.incubations[0].weeks_done > 0,
+		"the saved game has an egg in incubation")
+	check(not original.monsters.is_empty(), "the saved game has a monster")
+	check(original.notebook.get("lumo", 0) >= 2, "the saved game has word uses in the notebook")
+	check(original.monsters[0].word_strength == 1.0 and original.incubations[0].word_strength == 0.75,
+		"the saved game has word strengths")
 	# full_precision keeps every digit of the alleles.
 	var json := JSON.stringify(original.to_dict(), "", true, true)
 	var loaded := Game.from_dict(JSON.parse_string(json), load_rules())
 	check(loaded.game_seed == big_seed, "the game seed survives the JSON as text")
 	check(loaded.to_dict() == original.to_dict(), "to_dict -> JSON -> from_dict gives the same state")
+	check(loaded.incubations.size() == original.incubations.size()
+		and loaded.incubations[0].last_result == original.incubations[0].last_result,
+		"the incubation state survives the save")
+	check(loaded.monsters.size() == original.monsters.size() and loaded.monsters[0].name == original.monsters[0].name,
+		"the monsters survive the save")
+	check(loaded.notebook == original.notebook, "the notebook survives the save")
 	play_weeks(original, 5)
 	play_weeks(loaded, 5)
 	check(loaded.to_dict() == original.to_dict(), "the weeks after loading give the same result")
@@ -1076,4 +1095,34 @@ func test_rename_and_name_roll() -> bool:
 	check(game.rename(monster.id, "  Rex ") == "" and monster.name == "Rex", "rename changes the name")
 	check(game.rename(monster.id, "   ") != "" and monster.name == "Rex", "an empty name is refused")
 	check(game.rename(999, "Rex") != "", "renaming a monster not in the ranch is refused")
+	return true
+
+
+func test_pending_incubate_and_adjust() -> bool:
+	var game := game_with_eggs(16, 1)
+	var screens := func() -> Array: return game.pending().map(func(item: Dictionary) -> String: return item["screen"])
+	check("eggs" in screens.call(), "a stored egg and a free slot give the pending item Incubar")
+	var egg_id: int = game.eggs[0].id
+	game.start_incubation(egg_id, "fogo")
+	check(not "eggs" in screens.call(), "with no stored egg, no pending item Incubar")
+	check("incubation" in screens.call(), "an incubation with no adjustment this week gives the pending item Ajustar")
+	game.adjust_incubation(egg_id, 0, 2, 2)
+	check(not "incubation" in screens.call(), "after the adjustment, no pending item Ajustar")
+	for i in 3:
+		game.advance_week()
+	var item: Dictionary = game.pending().filter(func(p: Dictionary) -> bool: return p["screen"] == "incubation")[0]
+	check(item.get("highlight", false), "the pending item of the 4th week is highlighted")
+	game.advance_week()
+	check(game.pending().is_empty(), "with a monster and nothing else to do, no pending item (routine comes later)")
+	return true
+
+
+func test_no_free_egg_with_incubation_or_monster() -> bool:
+	var game := game_with_eggs(17, 1)
+	game.start_incubation(game.eggs[0].id, "fogo")
+	game.money = 0
+	for i in 6:
+		if game.advance_week()["free_egg"]:
+			check(false, "no free egg with an egg in incubation or a monster")
+	check(game.monsters.size() == 1 and game.eggs.is_empty(), "the player has 1 monster and no free egg")
 	return true

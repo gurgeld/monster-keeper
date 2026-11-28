@@ -68,12 +68,22 @@ func advance_week() -> Dictionary:
 
 
 ## Decisions the player can make now. None of them blocks the week (vault/Fluxo de telas.md).
-## screen is the ID of the screen the button opens.
+## screen is the ID of the screen the button opens; highlight marks an item that matters more.
 func pending() -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
-	# Monsters come with the hatch, so "no monster" is always true for now.
-	if eggs.is_empty():
+	if eggs.is_empty() and monsters.is_empty() and incubations.is_empty():
 		items.append({"text": "Compre um ovo na loja", "screen": "shop"})
+	if not eggs.is_empty() and free_slots() > 0:
+		items.append({"text": "Ovo guardado e vaga livre", "screen": "eggs"})
+	for incubation in incubations:
+		if incubation.adjusted:
+			continue
+		# The last week decides the aspect, so its item is highlighted.
+		var last_week := incubation.weeks_done == rules.incubation_weeks - 1
+		var text := "Incubação sem ajuste nesta semana"
+		if last_week:
+			text = "Última semana de incubação: este ajuste decide o aspecto"
+		items.append({"text": text, "screen": "incubation", "highlight": last_week})
 	return items
 
 
@@ -296,9 +306,9 @@ func _refresh_shop() -> void:
 
 
 ## No monster, no egg, and less money than the cheapest egg in the shop (vault/Economia.md).
-## Monsters come with the hatch, so "no monster" is always true for now.
+## An egg in incubation counts as an egg.
 func _free_egg_is_due() -> bool:
-	if not eggs.is_empty():
+	if not eggs.is_empty() or not monsters.is_empty() or not incubations.is_empty():
 		return false
 	for egg in shop:
 		if money >= egg.price:
@@ -326,6 +336,9 @@ func to_dict() -> Dictionary:
 		"shop": shop.map(func(egg: Egg) -> Dictionary: return egg.to_dict()),
 		"shop_refresh_week": shop_refresh_week,
 		"eggs": eggs.map(func(egg: Egg) -> Dictionary: return egg.to_dict()),
+		"incubations": incubations.map(func(incubation: Incubation) -> Dictionary: return incubation.to_dict()),
+		"monsters": monsters.map(func(monster: Monster) -> Dictionary: return monster.to_dict()),
+		"notebook": notebook.duplicate(),
 	}
 
 
@@ -338,4 +351,10 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	game.shop.assign(data["shop"].map(func(egg: Dictionary) -> Egg: return Egg.from_dict(egg, game_rules)))
 	game.shop_refresh_week = int(data["shop_refresh_week"])
 	game.eggs.assign(data["eggs"].map(func(egg: Dictionary) -> Egg: return Egg.from_dict(egg, game_rules)))
+	game.incubations.assign(data["incubations"].map(func(incubation: Dictionary) -> Incubation:
+		return Incubation.from_dict(incubation, game_rules)))
+	game.monsters.assign(data["monsters"].map(func(monster: Dictionary) -> Monster:
+		return Monster.from_dict(monster, game_rules)))
+	for word: String in data["notebook"]:
+		game.notebook[word] = int(data["notebook"][word])
 	return game
