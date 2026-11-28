@@ -66,6 +66,11 @@ func _initialize() -> void:
 		"test_sell_incubating_egg_is_refused",
 		"test_adjust_incubation_once_per_week",
 		"test_egg_hatches_after_4_weeks",
+		"test_only_week_4_decides_incubation_aspect",
+		"test_music_pair_is_fixed_per_game",
+		"test_word_wear_reduces_strength_by_25_percent",
+		"test_hatched_aspects_never_repeat_or_oppose",
+		"test_rename_and_name_roll",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -965,4 +970,110 @@ func test_egg_hatches_after_4_weeks() -> bool:
 			alleles_ok = false
 	check(alleles_ok, "the monster gets 1 allele from each parent in each stat")
 	check(game.free_slots() == 2, "the monster uses the slot of its egg")
+	return true
+
+
+## Incubates the first stored egg with one adjustment per week ([music, temperature, humidity])
+## and plays the 4 weeks. Returns the new monster.
+func incubate_and_hatch(game: Game, word: String, adjustments: Array) -> Monster:
+	var egg_id: int = game.eggs[0].id
+	game.start_incubation(egg_id, word)
+	for values: Array in adjustments:
+		game.adjust_incubation(egg_id, values[0], values[1], values[2])
+		game.advance_week()
+	return game.monsters[-1]
+
+
+func test_only_week_4_decides_incubation_aspect() -> bool:
+	var final_week := [1, 3, 1]
+	var a := incubate_and_hatch(game_with_eggs(11, 1), "fogo", [[0, 0, 0], [2, 4, 4], [3, 1, 2], final_week])
+	var b := incubate_and_hatch(game_with_eggs(11, 1), "fogo", [[3, 2, 2], [0, 0, 4], [1, 4, 0], final_week])
+	check(a.aspects[0] == b.aspects[0], "different weeks 1 to 3 with the same week 4 give the same incubation aspect")
+	var game := game_with_eggs(11, 1)
+	var pair := game.music_pair(1)
+	check(a.aspects[0] in pair, "the incubation aspect is in the pair of the week 4 music")
+	var c := incubate_and_hatch(game_with_eggs(11, 1), "fogo", [final_week, final_week, final_week, [2, 3, 1]])
+	check(c.aspects[0] in game.music_pair(2) and not c.aspects[0] in pair,
+		"weeks 1 to 3 equal to the old week 4 do not decide: week 4 with another music gives another pair")
+	return true
+
+
+func test_music_pair_is_fixed_per_game() -> bool:
+	var game := game_with_eggs(12, 1)
+	var pairs := []
+	var aspect_ids := {}
+	for music in Incubation.MUSIC_COUNT:
+		var pair := game.music_pair(music)
+		pairs.append(pair)
+		for aspect: Aspect in pair:
+			aspect_ids[aspect.id] = true
+	check(aspect_ids.size() == 8, "the 4 musics lead to 4 different pairs with all 8 aspects")
+	for i in 10:
+		game.advance_week()
+	var same := true
+	for music in Incubation.MUSIC_COUNT:
+		if game.music_pair(music) != pairs[music]:
+			same = false
+	check(same, "the link music -> pair does not change during the game")
+	var loaded := Game.from_dict(JSON.parse_string(JSON.stringify(game.to_dict())), load_rules())
+	check(loaded.music_pair(0) == pairs[0], "the link music -> pair survives the save")
+	var changed := false
+	for game_seed in range(13, 33):
+		if new_game(game_seed).music_pair(0) != pairs[0]:
+			changed = true
+	check(changed, "another game seed gives another link music -> pair")
+	return true
+
+
+func test_word_wear_reduces_strength_by_25_percent() -> bool:
+	var game := game_with_eggs(14, 3)
+	game.slots = 6
+	var week_values := [[0, 2, 2], [0, 2, 2], [0, 2, 2], [0, 2, 2]]
+	var first := incubate_and_hatch(game, "Lumo", week_values)
+	var first_rates := first.growth_rates.duplicate()
+	var second := incubate_and_hatch(game, "lumo", week_values)
+	var third := incubate_and_hatch(game, "LUMO", week_values)
+	check(first.word_strength == 1.0, "the first use has full strength")
+	check(is_equal_approx(second.word_strength, 0.75), "the second use has strength 0.75")
+	check(is_equal_approx(third.word_strength, 0.5625), "the third use has strength 0.5625")
+	check(game.notebook["lumo"] == 3, "the notebook counts 3 uses of the normalized word")
+	check(first.word_strength == 1.0 and first.growth_rates == first_rates, "later uses do not change a monster already born")
+	var effect := WordEffect.from_word("lumo", game.game_seed)
+	var all_ok := true
+	for monster: Monster in [first, second, third]:
+		var plus := effect.plus_stat
+		var mean := (monster.alleles_a[plus] + monster.alleles_b[plus]) / 2.0
+		if absf(monster.growth_rates[plus] - mean - effect.plus_points * 0.05 * monster.word_strength) > EPSILON:
+			all_ok = false
+	check(all_ok, "the strength multiplies the word modifier")
+	return true
+
+
+func test_hatched_aspects_never_repeat_or_oppose() -> bool:
+	var all_ok := true
+	var incubation_seen := {}
+	for game_seed in 100:
+		var game := game_with_eggs(game_seed, 1)
+		var monster := incubate_and_hatch(game, "fogo", [[0, 0, 0], [0, 0, 0], [0, 0, 0], [game_seed % 4, game_seed % 5, (game_seed / 5) % 5]])
+		incubation_seen[monster.aspects[0].id] = true
+		if monster.aspects.size() != 3:
+			all_ok = false
+		for aspect: Aspect in monster.aspects:
+			for other: Aspect in monster.aspects:
+				if other != aspect and (other.id == aspect.id or other.id == aspect.opposite_id):
+					all_ok = false
+	check(all_ok, "in 100 seeds, the 3 hatched aspects are never repeated or opposite")
+	check(incubation_seen.size() == 8, "all 8 aspects can come from the incubation")
+	return true
+
+
+func test_rename_and_name_roll() -> bool:
+	var week_values := [[0, 2, 2], [0, 2, 2], [0, 2, 2], [0, 2, 2]]
+	var game := game_with_eggs(15, 1)
+	var monster := incubate_and_hatch(game, "fogo", week_values)
+	var again := incubate_and_hatch(game_with_eggs(15, 1), "fogo", week_values)
+	check(monster.name == again.name, "the same seed gives the same rolled name")
+	check(game.rename(monster.id, "  Rex ") == "" and monster.name == "Rex", "rename changes the name")
+	check(game.rename(monster.id, "   ") != "" and monster.name == "Rex", "an empty name is refused")
+	check(game.rename(999, "Rex") != "", "renaming a monster not in the ranch is refused")
 	return true
