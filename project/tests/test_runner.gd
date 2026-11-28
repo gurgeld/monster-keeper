@@ -96,6 +96,12 @@ func _initialize() -> void:
 		"test_routine_training_uses_the_formula",
 		"test_fatigue_and_stress_follow_aspects_and_limits",
 		"test_grid_shows_the_routine_plan",
+		"test_phase_changes_at_weeks_41_and_111",
+		"test_old_stats_fall_2_percent_every_4_weeks_from_114",
+		"test_unlocked_skill_is_not_lost_in_the_decline",
+		"test_warning_when_8_weeks_of_life_are_left",
+		"test_monster_dies_in_week_156_and_goes_to_the_memorial",
+		"test_grid_shows_phase_changes_and_death",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -701,7 +707,13 @@ func test_save_round_trip() -> bool:
 		[{"attribute": Routine.Attribute.STRESS, "threshold": 70, "action": Routine.REST}])
 	monster.fatigue = 70
 	monster.age = 9
+	# A copy in its last week of life dies in this week, so the memorial has a record.
+	var old_monster := Monster.from_dict(monster.to_dict(), load_rules())
+	old_monster.id = original.new_entity_id()
+	old_monster.age = original.rules.lifespan_weeks
+	original.monsters.append(old_monster)
 	original.advance_week()
+	check(original.memorial.size() == 1, "the saved game has a record in the memorial")
 	check(monster.stress > 0 and monster.routine.next_step == 1 and monster.routine.rules.size() == 1,
 		"the saved game has a routine on the way, stress and age")
 	# full_precision keeps every digit of the alleles.
@@ -715,11 +727,14 @@ func test_save_round_trip() -> bool:
 	check(loaded.monsters.size() == original.monsters.size() and loaded.monsters[0].name == original.monsters[0].name,
 		"the monsters survive the save")
 	var loaded_monster: Monster = loaded.monsters[0]
-	check(loaded_monster.stress == monster.stress and loaded_monster.age == 9 and loaded_monster.routine.next_step == 1
+	check(loaded_monster.stress == monster.stress and loaded_monster.age == 10 and loaded_monster.routine.next_step == 1
 		and loaded_monster.routine.steps == monster.routine.steps
 		and loaded_monster.routine.rules == monster.routine.rules,
 		"the routine, stress and age survive the save")
+	check(not loaded_monster.unlocked_skills.is_empty() and loaded_monster.unlocked_skills == monster.unlocked_skills,
+		"the unlocked skills survive the save")
 	check(loaded.notebook == original.notebook, "the notebook survives the save")
+	check(loaded.memorial == original.memorial, "the memorial survives the save")
 	play_weeks(original, 5)
 	play_weeks(loaded, 5)
 	check(loaded.to_dict() == original.to_dict(), "the weeks after loading give the same result")
@@ -1266,7 +1281,7 @@ func test_old_save_migrates_to_current_version() -> bool:
 		"save_version": 1,
 		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4,
 			"shop": [], "shop_refresh_week": 9, "eggs": [],
-			"incubations": [], "monsters": [], "notebook": {}},
+			"incubations": [], "monsters": [], "notebook": {}, "memorial": []},
 		"report": {"week": 6},
 	}
 	var result := SaveFormat.parse(JSON.stringify(old_save), 3, fake_migrations())
@@ -1339,6 +1354,15 @@ func test_invalid_save_is_detected() -> bool:
 	var text_stress: Dictionary = with_monster.duplicate(true)
 	text_stress["monsters"][0]["stress"] = "alto"
 	bad_texts["stress as text"] = JSON.stringify({"save_version": 1, "game": text_stress, "report": {}})
+	var bad_memorial: Dictionary = good["game"].duplicate()
+	bad_memorial["memorial"] = [{"id": 3, "name": "Bolota", "breed": "tatuco", "stats": ["alto"], "wins": 0, "titles": 0}]
+	bad_texts["memorial record with stats as text"] = JSON.stringify({"save_version": 1, "game": bad_memorial, "report": {}})
+	var no_memorial: Dictionary = good["game"].duplicate()
+	no_memorial.erase("memorial")
+	bad_texts["game with no memorial"] = JSON.stringify({"save_version": 1, "game": no_memorial, "report": {}})
+	var no_skills: Dictionary = with_monster.duplicate(true)
+	no_skills["monsters"][0].erase("unlocked_skills")
+	bad_texts["monster with no unlocked skills"] = JSON.stringify({"save_version": 1, "game": no_skills, "report": {}})
 
 	for label: String in bad_texts:
 		var result := SaveFormat.parse(bad_texts[label])
@@ -1423,7 +1447,7 @@ func test_store_copies_the_original_before_migration() -> bool:
 		"save_version": 1,
 		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4,
 			"shop": [], "shop_refresh_week": 9, "eggs": [],
-			"incubations": [], "monsters": [], "notebook": {}},
+			"incubations": [], "monsters": [], "notebook": {}, "memorial": []},
 		"report": {},
 	})
 	var main := FileAccess.open(TEST_SAVE_DIR + SaveStore.MAIN_FILE, FileAccess.WRITE)
@@ -1689,4 +1713,128 @@ func test_grid_shows_the_routine_plan() -> bool:
 	check(game.monster_grid(monster.id).all(func(entry: Dictionary) -> bool: return entry["routine"] == Monster.Stat.DEFENSE),
 		"the grid changes at once when the routine changes")
 	check(game.monster_grid(999).is_empty(), "no grid for a monster not in the ranch")
+	return true
+
+
+# --- Age, death and memorial (vault/Treino semanal.md, Tempo de vida) ---
+
+func test_phase_changes_at_weeks_41_and_111() -> bool:
+	var game := game_with_monster(30)
+	var monster: Monster = game.monsters[0]
+	game.set_routine(monster.id, [Monster.Stat.POWER], [])
+	monster.age = 39
+	var report := game.advance_week()
+	check(monster.age == 40 and report["phase_changes"].is_empty(), "week 40 of life is still young")
+	monster.fatigue = 0
+	report = game.advance_week()
+	check(monster.age == 41 and report["phase_changes"] == [{"monster": monster.id, "phase": 1}],
+		"the prime phase starts in week 41 of life")
+	monster.fatigue = 0
+	report = game.advance_week()
+	# 10 × 1.0 × 1.0 × 1.0 × 1.0 = 10 (young would give 12.5 → 13)
+	check(report["actions"][0]["gain"] == 10, "in week 41 the training uses the prime factor")
+	monster.age = 110
+	monster.fatigue = 0
+	report = game.advance_week()
+	check(report["actions"][0]["gain"] == 10 and monster.age == 111
+		and report["phase_changes"] == [{"monster": monster.id, "phase": 2}],
+		"week 110 trains as prime, and the old phase starts in week 111")
+	monster.fatigue = 0
+	report = game.advance_week()
+	check(report["actions"][0]["gain"] == 5, "in week 111 the training uses the old factor")
+	return true
+
+
+func test_old_stats_fall_2_percent_every_4_weeks_from_114() -> bool:
+	var game := game_with_monster(31)
+	var monster: Monster = game.monsters[0]
+	monster.stats.assign([500, 999, 20, 26, 100, 250])
+	monster.age = 112
+	game.advance_week()
+	check(monster.age == 113 and monster.stats == [500, 999, 20, 26, 100, 250], "no decline before week 114")
+	game.advance_week()
+	# 2% rounded: 10, 19.98 → 20, 0.4 → 0, 0.52 → 1, 2, 5.
+	check(monster.age == 114 and monster.stats == [490, 979, 20, 25, 98, 245],
+		"in week 114 each stat loses 2%, rounded")
+	for i in 3:
+		game.advance_week()
+	check(monster.age == 117 and monster.stats == [490, 979, 20, 25, 98, 245], "no decline in weeks 115 to 117")
+	game.advance_week()
+	check(monster.age == 118 and monster.stats == [480, 959, 20, 24, 96, 240], "the next decline is in week 118 (0.5 rounds up)")
+	return true
+
+
+func test_unlocked_skill_is_not_lost_in_the_decline() -> bool:
+	var game := game_with_monster(32)
+	var monster: Monster = game.monsters[0]
+	check(monster.unlocked_skills == [0], "a newborn has only the basic skill")
+	var top := 0
+	for i in monster.breed.skills.size():
+		if monster.breed.skills[i].unlock_min > monster.breed.skills[top].unlock_min:
+			top = i
+	var skill := monster.breed.skills[top]
+	monster.stats[skill.scale_stat] = skill.unlock_min - 1
+	game.advance_week()
+	check(not top in monster.unlocked_skills, "a stat below the minimum does not unlock the skill")
+	monster.stats[skill.scale_stat] = skill.unlock_min
+	monster.age = 113
+	game.advance_week()
+	check(monster.age == 114 and monster.stats[skill.scale_stat] < skill.unlock_min,
+		"the stat reached the minimum, and the decline took it below the minimum again")
+	check(top in monster.unlocked_skills, "the skill unlocked by the training stays after the decline")
+	return true
+
+
+func test_warning_when_8_weeks_of_life_are_left() -> bool:
+	var game := game_with_monster(33)
+	var monster: Monster = game.monsters[0]
+	monster.age = 147
+	var report := game.advance_week()
+	check(monster.age == 148 and report["life_warnings"] == [monster.id],
+		"the report warns in week 148 of life: 8 weeks are left (149 to 156)")
+	report = game.advance_week()
+	check(report["life_warnings"].is_empty(), "the warning comes only once")
+	return true
+
+
+func test_monster_dies_in_week_156_and_goes_to_the_memorial() -> bool:
+	var game := game_with_monster(34)
+	var monster: Monster = game.monsters[0]
+	game.set_routine(monster.id, [Monster.Stat.POWER], [])
+	monster.age = 155
+	var report := game.advance_week()
+	check(game.monsters.size() == 1 and monster.age == 156 and report["deaths"].is_empty(),
+		"the monster is alive in week 156 of life")
+	game.money = 0
+	var power_before := monster.stats[Monster.Stat.POWER]
+	report = game.advance_week()
+	check(report["actions"].size() == 1 and monster.stats[Monster.Stat.POWER] > power_before,
+		"the monster does the action of its last week")
+	check(game.monsters.is_empty() and game.free_slots() == game.slots, "the dead monster leaves its slot")
+	var record := {"id": monster.id, "name": monster.name, "breed": monster.breed.id,
+		"stats": monster.stats, "wins": 0, "titles": 0}
+	check(report["deaths"] == [record], "the report has the death with the record")
+	check(game.memorial == [record], "the memorial has the record: name, breed, final stats, wins and titles")
+	check(report["free_egg"] and game.eggs.size() == 1,
+		"with no monster, no egg and no money after the death, the free egg comes")
+	return true
+
+
+func test_grid_shows_phase_changes_and_death() -> bool:
+	var game := game_with_monster(35)
+	var monster: Monster = game.monsters[0]
+	monster.age = 38
+	var grid := game.monster_grid(monster.id)
+	var changes := grid.map(func(entry: Dictionary) -> int: return entry["phase_change"])
+	check(changes == [-1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1],
+		"the grid marks the prime phase in the week of life 41 (3 weeks after week 38)")
+	check(grid.all(func(entry: Dictionary) -> bool: return not entry["death"]), "a young monster has no death in the grid")
+	monster.age = 150
+	grid = game.monster_grid(monster.id)
+	check(grid.size() == 7 and grid[6]["death"] and grid[6]["week"] == game.week + 6,
+		"the grid ends with the death in the week of life 156")
+	check(grid.slice(0, 6).all(func(entry: Dictionary) -> bool: return not entry["death"]),
+		"only the last week of life has the death")
+	monster.age = 109
+	check(game.monster_grid(monster.id)[2]["phase_change"] == 2, "the grid marks the old phase in week 111")
 	return true

@@ -41,6 +41,9 @@ const MAX_STRESS := 100
 @export var stress: int = 0
 ## Weeks of life. A newborn is in week 1 (vault/Treino semanal.md, Tempo de vida).
 @export var age: int = 1
+## Indexes of the breed skills the monster unlocked. A skill never locks again, even if the stat
+## falls in old age (vault/Raças.md, Habilidade liberada).
+@export var unlocked_skills: Array[int] = []
 var routine := Routine.new()
 
 
@@ -79,6 +82,14 @@ func change_stress(change: int) -> void:
 	stress = clampi(stress + signi(change) * roundi(absi(change) * factor), 0, MAX_STRESS)
 
 
+## Adds the skills that the current stats unlock.
+func unlock_skills() -> void:
+	for index in breed.skills_unlocked_by(stats):
+		if not index in unlocked_skills:
+			unlocked_skills.append(index)
+	unlocked_skills.sort()
+
+
 ## Letter shown to the player for a growth rate (vault/Stats.md).
 static func grade(rate: float) -> String:
 	if rate < 0.5:
@@ -114,6 +125,7 @@ func to_dict() -> Dictionary:
 		"stress": stress,
 		"age": age,
 		"routine": routine.to_dict(),
+		"unlocked_skills": unlocked_skills.duplicate(),
 	}
 
 
@@ -134,6 +146,7 @@ static func from_dict(data: Dictionary, rules: GameRules) -> Monster:
 	monster.stress = int(data["stress"])
 	monster.age = int(data["age"])
 	monster.routine = Routine.from_dict(data["routine"])
+	monster.unlocked_skills.assign(data["unlocked_skills"].map(func(index: Variant) -> int: return int(index)))
 	return monster
 
 
