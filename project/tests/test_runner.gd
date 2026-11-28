@@ -96,6 +96,9 @@ func _initialize() -> void:
 		"test_routine_training_uses_the_formula",
 		"test_fatigue_and_stress_follow_aspects_and_limits",
 		"test_grid_shows_the_routine_plan",
+		"test_phase_changes_at_weeks_41_and_111",
+		"test_old_stats_fall_2_percent_every_4_weeks_from_114",
+		"test_unlocked_skill_is_not_lost_in_the_decline",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -715,10 +718,12 @@ func test_save_round_trip() -> bool:
 	check(loaded.monsters.size() == original.monsters.size() and loaded.monsters[0].name == original.monsters[0].name,
 		"the monsters survive the save")
 	var loaded_monster: Monster = loaded.monsters[0]
-	check(loaded_monster.stress == monster.stress and loaded_monster.age == 9 and loaded_monster.routine.next_step == 1
+	check(loaded_monster.stress == monster.stress and loaded_monster.age == 10 and loaded_monster.routine.next_step == 1
 		and loaded_monster.routine.steps == monster.routine.steps
 		and loaded_monster.routine.rules == monster.routine.rules,
 		"the routine, stress and age survive the save")
+	check(not loaded_monster.unlocked_skills.is_empty() and loaded_monster.unlocked_skills == monster.unlocked_skills,
+		"the unlocked skills survive the save")
 	check(loaded.notebook == original.notebook, "the notebook survives the save")
 	play_weeks(original, 5)
 	play_weeks(loaded, 5)
@@ -1339,6 +1344,9 @@ func test_invalid_save_is_detected() -> bool:
 	var text_stress: Dictionary = with_monster.duplicate(true)
 	text_stress["monsters"][0]["stress"] = "alto"
 	bad_texts["stress as text"] = JSON.stringify({"save_version": 1, "game": text_stress, "report": {}})
+	var no_skills: Dictionary = with_monster.duplicate(true)
+	no_skills["monsters"][0].erase("unlocked_skills")
+	bad_texts["monster with no unlocked skills"] = JSON.stringify({"save_version": 1, "game": no_skills, "report": {}})
 
 	for label: String in bad_texts:
 		var result := SaveFormat.parse(bad_texts[label])
@@ -1689,4 +1697,73 @@ func test_grid_shows_the_routine_plan() -> bool:
 	check(game.monster_grid(monster.id).all(func(entry: Dictionary) -> bool: return entry["routine"] == Monster.Stat.DEFENSE),
 		"the grid changes at once when the routine changes")
 	check(game.monster_grid(999).is_empty(), "no grid for a monster not in the ranch")
+	return true
+
+
+# --- Age, death and memorial (vault/Treino semanal.md, Tempo de vida) ---
+
+func test_phase_changes_at_weeks_41_and_111() -> bool:
+	var game := game_with_monster(30)
+	var monster: Monster = game.monsters[0]
+	game.set_routine(monster.id, [Monster.Stat.POWER], [])
+	monster.age = 39
+	var report := game.advance_week()
+	check(monster.age == 40 and report["phase_changes"].is_empty(), "week 40 of life is still young")
+	monster.fatigue = 0
+	report = game.advance_week()
+	check(monster.age == 41 and report["phase_changes"] == [{"monster": monster.id, "phase": 1}],
+		"the prime phase starts in week 41 of life")
+	monster.fatigue = 0
+	report = game.advance_week()
+	# 10 × 1.0 × 1.0 × 1.0 × 1.0 = 10 (young would give 12.5 → 13)
+	check(report["actions"][0]["gain"] == 10, "in week 41 the training uses the prime factor")
+	monster.age = 110
+	monster.fatigue = 0
+	report = game.advance_week()
+	check(report["actions"][0]["gain"] == 10 and monster.age == 111
+		and report["phase_changes"] == [{"monster": monster.id, "phase": 2}],
+		"week 110 trains as prime, and the old phase starts in week 111")
+	monster.fatigue = 0
+	report = game.advance_week()
+	check(report["actions"][0]["gain"] == 5, "in week 111 the training uses the old factor")
+	return true
+
+
+func test_old_stats_fall_2_percent_every_4_weeks_from_114() -> bool:
+	var game := game_with_monster(31)
+	var monster: Monster = game.monsters[0]
+	monster.stats.assign([500, 999, 20, 26, 100, 250])
+	monster.age = 112
+	game.advance_week()
+	check(monster.age == 113 and monster.stats == [500, 999, 20, 26, 100, 250], "no decline before week 114")
+	game.advance_week()
+	# 2% rounded: 10, 19.98 → 20, 0.4 → 0, 0.52 → 1, 2, 5.
+	check(monster.age == 114 and monster.stats == [490, 979, 20, 25, 98, 245],
+		"in week 114 each stat loses 2%, rounded")
+	for i in 3:
+		game.advance_week()
+	check(monster.age == 117 and monster.stats == [490, 979, 20, 25, 98, 245], "no decline in weeks 115 to 117")
+	game.advance_week()
+	check(monster.age == 118 and monster.stats == [480, 959, 20, 24, 96, 240], "the next decline is in week 118 (0.5 rounds up)")
+	return true
+
+
+func test_unlocked_skill_is_not_lost_in_the_decline() -> bool:
+	var game := game_with_monster(32)
+	var monster: Monster = game.monsters[0]
+	check(monster.unlocked_skills == [0], "a newborn has only the basic skill")
+	var top := 0
+	for i in monster.breed.skills.size():
+		if monster.breed.skills[i].unlock_min > monster.breed.skills[top].unlock_min:
+			top = i
+	var skill := monster.breed.skills[top]
+	monster.stats[skill.scale_stat] = skill.unlock_min - 1
+	game.advance_week()
+	check(not top in monster.unlocked_skills, "a stat below the minimum does not unlock the skill")
+	monster.stats[skill.scale_stat] = skill.unlock_min
+	monster.age = 113
+	game.advance_week()
+	check(monster.age == 114 and monster.stats[skill.scale_stat] < skill.unlock_min,
+		"the stat reached the minimum, and the decline took it below the minimum again")
+	check(top in monster.unlocked_skills, "the skill unlocked by the training stays after the decline")
 	return true

@@ -60,7 +60,9 @@ func advance_week() -> Dictionary:
 		decided.append(monster.routine.take_action(monster.fatigue, monster.stress))
 	# 2. Run the actions.
 	report["actions"] = _run_actions(decided)
-	# 3. Age. 4. Breeding. (These steps come with the next tickets.)
+	# 3. Age:
+	_advance_ages(report)
+	# 4. Breeding. (This step comes with the next tickets.)
 	# 5. Incubation:
 	report["births"] = _advance_incubations()
 	# 6. World:
@@ -271,8 +273,25 @@ func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 			monster.rest()
 		else:
 			gain = monster.train(decided[i] as Monster.Stat, rules.phase_training_factor(monster.age))
+		monster.unlock_skills()
 		actions.append({"monster": monster.id, "action": decided[i], "gain": gain})
 	return actions
+
+
+## Each monster gets 1 week older (vault/Treino semanal.md, Tempo de vida). Adds to the report:
+## "phase_changes" [{"monster": id, "phase": new phase}].
+func _advance_ages(report: Dictionary) -> void:
+	var phase_changes: Array[Dictionary] = []
+	for monster: Monster in monsters.duplicate():
+		monster.age += 1
+		var phase := rules.phase_of(monster.age)
+		if phase != rules.phase_of(monster.age - 1):
+			phase_changes.append({"monster": monster.id, "phase": phase})
+		if monster.age >= rules.decline_first_week \
+				and (monster.age - rules.decline_first_week) % rules.decline_interval_weeks == 0:
+			for i in Monster.STAT_COUNT:
+				monster.stats[i] -= roundi(monster.stats[i] * rules.decline_share)
+	report["phase_changes"] = phase_changes
 
 
 ## The word effect of a monster, with the strength it got at the cast.
@@ -380,6 +399,7 @@ func _hatch(incubation: Incubation, result: String) -> Monster:
 				return other.id == aspect.id or other.opposite_id == aspect.id))
 		chosen.append(allowed[rng.randi_range(0, allowed.size() - 1)])
 	monster.aspects.assign(chosen)
+	monster.unlock_skills()
 	var name_rng := RandomNumberGenerator.new()
 	name_rng.seed = event_seed(game_seed, 0, egg.id, "name")
 	monster.name = rules.monster_names[name_rng.randi_range(0, rules.monster_names.size() - 1)]
@@ -473,6 +493,8 @@ static func dict_error(data: Dictionary) -> String:
 	for monster: Dictionary in data["monsters"]:
 		if not (_is_whole_number(monster.get("stress")) and _is_whole_number(monster.get("age"))):
 			return "Um monstro não tem estresse ou idade."
+		if not (monster.get("unlocked_skills") is Array and monster["unlocked_skills"].all(_is_whole_number)):
+			return "Um monstro não tem a lista de habilidades liberadas."
 		var routine: Variant = monster.get("routine")
 		if not (routine is Dictionary and routine.get("steps") is Array and not routine["steps"].is_empty()
 				and routine.get("rules") is Array and _is_whole_number(routine.get("next_step"))):
