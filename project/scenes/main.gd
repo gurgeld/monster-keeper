@@ -93,18 +93,24 @@ func show_week() -> void:
 
 	if not last_report.is_empty():
 		add_label("O que aconteceu", 22)
-		add_label("A semana %d passou." % last_report["week"])
-		if last_report["shop_refreshed"]:
-			add_label("A loja trocou os ovos.")
-		if last_report["free_egg"]:
-			add_label("Sem monstro, sem ovo e sem dinheiro: você recebeu um ovo grátis.")
 		# A report read from the save has floats, not ints.
+		var last_week := int(last_report.get("last_week", last_report["week"]))
+		if last_week == int(last_report["week"]):
+			add_label("A semana %d passou." % last_week)
+		else:
+			add_label("As semanas %d a %d passaram." % [int(last_report["week"]), last_week])
+		# The big cards come first, also after many weeks (vault/Fluxo de telas.md).
 		for monster_id: Variant in last_report["births"]:
 			add_birth_card(int(monster_id))
 		for result: Dictionary in last_report.get("tournaments", []):
 			add_tournament_card(result)
 		for record: Dictionary in last_report.get("deaths", []):
 			add_death_card(record)
+		add_report_stop(last_report)
+		if last_report["shop_refreshed"]:
+			add_label("A loja trocou os ovos.")
+		if last_report["free_egg"]:
+			add_label("Sem monstro, sem ovo e sem dinheiro: você recebeu um ovo grátis.")
 		for egg_id: Variant in last_report.get("gestation_eggs", []):
 			add_label("Um ovo saiu da gestação e está nos ovos guardados (ovo %d)." % int(egg_id), 20) \
 				.add_theme_color_override("font_color", Color.GOLD)
@@ -131,7 +137,7 @@ func show_week() -> void:
 		var label := add_label(item["text"], 16, row)
 		if item.get("highlight", false):
 			label.add_theme_color_override("font_color", Color.GOLD)
-		add_button(SCREENS[item["screen"]], show_screen.bind(item["screen"]), row)
+		add_button(item["button"], open_pending.bind(item), row)
 
 	if not game.monsters.is_empty():
 		add_label("Monstros", 22)
@@ -142,7 +148,10 @@ func show_week() -> void:
 			monster.fatigue, monster.stress, action_name(game.next_action(monster))], 16, row)
 		add_button("Ficha", show_sheet.bind(monster.id), row)
 
-	add_button("Passar 1 semana", on_advance_week).grab_focus()
+	var buttons := HBoxContainer.new()
+	content.add_child(buttons)
+	add_button("Passar 1 semana", on_advance_week, buttons).grab_focus()
+	add_button("Avançar até um aviso", on_advance_until_alert, buttons)
 
 	add_label("Mais", 22)
 	var more := HFlowContainer.new()
@@ -150,6 +159,30 @@ func show_week() -> void:
 	for screen: String in SCREENS:
 		if not screen in NOT_IN_MENU:
 			add_button(SCREENS[screen], show_screen.bind(screen), more)
+
+
+## Why "Avançar até um aviso" stopped: the alerts, the limit of weeks or the empty ranch.
+func add_report_stop(report: Dictionary) -> void:
+	match report.get("stop", ""):
+		"alert":
+			add_label("Avisos", 20)
+			for alert: Dictionary in report["alerts"]:
+				add_label(alert["text"]).add_theme_color_override("font_color", Color.GOLD)
+		"limit":
+			add_label("Nenhum aviso em %d semanas." % int(report["weeks"]))
+		"empty_ranch":
+			add_label("O rancho ficou sem monstro e sem ovo em incubação.")
+
+
+## Opens the screen of a pending item. The routine items open the sheet of the monster, and the
+## tournament items open the entry of the edition.
+func open_pending(item: Dictionary) -> void:
+	if item["screen"] == "sheet":
+		show_sheet(item["monster"])
+	elif item["screen"] == "entry":
+		show_entry(item["week"], item["level"])
+	else:
+		show_screen(item["screen"])
 
 
 ## The common actions ("Força +12") in a closed section the player can open (vault/Fluxo de telas.md).
@@ -261,6 +294,13 @@ func add_fight_log(fight: Dictionary, monster_name: String, monster_breed: Breed
 func on_advance_week() -> void:
 	last_report = game.advance_week()
 	# Save before the report shows: if the tab closes now, the report shows on return.
+	save_now()
+	show_week()
+
+
+func on_advance_until_alert() -> void:
+	last_report = game.advance_until_alert()
+	# Save before the report shows, as after 1 week.
 	save_now()
 	show_week()
 

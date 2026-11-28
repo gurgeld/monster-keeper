@@ -127,6 +127,21 @@ func _initialize() -> void:
 		"test_selling_a_pregnant_mother_warns_and_loses_the_egg",
 		"test_egg_comes_out_after_the_father_is_sold_in_the_gestation",
 		"test_selling_a_parent_removes_the_marked_conception",
+		"test_pending_routine_only_rests_turns_on_and_off",
+		"test_pending_fatigue_80_without_fatigue_rule_turns_on_and_off",
+		"test_pending_tournament_at_the_monster_level_turns_on_and_off",
+		"test_pending_pair_ready_to_breed_turns_on_and_off",
+		"test_pending_buttons_of_shop_eggs_and_incubation",
+		"test_week_passes_with_every_pending_item_open",
+		"test_advance_until_alert_stops_at_hatch_and_incubation_week",
+		"test_advance_until_alert_stops_when_the_egg_leaves_the_gestation",
+		"test_advance_until_alert_stops_before_a_tournament_with_no_entry",
+		"test_advance_until_alert_stops_at_tournament_result_and_level_up",
+		"test_advance_until_alert_stops_at_phase_change_life_warning_and_death",
+		"test_advance_until_alert_stops_at_fatigue_80_and_stress_70",
+		"test_advance_until_alert_stops_at_60_weeks",
+		"test_advance_until_alert_stops_when_the_ranch_is_empty",
+		"test_full_cycle_from_shop_to_memorial",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -1240,7 +1255,7 @@ func test_pending_incubate_and_adjust() -> bool:
 	var item: Dictionary = game.pending().filter(func(p: Dictionary) -> bool: return p["screen"] == "incubation")[0]
 	check(item.get("highlight", false), "the pending item of the 4th week is highlighted")
 	game.advance_week()
-	check(game.pending().is_empty(), "with a monster and nothing else to do, no pending item (routine comes later)")
+	check(not "incubation" in screens.call(), "after the hatch, no pending item Ajustar")
 	return true
 
 
@@ -2555,4 +2570,304 @@ func test_selling_a_parent_removes_the_marked_conception() -> bool:
 	check(game.sell_monster(father.id) == "", "a parent with a marked conception is sold")
 	check(game.conceptions.is_empty() and game.next_action(mother) == Routine.REST,
 		"the mark goes away, and the other parent follows the routine")
+	return true
+
+
+# --- Pending items and "Avançar até um aviso" (vault/Fluxo de telas.md) ---
+
+## The pending items with this button text.
+func pending_with(game: Game, button: String) -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	items.assign(game.pending().filter(func(item: Dictionary) -> bool: return item["button"] == button))
+	return items
+
+
+func test_pending_routine_only_rests_turns_on_and_off() -> bool:
+	var game := game_with_monster(60)
+	var monster: Monster = game.monsters[0]
+	var items := pending_with(game, "Rotina")
+	check(items.size() == 1 and items[0]["monster"] == monster.id and items[0]["screen"] == "sheet",
+		"a new monster only rests: 1 pending item Rotina that opens its sheet")
+	game.set_routine(monster.id, [Routine.REST], [fatigue_rule(90, Routine.REST)])
+	check(pending_with(game, "Rotina").is_empty(), "a routine with a rule does not only rest")
+	game.set_routine(monster.id, [Routine.REST, Monster.Stat.POWER], [])
+	check(pending_with(game, "Rotina").is_empty(), "a routine with a training does not only rest")
+	return true
+
+
+func test_pending_fatigue_80_without_fatigue_rule_turns_on_and_off() -> bool:
+	var game := game_with_monster(61)
+	var monster: Monster = game.monsters[0]
+	game.set_routine(monster.id, [Monster.Stat.POWER], [])
+	monster.fatigue = 79
+	check(pending_with(game, "Rotina").is_empty(), "fatigue 79 gives no pending item")
+	monster.fatigue = 80
+	var items := pending_with(game, "Rotina")
+	check(items.size() == 1 and items[0]["monster"] == monster.id, "fatigue 80 with no fatigue rule gives a pending item Rotina")
+	game.set_routine(monster.id, [Monster.Stat.POWER], [stress_rule(50, Routine.REST)])
+	check(pending_with(game, "Rotina").size() == 1, "a stress rule is not a fatigue rule")
+	game.set_routine(monster.id, [Monster.Stat.POWER], [fatigue_rule(90, Routine.REST)])
+	check(pending_with(game, "Rotina").is_empty(), "a fatigue rule turns the pending item off")
+	return true
+
+
+func test_pending_tournament_at_the_monster_level_turns_on_and_off() -> bool:
+	var game := game_with_monster(62)
+	var monster: Monster = game.monsters[0]
+	advance_to(game, 6)
+	check(pending_with(game, "Inscrever").is_empty(), "no pending item 2 weeks before the Regional of week 8")
+	advance_to(game, 7)
+	var items := pending_with(game, "Inscrever")
+	check(items.size() == 1 and items[0]["screen"] == "entry" and items[0]["week"] == 8 and items[0]["level"] == 0
+		and items[0]["monster"] == monster.id, "the Regional of next week, with no entry, gives a pending item Inscrever")
+	game.enter_tournament(monster.id, 8, 0, Battle.Strategy.BALANCED)
+	check(pending_with(game, "Inscrever").is_empty(), "the entry turns the pending item off")
+	game.cancel_entry(8, 0)
+	advance_to(game, 8)
+	check(pending_with(game, "Inscrever").size() == 1, "the Regional of this week, with no entry, gives the pending item")
+	monster.level = 1
+	advance_to(game, 11)
+	check(pending_with(game, "Inscrever").is_empty(), "only editions of the monster level count: no Nacional in week 12")
+	advance_to(game, 15)
+	check(pending_with(game, "Inscrever").size() == 1, "the Nacional of week 16 counts for a Nacional monster")
+	return true
+
+
+func test_pending_pair_ready_to_breed_turns_on_and_off() -> bool:
+	var game := game_with_pair(63)
+	var mother := mother_of(game)
+	var father := father_of(game)
+	var items := pending_with(game, "Procriação")
+	check(items.size() == 1 and items[0]["screen"] == "breeding", "a prime pair with no block gives a pending item Procriação")
+	game.mark_conception(mother.id, father.id)
+	check(pending_with(game, "Procriação").is_empty(), "a marked conception turns the pending item off")
+	game.advance_week()
+	check(pending_with(game, "Procriação").is_empty(), "a pregnant mother turns the pending item off")
+	var young := game_with_pair(63)
+	mother_of(young).age = 40
+	check(pending_with(young, "Procriação").is_empty(), "a young parent turns the pending item off")
+	return true
+
+
+func test_pending_buttons_of_shop_eggs_and_incubation() -> bool:
+	var game := new_game(64)
+	check(pending_with(game, "Loja").size() == 1, "no monster and no egg gives the button Loja")
+	game.buy_egg(0)
+	check(pending_with(game, "Incubar").size() == 1 and pending_with(game, "Incubar")[0]["screen"] == "eggs",
+		"a stored egg and a free slot give the button Incubar")
+	game.start_incubation(game.eggs[0].id, "fogo")
+	check(pending_with(game, "Ajustar").size() == 1 and not pending_with(game, "Ajustar")[0]["highlight"],
+		"an incubation with no adjustment gives the button Ajustar, not highlighted before the 4th week")
+	return true
+
+
+func test_week_passes_with_every_pending_item_open() -> bool:
+	var game := game_with_pair(65)
+	game.money += 5000
+	game.buy_slot()
+	game.buy_egg(0)
+	game.buy_egg(0)
+	game.start_incubation(game.eggs[0].id, "fogo")
+	advance_to(game, 3)
+	father_of(game).fatigue = 90
+	var buttons := game.pending().map(func(item: Dictionary) -> String: return item["button"])
+	for button: String in ["Incubar", "Ajustar", "Rotina", "Inscrever", "Procriação"]:
+		check(button in buttons, "the pending item %s is open" % button)
+	game.advance_week()
+	check(game.week == 4, "the week passes with the pending items open")
+	return true
+
+
+func alert_kinds(report: Dictionary) -> Array:
+	return report.get("alerts", []).map(func(alert: Dictionary) -> String: return alert["kind"])
+
+
+## Clicks "Avançar até um aviso" until an alert of this kind. Each click must stop at an alert.
+## Returns the report of the click with the alert, or {}.
+func advance_until_kind(game: Game, kind: String) -> Dictionary:
+	for i in 30:
+		var report := game.advance_until_alert()
+		if report["stop"] != "alert":
+			check(false, "a click stopped with no alert (%s) before the alert %s" % [report["stop"], kind])
+			return {}
+		if kind in alert_kinds(report):
+			return report
+	return {}
+
+
+func test_advance_until_alert_stops_at_hatch_and_incubation_week() -> bool:
+	var game := game_with_eggs(70, 1)
+	game.start_incubation(game.eggs[0].id, "fogo")
+	var report := game.advance_until_alert()
+	check(report["stop"] == "alert" and report["weeks"] == 1 and "incubation_week" in alert_kinds(report),
+		"in the incubation, each week stops with the alert of the adjustment")
+	report = advance_until_kind(game, "hatch")
+	check(report.get("last_week") == 4 and report["births"].size() == 1, "the click stops in week 4, when the egg hatches")
+	check(not "incubation_week" in alert_kinds(report), "after the hatch, no incubation week alert")
+	return true
+
+
+func test_advance_until_alert_stops_when_the_egg_leaves_the_gestation() -> bool:
+	var game := game_with_pair(71)
+	game.mark_conception(mother_of(game).id, father_of(game).id)
+	var report := advance_until_kind(game, "gestation_egg")
+	check(report.get("last_week") == 9 and report["gestation_eggs"].size() == 1, "the click stops in week 9, with the egg")
+	return true
+
+
+func test_advance_until_alert_stops_before_a_tournament_with_no_entry() -> bool:
+	var game := game_with_pair(72)
+	var report := game.advance_until_alert()
+	check(report["stop"] == "alert" and report["last_week"] == 2 and "tournament_next_week" in alert_kinds(report),
+		"the click stops after week 2: the Regional of week 4 is next week and has no entry")
+	game.enter_tournament(father_of(game).id, 4, 0, Battle.Strategy.BALANCED)
+	game.enter_tournament(mother_of(game).id, 8, 0, Battle.Strategy.BALANCED)
+	report = game.advance_until_alert()
+	check(report["last_week"] == 4 and "tournament_result" in alert_kinds(report)
+		and not "tournament_next_week" in alert_kinds(report), "with the entries, the next stop is the tournament result")
+	return true
+
+
+func test_advance_until_alert_stops_at_tournament_result_and_level_up() -> bool:
+	var game := game_with_monster(73)
+	var monster: Monster = game.monsters[0]
+	set_all_stats(monster, 999)
+	monster.unlock_skills()
+	game.enter_tournament(monster.id, 8, 0, Battle.Strategy.BALANCED)
+	var report := game.advance_until_alert()
+	check(report["last_week"] == 8 and "tournament_result" in alert_kinds(report) and "level_up" in alert_kinds(report),
+		"the click stops in week 8 with the result and the level change")
+	return true
+
+
+func test_advance_until_alert_stops_at_phase_change_life_warning_and_death() -> bool:
+	var game := game_with_pair(74)
+	father_of(game).age = 108
+	var report := advance_until_kind(game, "phase_change")
+	check(report.get("last_week") == 3, "the click stops in week 3, when the monster gets to week 111 of life")
+	game = game_with_pair(74)
+	father_of(game).age = 145
+	report = advance_until_kind(game, "life_warning")
+	check(report.get("last_week") == 3, "the click stops in week 3, when 8 weeks of life are left")
+	game = game_with_pair(74)
+	mother_of(game).age = 154
+	report = advance_until_kind(game, "death")
+	check(report.get("last_week") == 3 and report["deaths"].size() == 1, "the click stops in week 3, when the monster dies")
+	return true
+
+
+func test_advance_until_alert_stops_at_fatigue_80_and_stress_70() -> bool:
+	var game := game_with_monster(75)
+	var monster: Monster = game.monsters[0]
+	var first_week := game.week
+	game.set_routine(monster.id, [Monster.Stat.POWER], [])
+	monster.fatigue = 70
+	var report := game.advance_until_alert()
+	check(report["last_week"] == first_week and "fatigue" in alert_kinds(report), "the click stops when the fatigue gets to 80")
+	check(not "stress" in alert_kinds(report), "the stress did not get to 70")
+	game = game_with_monster(75)
+	monster = game.monsters[0]
+	game.set_routine(monster.id, [Monster.Stat.POWER], [])
+	monster.fatigue = 100
+	monster.stress = 65
+	report = game.advance_until_alert()
+	check(report["last_week"] == first_week and "stress" in alert_kinds(report), "the click stops when the stress gets to 70")
+	check(not "fatigue" in alert_kinds(report), "a fatigue that was already 80 or more is not a new alert")
+	return true
+
+
+func test_advance_until_alert_stops_at_60_weeks() -> bool:
+	# With the data of the game, a monster always has a tournament alert in 12 weeks or less.
+	# These rules have no edition in 60 weeks, so no alert comes.
+	var rules := load_rules().duplicate(true) as GameRules
+	for level: TournamentLevel in rules.tournament_levels:
+		level.interval_weeks = 1000
+	var game := Game.new(rules, 76)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 76
+	var egg := Egg.from_random_parents(rules.breeds[0], rng, -0.1, 0.1, rules.aspects)
+	var monster := egg.father
+	monster.id = game.new_entity_id()
+	monster.stats.assign(rules.breeds[0].initial_stats)
+	monster.age = 45
+	game.monsters.append(monster)
+	var report := game.advance_until_alert()
+	check(report["stop"] == "limit" and report["weeks"] == 60 and report["week"] == 1 and report["last_week"] == 60
+		and game.week == 61, "with no alert, the click stops after 60 weeks")
+	check(report["actions"].size() == 60, "the report has the actions of the 60 weeks")
+	return true
+
+
+func test_advance_until_alert_stops_when_the_ranch_is_empty() -> bool:
+	var game := game_with_eggs(77, 1)
+	var report := game.advance_until_alert()
+	check(report["stop"] == "empty_ranch" and report["weeks"] == 1 and alert_kinds(report).is_empty(),
+		"with no monster and no egg in incubation, the click stops after 1 week")
+	return true
+
+
+## The first seed from 1 whose first shop has a male and a female egg of the same breed.
+## Returns [seed, female index, male index].
+func seed_with_shop_pair() -> Array:
+	for game_seed in range(1, 500):
+		var shop := new_game(game_seed).shop
+		for i in shop.size():
+			for j in shop.size():
+				if shop[i].breed == shop[j].breed and shop[i].sex == Monster.Sex.FEMALE and shop[j].sex == Monster.Sex.MALE:
+					return [game_seed, i, j]
+	return []
+
+
+## Clicks "Avançar até um aviso" until the condition is true. Returns false after too many clicks.
+func click_until(game: Game, condition: Callable) -> bool:
+	for i in 100:
+		if condition.call():
+			return true
+		game.advance_until_alert()
+	return condition.call()
+
+
+func test_full_cycle_from_shop_to_memorial() -> bool:
+	var found := seed_with_shop_pair()
+	var game := new_game(found[0])
+	game.money += 10000
+	# Buy the higher index first: a bought egg leaves the shop list.
+	for index: int in [maxi(found[1], found[2]), mini(found[1], found[2])]:
+		check(game.buy_egg(index) == "", "buy an egg of the pair")
+	for egg: Egg in game.eggs.duplicate():
+		check(game.start_incubation(egg.id, "fogo") == "", "start the incubation of an egg of the pair")
+	check(click_until(game, func() -> bool:
+		for incubation: Incubation in game.incubations:
+			game.adjust_incubation(incubation.egg.id, 1, 2, 2)
+		return game.monsters.size() == 2), "the 2 eggs hatch")
+	check(game.week == 5 and game.incubations.is_empty(), "the eggs hatch after 4 weeks")
+	var mother: Monster = game.monsters.filter(func(m: Monster) -> bool: return m.sex == Monster.Sex.FEMALE)[0]
+	var father: Monster = game.monsters.filter(func(m: Monster) -> bool: return m.sex == Monster.Sex.MALE)[0]
+	var power_at_hatch := mother.stats[Monster.Stat.POWER]
+	for monster: Monster in [mother, father]:
+		var steps: Array[int] = [Monster.Stat.POWER, Monster.Stat.SPEED, Routine.REST]
+		var routine_rules: Array[Dictionary] = [fatigue_rule(60, Routine.REST)]
+		check(game.set_routine(monster.id, steps, routine_rules) == "", "set a training routine")
+
+	check(click_until(game, func() -> bool: return game.week == 7), "the click stops before the Regional of week 8")
+	check(game.enter_tournament(mother.id, 8, 0, Battle.Strategy.ATTACK) == "", "enter the mother in the Regional")
+	var report := game.advance_until_alert()
+	check(report["tournaments"].size() == 1 and report["tournaments"][0]["monster"] == mother.id,
+		"the tournament runs and its result stops the click")
+	check(mother.stats[Monster.Stat.POWER] > power_at_hatch, "the routine trained the mother")
+
+	check(click_until(game, func() -> bool: return game.rules.phase_of(mother.age) > 0 and game.rules.phase_of(father.age) > 0),
+		"the pair gets to the prime phase")
+	check(game.mark_conception(mother.id, father.id) == "", "the prime pair conceives")
+	var stored := game.eggs.size()
+	check(click_until(game, func() -> bool: return game.eggs.size() > stored), "the egg leaves the gestation")
+	var child: Egg = game.eggs[-1]
+	check(child.breed == mother.breed and child.mother.alleles_a == mother.alleles_a, "the egg is a child of the pair")
+
+	check(click_until(game, func() -> bool: return game.monsters.is_empty()), "the 2 monsters die of old age")
+	var ids := game.memorial.map(func(record: Dictionary) -> int: return record["id"])
+	check(game.memorial.size() == 2 and mother.id in ids and father.id in ids, "the 2 monsters go to the memorial")
+	check(game.memorial.any(func(record: Dictionary) -> bool: return record["wins"] == mother.wins and record["id"] == mother.id),
+		"the memorial keeps the wins of the mother")
+	check(game.eggs.has(child), "the child egg stays in the stored eggs after the death of the parents")
 	return true

@@ -60,6 +60,15 @@ extends Resource
 @export var decline_interval_weeks: int = 4
 @export var decline_share: float = 0.02
 
+@export_group("Pending items and alerts")
+## Pending item "fadiga 80 ou mais sem regra de fadiga" (vault/Fluxo de telas.md, Pendências).
+@export var pending_fatigue: int = 80
+## Alerts "fadiga 80 ou mais" and "estresse 70 ou mais" (vault/Fluxo de telas.md, Avançar até um aviso).
+@export var alert_fatigue: int = 80
+@export var alert_stress: int = 70
+## The most weeks of 1 click of "Avançar até um aviso".
+@export var advance_until_alert_weeks: int = 60
+
 @export_group("Breeding")
 ## Weeks of pregnancy, from the week of the conception. Then the egg goes to the stored eggs
 ## (vault/Procriação.md, Concepção, gestação e recuperação).
