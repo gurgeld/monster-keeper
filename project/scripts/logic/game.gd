@@ -3,6 +3,9 @@
 class_name Game
 extends RefCounted
 
+## Weeks in the grid of the monster sheet (vault/Fluxo de telas.md, Ficha do monstro).
+const GRID_WEEKS := 12
+
 var rules: GameRules
 ## Every roll gets its own seed from this one (vault/Aleatoriedade determinística.md).
 var game_seed: int
@@ -51,8 +54,13 @@ func new_entity_id() -> int:
 ## Plays the whole week in the fixed order of vault/Treino semanal.md and returns the report.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
-	# 1. Decide each monster's action. 2. Run the actions. 3. Age. 4. Breeding.
-	# (These steps come with the next tickets.)
+	# 1. Decide each monster's action, with the values of the start of the week.
+	var decided: Array[int] = []
+	for monster in monsters:
+		decided.append(monster.routine.take_action(monster.fatigue, monster.stress))
+	# 2. Run the actions.
+	report["actions"] = _run_actions(decided)
+	# 3. Age. 4. Breeding. (These steps come with the next tickets.)
 	# 5. Incubation:
 	report["births"] = _advance_incubations()
 	# 6. World:
@@ -173,6 +181,65 @@ func rename(monster_id: int, new_name: String) -> String:
 		return "O nome não pode ficar vazio."
 	monsters[index].name = new_name.strip_edges()
 	return ""
+
+
+## Replaces the routine of a monster. steps are Monster.Stat values or Routine.REST; each rule is
+## {"attribute": Routine.Attribute, "threshold": int, "action": int}. A new list starts again at
+## step 1. Returns "" on success, or the reason for the refusal.
+func set_routine(monster_id: int, steps: Array[int], routine_rules: Array[Dictionary]) -> String:
+	var monster := monster_of(monster_id)
+	if monster == null:
+		return "Este monstro não está no rancho."
+	var error := Routine.error(steps, routine_rules, rules.routine_max_steps, rules.routine_max_rules)
+	if error != "":
+		return error
+	var routine := monster.routine
+	if routine.steps != steps:
+		routine.steps = steps.duplicate()
+		routine.next_step = 0
+	routine.rules = routine_rules.duplicate(true)
+	return ""
+
+
+## The action the monster does next week with its current values (rules first, then the list).
+func next_action(monster: Monster) -> int:
+	return monster.routine.action_for(monster.fatigue, monster.stress)
+
+
+## The next 12 weeks of a monster, from the next week to play. Each entry is a Dictionary with
+## "week" and "routine" (the planned action of the list; rules are not in the plan, because they
+## can change the action at once). Empty for a monster not in the ranch (vault/Fluxo de telas.md, Ficha).
+func monster_grid(monster_id: int) -> Array[Dictionary]:
+	var grid: Array[Dictionary] = []
+	var monster := monster_of(monster_id)
+	if monster == null:
+		return grid
+	var plan := monster.routine.plan(GRID_WEEKS)
+	for i in GRID_WEEKS:
+		grid.append({"week": week + i, "routine": plan[i]})
+	return grid
+
+
+func monster_of(monster_id: int) -> Monster:
+	for monster in monsters:
+		if monster.id == monster_id:
+			return monster
+	return null
+
+
+## Runs the decided action of each monster. Returns one entry per monster:
+## {"monster": id, "action": action, "gain": stat points (0 for rest)}.
+func _run_actions(decided: Array[int]) -> Array[Dictionary]:
+	var actions: Array[Dictionary] = []
+	for i in monsters.size():
+		var monster := monsters[i]
+		var gain := 0
+		if decided[i] == Routine.REST:
+			monster.rest()
+		else:
+			gain = monster.train(decided[i] as Monster.Stat, rules.phase_training_factor(monster.age))
+		actions.append({"monster": monster.id, "action": decided[i], "gain": gain})
+	return actions
 
 
 ## The word effect of a monster, with the strength it got at the cast.
@@ -370,6 +437,13 @@ static func dict_error(data: Dictionary) -> String:
 			return "Um ovo em incubação está incompleto."
 	if not data.get("monsters") is Array or not data["monsters"].all(func(m: Variant) -> bool: return m is Dictionary):
 		return "O campo \"monsters\" não é uma lista de monstros."
+	for monster: Dictionary in data["monsters"]:
+		if not (_is_whole_number(monster.get("stress")) and _is_whole_number(monster.get("age"))):
+			return "Um monstro não tem estresse ou idade."
+		var routine: Variant = monster.get("routine")
+		if not (routine is Dictionary and routine.get("steps") is Array and not routine["steps"].is_empty()
+				and routine.get("rules") is Array and _is_whole_number(routine.get("next_step"))):
+			return "Um monstro não tem uma rotina completa."
 	if not data.get("notebook") is Dictionary:
 		return "O campo \"notebook\" não é um caderno."
 	return ""

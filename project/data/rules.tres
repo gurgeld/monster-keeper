@@ -36,3 +36,7 @@ incubation_weeks = 4
 word_wear = 0.75
 incubation_pairs = Array[String](["esforcado", "preguicoso", "rebelde", "leal", "calmo", "ansioso", "robusto", "sensivel"])
 monster_names = Array[String](["Bolota", "Faísca", "Trovão", "Pipoca", "Brasa", "Nuvem", "Tufão", "Pedrinha", "Chispa", "Garoa", "Rabisco", "Tição", "Cometa", "Fubá", "Jabuti", "Mandioca", "Pitoco", "Quindim", "Ventania", "Zabumba", "Cacau", "Granizo", "Farofa", "Biscoito", "Relâmpago", "Sereno", "Tapioca", "Coral", "Pimenta", "Orvalho"])
+routine_max_steps = 8
+routine_max_rules = 3
+phase_last_weeks = Array[int]([40, 110])
+phase_training_factors = Array[float]([1.25, 1.0, 0.5])
