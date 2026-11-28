@@ -36,6 +36,9 @@ var calendar: Array[Dictionary] = []
 ## Tournament entries: {"week", "level", "monster": ID, "strategy": Battle.Strategy, "fee": money paid}.
 ## 1 monster per edition, and 1 edition per monster per week (vault/Batalha.md, Inscrição).
 var entries: Array[Dictionary] = []
+## Records of the dead monsters, oldest first: {"id", "name", "breed" (ID), "stats", "wins",
+## "titles"}. A record has no effect on the game (vault/Treino semanal.md, Tempo de vida).
+var memorial: Array[Dictionary] = []
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -74,7 +77,9 @@ func advance_week() -> Dictionary:
 	# 2. Run the actions, then the tournaments of the week.
 	report["actions"] = _run_actions(decided)
 	report["tournaments"] = _run_tournaments()
-	# 3. Age. 4. Breeding. (These steps come with the next tickets.)
+	# 3. Age:
+	_advance_ages(report)
+	# 4. Breeding. (This step comes with the next tickets.)
 	# 5. Incubation:
 	report["births"] = _advance_incubations()
 	# 6. World:
@@ -356,8 +361,10 @@ func _entry_this_week(monster_id: int) -> bool:
 
 
 ## The next 12 weeks of a monster, from the next week to play. Each entry is a Dictionary with
-## "week" and "routine" (the planned action of the list; rules are not in the plan, because they
-## can change the action at once). Empty for a monster not in the ranch (vault/Fluxo de telas.md, Ficha).
+## "week", "routine" (the planned action of the list; rules are not in the plan, because they
+## can change the action at once), "phase_change" (the phase that starts in that week, or -1) and
+## "death" (true in the last week of life; the grid ends there).
+## Empty for a monster not in the ranch (vault/Fluxo de telas.md, Ficha).
 func monster_grid(monster_id: int) -> Array[Dictionary]:
 	var grid: Array[Dictionary] = []
 	var monster := monster_of(monster_id)
@@ -367,12 +374,16 @@ func monster_grid(monster_id: int) -> Array[Dictionary]:
 	# "tournament" is the level of an entry, or -1. The list does not move in a tournament week,
 	# so "routine" there is the step that waits.
 	var step := 0
-	for i in GRID_WEEKS:
+	for i in mini(GRID_WEEKS, rules.lifespan_weeks - monster.age + 1):
+		var age := monster.age + i
+		var phase := rules.phase_of(age)
 		var tournament := -1
 		for entry in entries:
 			if entry["week"] == week + i and entry["monster"] == monster_id:
 				tournament = entry["level"]
-		grid.append({"week": week + i, "routine": plan[step], "tournament": tournament})
+		grid.append({"week": week + i, "routine": plan[step], "tournament": tournament,
+			"phase_change": phase if phase != rules.phase_of(age - 1) else -1,
+			"death": age == rules.lifespan_weeks})
 		if tournament == -1:
 			step += 1
 	return grid
@@ -398,6 +409,7 @@ func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 			monster.rest()
 		else:
 			gain = monster.train(decided[i] as Monster.Stat, rules.phase_training_factor(monster.age))
+		monster.unlock_skills()
 		actions.append({"monster": monster.id, "action": decided[i], "gain": gain})
 	return actions
 
@@ -451,7 +463,7 @@ func _run_tournament(entry: Dictionary, monster: Monster) -> Dictionary:
 	var edition := edition_of(week, level)
 	var strategy := int(entry["strategy"]) as Battle.Strategy
 	var fighters: Array[Fighter] = [Fighter.create(monster.breed, monster.stats.duplicate(),
-		monster.breed.skills_unlocked_by(monster.stats), obedience(monster), strategy)]
+		monster.unlocked_skills.duplicate(), obedience(monster), strategy)]
 	var opponent_breeds: Array[String] = [edition["breed"], edition["breed"], edition["third_breed"]]
 	for i in opponent_breeds.size():
 		var breed := rules.breed_by_id(opponent_breeds[i])
@@ -539,6 +551,44 @@ func _give_prize_egg(monster: Monster, level_data: TournamentLevel) -> int:
 	egg.id = egg_id
 	eggs.append(egg)
 	return egg_id
+
+
+## Each monster gets 1 week older (vault/Treino semanal.md, Tempo de vida). Adds to the report:
+## "phase_changes" [{"monster": id, "phase": new phase}], "life_warnings" [id] and
+## "deaths" [memorial record]. A monster in its last week of life did its action, then dies here.
+func _advance_ages(report: Dictionary) -> void:
+	var phase_changes: Array[Dictionary] = []
+	var life_warnings: Array[int] = []
+	var deaths: Array[Dictionary] = []
+	for monster: Monster in monsters.duplicate():
+		if monster.age >= rules.lifespan_weeks:
+			deaths.append(_process_death(monster))
+			continue
+		monster.age += 1
+		var phase := rules.phase_of(monster.age)
+		if phase != rules.phase_of(monster.age - 1):
+			phase_changes.append({"monster": monster.id, "phase": phase})
+		if monster.age >= rules.decline_first_week \
+				and (monster.age - rules.decline_first_week) % rules.decline_interval_weeks == 0:
+			for i in Monster.STAT_COUNT:
+				monster.stats[i] -= roundi(monster.stats[i] * rules.decline_share)
+		if rules.lifespan_weeks - monster.age == rules.life_warning_weeks:
+			life_warnings.append(monster.id)
+	report["phase_changes"] = phase_changes
+	report["life_warnings"] = life_warnings
+	report["deaths"] = deaths
+
+
+## The only place where a monster dies: it leaves the ranch (and its slot) and its record goes
+## to the memorial. Returns the record. Anything else a death must undo goes here too.
+func _process_death(monster: Monster) -> Dictionary:
+	monsters.erase(monster)
+	# Future entries are cancelled, and the fees go back (vault/Treino semanal.md, Ordem dentro da semana).
+	cancel_entries_of(monster.id)
+	var record := {"id": monster.id, "name": monster.name, "breed": monster.breed.id,
+		"stats": monster.stats.duplicate(), "wins": monster.wins, "titles": monster.titles}
+	memorial.append(record)
+	return record
 
 
 ## The word effect of a monster, with the strength it got at the cast.
@@ -646,6 +696,7 @@ func _hatch(incubation: Incubation, result: String) -> Monster:
 				return other.id == aspect.id or other.opposite_id == aspect.id))
 		chosen.append(allowed[rng.randi_range(0, allowed.size() - 1)])
 	monster.aspects.assign(chosen)
+	monster.unlock_skills()
 	var name_rng := RandomNumberGenerator.new()
 	name_rng.seed = event_seed(game_seed, 0, egg.id, "name")
 	monster.name = rules.monster_names[name_rng.randi_range(0, rules.monster_names.size() - 1)]
@@ -734,6 +785,7 @@ func to_dict() -> Dictionary:
 		"notebook": notebook.duplicate(),
 		"calendar": calendar.duplicate(true),
 		"entries": entries.duplicate(true),
+		"memorial": memorial.duplicate(true),
 	}
 
 
@@ -761,6 +813,8 @@ static func dict_error(data: Dictionary) -> String:
 	for monster: Dictionary in data["monsters"]:
 		if not (_is_whole_number(monster.get("stress")) and _is_whole_number(monster.get("age"))):
 			return "Um monstro não tem estresse ou idade."
+		if not (monster.get("unlocked_skills") is Array and monster["unlocked_skills"].all(_is_whole_number)):
+			return "Um monstro não tem a lista de habilidades liberadas."
 		var routine: Variant = monster.get("routine")
 		if not (routine is Dictionary and routine.get("steps") is Array and not routine["steps"].is_empty()
 				and routine.get("rules") is Array and _is_whole_number(routine.get("next_step"))):
@@ -774,6 +828,14 @@ static func dict_error(data: Dictionary) -> String:
 		return "O campo \"calendar\" não é uma lista de edições."
 	if not data.get("entries") is Array or not data["entries"].all(_is_entry):
 		return "O campo \"entries\" não é uma lista de inscrições."
+	if not data.get("memorial") is Array:
+		return "O campo \"memorial\" não é uma lista."
+	for record: Variant in data["memorial"]:
+		if not (record is Dictionary and _is_whole_number(record.get("id")) and record.get("name") is String
+				and record.get("breed") is String and record.get("stats") is Array
+				and record["stats"].all(_is_whole_number)
+				and _is_whole_number(record.get("wins")) and _is_whole_number(record.get("titles"))):
+			return "Um registro do memorial está incompleto."
 	return ""
 
 
@@ -816,4 +878,9 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	game.entries.assign(data["entries"].map(func(entry: Dictionary) -> Dictionary:
 		return {"week": int(entry["week"]), "level": int(entry["level"]), "monster": int(entry["monster"]),
 			"strategy": int(entry["strategy"]), "fee": int(entry["fee"])}))
+	for record: Dictionary in data["memorial"]:
+		var stats: Array[int] = []
+		stats.assign(record["stats"].map(func(value: Variant) -> int: return int(value)))
+		game.memorial.append({"id": int(record["id"]), "name": record["name"], "breed": record["breed"],
+			"stats": stats, "wins": int(record["wins"]), "titles": int(record["titles"])})
 	return game

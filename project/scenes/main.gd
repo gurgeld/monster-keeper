@@ -103,6 +103,17 @@ func show_week() -> void:
 			add_birth_card(int(monster_id))
 		for result: Dictionary in last_report.get("tournaments", []):
 			add_tournament_card(result)
+		for record: Dictionary in last_report.get("deaths", []):
+			add_death_card(record)
+		for change: Dictionary in last_report.get("phase_changes", []):
+			var changed := game.monster_of(int(change["monster"]))
+			if changed:
+				add_label("%s entrou na fase %s." % [changed.name, PHASE_NAMES[int(change["phase"])]])
+		for monster_id: Variant in last_report.get("life_warnings", []):
+			var warned := game.monster_of(int(monster_id))
+			if warned:
+				add_label("%s tem só %d semanas de vida." % [warned.name, game.rules.life_warning_weeks]) \
+					.add_theme_color_override("font_color", Color.GOLD)
 		add_report_actions(last_report.get("actions", []))
 
 	add_label("Pendências", 22)
@@ -149,12 +160,20 @@ func add_report_actions(actions: Array) -> void:
 	for entry: Dictionary in actions:
 		# A report read from the save has floats, not ints.
 		var monster := game.monster_of(int(entry["monster"]))
-		var monster_name := monster.name if monster else "Monstro %d" % int(entry["monster"])
+		var monster_name := monster.name if monster else memorial_name(int(entry["monster"]))
 		var action := int(entry["action"])
 		var text := "descansou" if action == Routine.REST \
 			else "lutou no torneio" if action == Game.TOURNAMENT \
 			else "%s +%d" % [STAT_NAMES[action], int(entry["gain"])]
 		add_label("%s: %s" % [monster_name, text], 16, lines)
+
+
+## The name of a monster that is not in the ranch: a dead one is in the memorial.
+func memorial_name(monster_id: int) -> String:
+	for record in game.memorial:
+		if record["id"] == monster_id:
+			return record["name"]
+	return "Monstro %d" % monster_id
 
 
 func action_name(action: int) -> String:
@@ -451,6 +470,28 @@ func add_birth_card(monster_id: int) -> void:
 	add_label("  ".join(stats), 16, box)
 
 
+## Big death card (vault/Fluxo de telas.md, Tela da Semana). The monster is gone, so the card
+## uses the memorial record. A record read from the save has floats, not ints.
+func add_death_card(record: Dictionary) -> void:
+	var card := PanelContainer.new()
+	content.add_child(card)
+	var box := VBoxContainer.new()
+	card.add_child(box)
+	add_label("%s morreu." % record["name"], 24, box)
+	add_memorial_lines(record, box)
+
+
+## Breed, final stats, wins and titles of a memorial record.
+func add_memorial_lines(record: Dictionary, parent: Node) -> void:
+	var breed := game.rules.breed_by_id(record["breed"])
+	add_label("%s — vitórias %d, títulos %d" % [breed.name if breed else record["breed"],
+		int(record["wins"]), int(record["titles"])], 16, parent)
+	var stats := PackedStringArray()
+	for i in Monster.STAT_COUNT:
+		stats.append("%s %d" % [STAT_SHORT_NAMES[i], int(record["stats"][i])])
+	add_label("  ".join(stats), 16, parent)
+
+
 func on_rename(monster_id: int, new_name: String) -> void:
 	refusal = game.rename(monster_id, new_name)
 	if refusal == "":
@@ -480,9 +521,9 @@ func draw_sheet(monster_id: int) -> void:
 	var monster := game.monster_of(monster_id)
 	clear_content()
 	add_label(monster.name, 28)
-	add_label("%s %s — %s, semana %d de vida — fadiga %d — estresse %d" % [monster.breed.name,
+	add_label("%s %s — %s, semana %d de %d de vida — fadiga %d — estresse %d" % [monster.breed.name,
 		SEX_NAMES[monster.sex], PHASE_NAMES[game.rules.phase_of(monster.age)], monster.age,
-		monster.fatigue, monster.stress])
+		game.rules.lifespan_weeks, monster.fatigue, monster.stress])
 	add_label("Nível %s — vitórias %d — títulos %d" % [game.rules.tournament_levels[monster.level].name,
 		monster.wins, monster.titles])
 	add_obedience(monster)
@@ -493,10 +534,15 @@ func draw_sheet(monster_id: int) -> void:
 	grid.columns = 6
 	content.add_child(grid)
 	for entry in game.monster_grid(monster_id):
-		var text := action_name(entry["routine"])
+		var action := action_name(entry["routine"])
 		if entry["tournament"] != -1:
-			text = "Torneio %s" % game.rules.tournament_levels[entry["tournament"]].name
-		add_label("S%d: %s" % [entry["week"], text], 16, grid)
+			action = "Torneio %s" % game.rules.tournament_levels[entry["tournament"]].name
+		var text := "S%d: %s" % [entry["week"], action]
+		if entry["phase_change"] != -1:
+			text += " (%s)" % PHASE_NAMES[entry["phase_change"]]
+		if entry["death"]:
+			text += " (morte)"
+		add_label(text, 16, grid)
 	add_label("A grade mostra o plano da lista. As regras podem mudar a ação na semana.")
 
 	add_routine_editor(monster_id)
@@ -518,9 +564,10 @@ func draw_sheet(monster_id: int) -> void:
 			.add_theme_color_override("font_color", aspect.color)
 
 	add_label("Habilidades", 22)
-	for skill in monster.breed.skills:
+	for index in monster.breed.skills.size():
+		var skill := monster.breed.skills[index]
 		var text := "%s — %s, %s" % [skill.name, DAMAGE_TYPE_NAMES[skill.damage_type], STAT_NAMES[skill.scale_stat]]
-		if monster.stats[skill.scale_stat] < skill.unlock_min:
+		if not index in monster.unlocked_skills:
 			text += " — bloqueada: precisa de %s %d" % [STAT_NAMES[skill.scale_stat], skill.unlock_min]
 		add_label(text)
 
@@ -872,6 +919,21 @@ func confirm(text: String, on_confirmed: Callable) -> void:
 	dialog.popup_centered(Vector2i(480, 0))
 
 
+# --- Memorial ---
+
+## The records of the dead monsters, newest first. A record has no effect on the game.
+func show_memorial() -> void:
+	clear_content()
+	add_label(SCREENS["memorial"], 28)
+	if game.memorial.is_empty():
+		add_label("Nenhum monstro morreu ainda.")
+	for i in range(game.memorial.size() - 1, -1, -1):
+		var record := game.memorial[i]
+		add_label(record["name"], 22)
+		add_memorial_lines(record, content)
+	add_button("Voltar", show_week).grab_focus()
+
+
 # --- Other screens (empty for now) ---
 
 func show_screen(screen: String) -> void:
@@ -892,6 +954,9 @@ func show_screen(screen: String) -> void:
 		return
 	if screen == "game":
 		show_game_screen()
+		return
+	if screen == "memorial":
+		show_memorial()
 		return
 	clear_content()
 	add_label(SCREENS[screen], 28)

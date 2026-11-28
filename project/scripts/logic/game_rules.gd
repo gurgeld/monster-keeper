@@ -46,6 +46,14 @@ extends Resource
 @export var phase_last_weeks: Array[int] = [40, 110]
 ## Training factor of each phase: young, prime, old.
 @export var phase_training_factors: Array[float] = [1.25, 1.0, 0.5]
+## The monster dies at the end of this week of life.
+@export var lifespan_weeks: int = 156
+## The report warns when this number of weeks of life is left (vault/Fluxo de telas.md, avisos).
+@export var life_warning_weeks: int = 8
+## Old-age decline: from this week of life, every interval weeks, each stat loses this share.
+@export var decline_first_week: int = 114
+@export var decline_interval_weeks: int = 4
+@export var decline_share: float = 0.02
 
 @export_group("Tournament")
 ## Index = level of a monster: Regional, Nacional, Mundial (vault/Progressão.md, Níveis).
