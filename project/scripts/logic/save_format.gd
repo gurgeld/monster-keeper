@@ -48,6 +48,8 @@ static func parse(text: String, current_version := CURRENT_VERSION,
 		error = "O save não tem a partida ou o relatório."
 	else:
 		error = Game.dict_error(data["game"])
+		if error == "":
+			error = Game.report_error(data["report"])
 	if error == "":
 		return _result(Status.OK, data, from_version, "")
 	# An old save that is invalid after the migration is blocked, not treated as a broken file.

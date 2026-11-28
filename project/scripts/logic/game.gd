@@ -1163,15 +1163,100 @@ static func dict_error(data: Dictionary) -> String:
 		return "O campo \"entries\" não é uma lista de inscrições."
 	if not data.get("memorial") is Array:
 		return "O campo \"memorial\" não é uma lista."
-	for record: Variant in data["memorial"]:
-		if not (record is Dictionary and _is_whole_number(record.get("id")) and record.get("name") is String
-				and record.get("breed") is String and record.get("stats") is Array
-				and record["stats"].all(_is_whole_number)
-				and _is_whole_number(record.get("wins")) and _is_whole_number(record.get("titles"))):
-			return "Um registro do memorial está incompleto."
+	if not data["memorial"].all(_is_memorial_record):
+		return "Um registro do memorial está incompleto."
 	if not data.get("conceptions") is Array or not data["conceptions"].all(_is_conception):
 		return "O campo \"conceptions\" não é uma lista de concepções."
 	return ""
+
+
+## Returns "" if the Week screen can show this report, or the reason it cannot. {} is a valid
+## report: no week passed yet. Keep it in step with advance_week and advance_until_alert.
+static func report_error(report: Dictionary) -> String:
+	if report.is_empty():
+		return ""
+	if not (_is_whole_number(report.get("week")) and report.get("shop_refreshed") is bool
+			and report.get("free_egg") is bool):
+		return "O relatório não tem a semana, a troca da loja ou o ovo grátis."
+	if not (report.get("births") is Array and report["births"].all(_is_whole_number)):
+		return "O relatório não tem a lista de nascimentos."
+	for key: String in ["gestation_eggs", "recoveries", "life_warnings"]:
+		if not _is_list_of(report.get(key, []), _is_whole_number):
+			return "O campo \"%s\" do relatório não é uma lista de IDs." % key
+	if report.has("last_week") and not _is_whole_number(report["last_week"]):
+		return "O relatório não tem a última semana."
+	if report.has("stop") and not (report["stop"] is String and _is_whole_number(report.get("weeks"))
+			and _is_list_of(report.get("alerts"), _is_alert)):
+		return "O relatório não tem os avisos completos."
+	var lists := {
+		"actions": _is_action,
+		"conceptions": _is_conception,
+		"phase_changes": _is_phase_change,
+		"deaths": _is_memorial_record,
+		"tournaments": _is_tournament_result,
+	}
+	for key: String in lists:
+		if not _is_list_of(report.get(key, []), lists[key]):
+			return "O campo \"%s\" do relatório está incompleto." % key
+	return ""
+
+
+## The fields of a tournament result that the Week screen reads (see _run_tournament).
+static func _is_tournament_result(result: Variant) -> bool:
+	if not _has_whole_numbers(result, ["monster", "level", "place", "strategy", "obedience", "prize", "egg"]):
+		return false
+	return result.get("breed") is String and result.get("level_up") is bool \
+		and _is_list_of(result.get("table"), _is_table_row) and _is_list_of(result.get("fights"), _is_fight)
+
+
+static func _is_table_row(row: Variant) -> bool:
+	return _has_whole_numbers(row, ["fighter", "points"]) and row.get("breed") is String and _is_number(row.get("life"))
+
+
+static func _is_fight(fight: Variant) -> bool:
+	if not (_has_whole_numbers(fight, ["opponent"]) and fight.get("breed") is String and fight.get("won") is bool):
+		return false
+	return _is_list_of(fight.get("life_percent"), _is_number) and fight["life_percent"].size() == 2 \
+		and _is_list_of(fight.get("events"), _is_fight_event)
+
+
+static func _is_fight_event(event: Variant) -> bool:
+	if not (_has_whole_numbers(event, ["actor"]) and event.get("kind") is String):
+		return false
+	if event["kind"] == "hit":
+		return event.get("skill") is String and _has_whole_numbers(event, ["damage"])
+	if event["kind"] == "miss":
+		return event.get("skill") is String
+	return true
+
+
+static func _is_alert(alert: Variant) -> bool:
+	return alert is Dictionary and alert.get("text") is String
+
+
+static func _is_action(action: Variant) -> bool:
+	return _has_whole_numbers(action, ["monster", "action", "gain"])
+
+
+static func _is_phase_change(change: Variant) -> bool:
+	return _has_whole_numbers(change, ["monster", "phase"])
+
+
+static func _is_memorial_record(record: Variant) -> bool:
+	return _has_whole_numbers(record, ["id", "wins", "titles"]) and record.get("name") is String \
+		and record.get("breed") is String and _is_list_of(record.get("stats"), _is_whole_number)
+
+
+static func _is_list_of(list: Variant, is_item: Callable) -> bool:
+	return list is Array and list.all(is_item)
+
+
+static func _has_whole_numbers(dict: Variant, keys: Array[String]) -> bool:
+	return dict is Dictionary and keys.all(func(key: String) -> bool: return _is_whole_number(dict.get(key)))
+
+
+static func _is_number(value: Variant) -> bool:
+	return value is int or value is float
 
 
 static func _is_conception(conception: Variant) -> bool:

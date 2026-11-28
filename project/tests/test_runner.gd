@@ -1376,7 +1376,7 @@ func test_old_save_migrates_to_current_version() -> bool:
 			"shop": [], "shop_refresh_week": 9, "eggs": [],
 			"incubations": [], "monsters": [], "notebook": {}, "calendar": [], "entries": [], "memorial": [],
 			"conceptions": []},
-		"report": {"week": 6},
+		"report": {},
 	}
 	var result := SaveFormat.parse(JSON.stringify(old_save), 3, fake_migrations())
 	check(result["status"] == SaveFormat.Status.OK, "a version 1 save opens in a version 3 game")
@@ -1479,11 +1479,52 @@ func test_invalid_save_is_detected() -> bool:
 	bad_conception["conceptions"] = [{"mother": "Bolota", "father": 2}]
 	bad_texts["conception with a mother that is not an ID"] = JSON.stringify({"save_version": 1, "game": bad_conception, "report": {}})
 
+	var good_report := report_with_tournament()
+	check(good_report["tournaments"].size() == 1, "the test report has the tournament")
+	check(SaveFormat.parse(JSON.stringify(SaveFormat.make(new_game(42), good_report)))["status"] == SaveFormat.Status.OK,
+		"a save with a week report that has a tournament is valid")
+	var alert_report := game_with_monster(42).advance_until_alert()
+	check(SaveFormat.parse(JSON.stringify(SaveFormat.make(new_game(42), alert_report)))["status"] == SaveFormat.Status.OK,
+		"a save with the report of Avançar até um aviso is valid")
+	var bad_reports := {
+		"report with only the week": {"week": 3},
+		"report with births as text": _report_with(good_report, "births", "nenhum"),
+		"report with free egg as text": _report_with(good_report, "free_egg", "sim"),
+		"report with a tournament that is not an object": _report_with(good_report, "tournaments", [7]),
+		"report with an action with no monster": _report_with(good_report, "actions", [{"action": 0, "gain": 3}]),
+		"report with a death with no name": _report_with(good_report, "deaths", [{"id": 3}]),
+		"report with an alert with no text": _report_with(alert_report, "alerts", [{"kind": "death"}]),
+	}
+	var no_table: Dictionary = good_report.duplicate(true)
+	no_table["tournaments"][0].erase("table")
+	bad_reports["tournament with no table"] = no_table
+	var bad_event: Dictionary = good_report.duplicate(true)
+	bad_event["tournaments"][0]["fights"][0]["events"] = [{"kind": "hit", "actor": 0}]
+	bad_reports["fight event with no skill"] = bad_event
+	for label: String in bad_reports:
+		bad_texts[label] = JSON.stringify({"save_version": 1, "game": good["game"], "report": bad_reports[label]})
+
 	for label: String in bad_texts:
 		var result := SaveFormat.parse(bad_texts[label])
 		check(result["status"] == SaveFormat.Status.INVALID, "invalid save: %s" % label)
 		check(result["error"] != "", "invalid save tells the reason: %s" % label)
 	return true
+
+
+## The report of the week of a Regional with the monster of the player.
+func report_with_tournament() -> Dictionary:
+	var game := game_with_monster(38)
+	game.enter_tournament(game.monsters[0].id, 8, REGIONAL, Battle.Strategy.BALANCED)
+	var report := {}
+	while game.week <= 8:
+		report = game.advance_week()
+	return report
+
+
+func _report_with(report: Dictionary, key: String, value: Variant) -> Dictionary:
+	var copy := report.duplicate(true)
+	copy[key] = value
+	return copy
 
 
 # --- Save store, with files in a test folder (vault/Save.md) ---
@@ -1502,8 +1543,9 @@ func empty_store(current_version := SaveFormat.CURRENT_VERSION,
 
 func save_of_week(week: int) -> Dictionary:
 	var game := new_game(42)
-	game.week = week
-	return SaveFormat.make(game, {"week": week - 1})
+	game.week = week - 1
+	var report := game.advance_week()
+	return SaveFormat.make(game, report)
 
 
 func test_store_with_no_save() -> bool:
