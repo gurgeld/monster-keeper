@@ -127,6 +127,12 @@ func _initialize() -> void:
 		"test_selling_a_pregnant_mother_warns_and_loses_the_egg",
 		"test_egg_comes_out_after_the_father_is_sold_in_the_gestation",
 		"test_selling_a_parent_removes_the_marked_conception",
+		"test_pending_routine_only_rests_turns_on_and_off",
+		"test_pending_fatigue_80_without_fatigue_rule_turns_on_and_off",
+		"test_pending_tournament_at_the_monster_level_turns_on_and_off",
+		"test_pending_pair_ready_to_breed_turns_on_and_off",
+		"test_pending_buttons_of_shop_eggs_and_incubation",
+		"test_week_passes_with_every_pending_item_open",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -1240,7 +1246,7 @@ func test_pending_incubate_and_adjust() -> bool:
 	var item: Dictionary = game.pending().filter(func(p: Dictionary) -> bool: return p["screen"] == "incubation")[0]
 	check(item.get("highlight", false), "the pending item of the 4th week is highlighted")
 	game.advance_week()
-	check(game.pending().is_empty(), "with a monster and nothing else to do, no pending item (routine comes later)")
+	check(not "incubation" in screens.call(), "after the hatch, no pending item Ajustar")
 	return true
 
 
@@ -2555,4 +2561,109 @@ func test_selling_a_parent_removes_the_marked_conception() -> bool:
 	check(game.sell_monster(father.id) == "", "a parent with a marked conception is sold")
 	check(game.conceptions.is_empty() and game.next_action(mother) == Routine.REST,
 		"the mark goes away, and the other parent follows the routine")
+	return true
+
+
+# --- Pending items and "Avançar até um aviso" (vault/Fluxo de telas.md) ---
+
+## The pending items with this button text.
+func pending_with(game: Game, button: String) -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	items.assign(game.pending().filter(func(item: Dictionary) -> bool: return item["button"] == button))
+	return items
+
+
+func test_pending_routine_only_rests_turns_on_and_off() -> bool:
+	var game := game_with_monster(60)
+	var monster: Monster = game.monsters[0]
+	var items := pending_with(game, "Rotina")
+	check(items.size() == 1 and items[0]["monster"] == monster.id and items[0]["screen"] == "sheet",
+		"a new monster only rests: 1 pending item Rotina that opens its sheet")
+	game.set_routine(monster.id, [Routine.REST], [fatigue_rule(90, Routine.REST)])
+	check(pending_with(game, "Rotina").is_empty(), "a routine with a rule does not only rest")
+	game.set_routine(monster.id, [Routine.REST, Monster.Stat.POWER], [])
+	check(pending_with(game, "Rotina").is_empty(), "a routine with a training does not only rest")
+	return true
+
+
+func test_pending_fatigue_80_without_fatigue_rule_turns_on_and_off() -> bool:
+	var game := game_with_monster(61)
+	var monster: Monster = game.monsters[0]
+	game.set_routine(monster.id, [Monster.Stat.POWER], [])
+	monster.fatigue = 79
+	check(pending_with(game, "Rotina").is_empty(), "fatigue 79 gives no pending item")
+	monster.fatigue = 80
+	var items := pending_with(game, "Rotina")
+	check(items.size() == 1 and items[0]["monster"] == monster.id, "fatigue 80 with no fatigue rule gives a pending item Rotina")
+	game.set_routine(monster.id, [Monster.Stat.POWER], [stress_rule(50, Routine.REST)])
+	check(pending_with(game, "Rotina").size() == 1, "a stress rule is not a fatigue rule")
+	game.set_routine(monster.id, [Monster.Stat.POWER], [fatigue_rule(90, Routine.REST)])
+	check(pending_with(game, "Rotina").is_empty(), "a fatigue rule turns the pending item off")
+	return true
+
+
+func test_pending_tournament_at_the_monster_level_turns_on_and_off() -> bool:
+	var game := game_with_monster(62)
+	var monster: Monster = game.monsters[0]
+	advance_to(game, 6)
+	check(pending_with(game, "Inscrever").is_empty(), "no pending item 2 weeks before the Regional of week 8")
+	advance_to(game, 7)
+	var items := pending_with(game, "Inscrever")
+	check(items.size() == 1 and items[0]["screen"] == "entry" and items[0]["week"] == 8 and items[0]["level"] == 0
+		and items[0]["monster"] == monster.id, "the Regional of next week, with no entry, gives a pending item Inscrever")
+	game.enter_tournament(monster.id, 8, 0, Battle.Strategy.BALANCED)
+	check(pending_with(game, "Inscrever").is_empty(), "the entry turns the pending item off")
+	game.cancel_entry(8, 0)
+	advance_to(game, 8)
+	check(pending_with(game, "Inscrever").size() == 1, "the Regional of this week, with no entry, gives the pending item")
+	monster.level = 1
+	advance_to(game, 11)
+	check(pending_with(game, "Inscrever").is_empty(), "only editions of the monster level count: no Nacional in week 12")
+	advance_to(game, 15)
+	check(pending_with(game, "Inscrever").size() == 1, "the Nacional of week 16 counts for a Nacional monster")
+	return true
+
+
+func test_pending_pair_ready_to_breed_turns_on_and_off() -> bool:
+	var game := game_with_pair(63)
+	var mother := mother_of(game)
+	var father := father_of(game)
+	var items := pending_with(game, "Procriação")
+	check(items.size() == 1 and items[0]["screen"] == "breeding", "a prime pair with no block gives a pending item Procriação")
+	game.mark_conception(mother.id, father.id)
+	check(pending_with(game, "Procriação").is_empty(), "a marked conception turns the pending item off")
+	game.advance_week()
+	check(pending_with(game, "Procriação").is_empty(), "a pregnant mother turns the pending item off")
+	var young := game_with_pair(63)
+	mother_of(young).age = 40
+	check(pending_with(young, "Procriação").is_empty(), "a young parent turns the pending item off")
+	return true
+
+
+func test_pending_buttons_of_shop_eggs_and_incubation() -> bool:
+	var game := new_game(64)
+	check(pending_with(game, "Loja").size() == 1, "no monster and no egg gives the button Loja")
+	game.buy_egg(0)
+	check(pending_with(game, "Incubar").size() == 1 and pending_with(game, "Incubar")[0]["screen"] == "eggs",
+		"a stored egg and a free slot give the button Incubar")
+	game.start_incubation(game.eggs[0].id, "fogo")
+	check(pending_with(game, "Ajustar").size() == 1 and not pending_with(game, "Ajustar")[0]["highlight"],
+		"an incubation with no adjustment gives the button Ajustar, not highlighted before the 4th week")
+	return true
+
+
+func test_week_passes_with_every_pending_item_open() -> bool:
+	var game := game_with_pair(65)
+	game.money += 5000
+	game.buy_slot()
+	game.buy_egg(0)
+	game.buy_egg(0)
+	game.start_incubation(game.eggs[0].id, "fogo")
+	advance_to(game, 3)
+	father_of(game).fatigue = 90
+	var buttons := game.pending().map(func(item: Dictionary) -> String: return item["button"])
+	for button: String in ["Incubar", "Ajustar", "Rotina", "Inscrever", "Procriação"]:
+		check(button in buttons, "the pending item %s is open" % button)
+	game.advance_week()
+	check(game.week == 4, "the week passes with the pending items open")
 	return true

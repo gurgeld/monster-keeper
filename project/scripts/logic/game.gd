@@ -108,13 +108,15 @@ func advance_week() -> Dictionary:
 
 
 ## Decisions the player can make now. None of them blocks the week (vault/Fluxo de telas.md).
-## screen is the ID of the screen the button opens; highlight marks an item that matters more.
+## Each item: "text", "button" (the text of the button), "screen" (the ID of the screen the button
+## opens) and "highlight" (an item that matters more). A routine item also has "monster" (ID).
+## Computed now, never saved.
 func pending() -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 	if eggs.is_empty() and monsters.is_empty() and incubations.is_empty():
-		items.append({"text": "Compre um ovo na loja", "screen": "shop"})
+		items.append(_pending_item("Compre um ovo na loja", "Loja", "shop"))
 	if not eggs.is_empty() and free_slots() > 0:
-		items.append({"text": "Ovo guardado e vaga livre", "screen": "eggs"})
+		items.append(_pending_item("Ovo guardado e vaga livre", "Incubar", "eggs"))
 	for incubation in incubations:
 		if incubation.adjusted:
 			continue
@@ -123,8 +125,44 @@ func pending() -> Array[Dictionary]:
 		var text := "Incubação sem ajuste nesta semana"
 		if last_week:
 			text = "Última semana de incubação: este ajuste decide o aspecto"
-		items.append({"text": text, "screen": "incubation", "highlight": last_week})
+		items.append(_pending_item(text, "Ajustar", "incubation", last_week))
+	for monster in monsters:
+		var routine := monster.routine
+		if routine.rules.is_empty() and routine.steps.all(func(step: int) -> bool: return step == Routine.REST):
+			items.append(_pending_item("%s só descansa" % monster.name, "Rotina", "sheet", false, {"monster": monster.id}))
+		if monster.fatigue >= rules.pending_fatigue and not routine.rules.any(func(rule: Dictionary) -> bool:
+				return rule["attribute"] == Routine.Attribute.FATIGUE):
+			items.append(_pending_item("%s tem fadiga %d e nenhuma regra de fadiga" % [monster.name, monster.fatigue],
+				"Rotina", "sheet", false, {"monster": monster.id}))
+		for edition in _open_editions_of(monster, week, week + 1):
+			items.append(_pending_item("%s na semana %d sem inscrição de %s" % [
+				rules.tournament_levels[edition["level"]].name, edition["week"], monster.name], "Inscrever", "entry",
+				false, {"monster": monster.id, "week": edition["week"], "level": edition["level"]}))
+	# A marked pair is a decision already made.
+	var ready := breeding_pairs().filter(func(pair: Dictionary) -> bool: return pair["blocked"] == "" and not pair["marked"])
+	if not ready.is_empty():
+		items.append(_pending_item("Par pronto para procriar" if ready.size() == 1
+			else "%d pares prontos para procriar" % ready.size(), "Procriação", "breeding"))
 	return items
+
+
+## The editions from first_week to last_week at the level of the monster that have no entry,
+## in weeks with no entry of the monster.
+func _open_editions_of(monster: Monster, first_week: int, last_week: int) -> Array[Dictionary]:
+	var open: Array[Dictionary] = []
+	for edition in calendar:
+		if edition["week"] < first_week or edition["week"] > last_week or edition["level"] != monster.level:
+			continue
+		if entry_of(edition["week"], edition["level"]).is_empty() and not entries.any(
+				func(entry: Dictionary) -> bool: return entry["week"] == edition["week"] and entry["monster"] == monster.id):
+			open.append(edition)
+	return open
+
+
+func _pending_item(text: String, button: String, screen: String, highlight := false, extra := {}) -> Dictionary:
+	var item := {"text": text, "button": button, "screen": screen, "highlight": highlight}
+	item.merge(extra)
+	return item
 
 
 ## Buys the egg at this position in the shop. Returns "" on success, or the reason for the refusal.

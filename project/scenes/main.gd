@@ -131,7 +131,7 @@ func show_week() -> void:
 		var label := add_label(item["text"], 16, row)
 		if item.get("highlight", false):
 			label.add_theme_color_override("font_color", Color.GOLD)
-		add_button(SCREENS[item["screen"]], show_screen.bind(item["screen"]), row)
+		add_button(item["button"], open_pending.bind(item), row)
 
 	if not game.monsters.is_empty():
 		add_label("Monstros", 22)
@@ -150,6 +150,17 @@ func show_week() -> void:
 	for screen: String in SCREENS:
 		if not screen in NOT_IN_MENU:
 			add_button(SCREENS[screen], show_screen.bind(screen), more)
+
+
+## Opens the screen of a pending item. The routine items open the sheet of the monster, and the
+## tournament items open the entry of the edition.
+func open_pending(item: Dictionary) -> void:
+	if item["screen"] == "sheet":
+		show_sheet(item["monster"])
+	elif item["screen"] == "entry":
+		show_entry(item["week"], item["level"])
+	else:
+		show_screen(item["screen"])
 
 
 ## The common actions ("Força +12") in a closed section the player can open (vault/Fluxo de telas.md).
