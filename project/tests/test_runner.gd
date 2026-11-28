@@ -1030,6 +1030,16 @@ func test_free_egg_only_in_design_condition() -> bool:
 	# A new game has money: no free egg.
 	check(new_game(6).advance_week()["free_egg"] == false, "a new game gets no free egg")
 
+	# An empty shop: the free egg follows the lowest price an egg can have.
+	var empty_shop := new_game(6)
+	empty_shop.shop.clear()
+	empty_shop.money = rules.egg_min_price
+	check(empty_shop.advance_week()["free_egg"] == false and empty_shop.eggs.is_empty(),
+		"empty shop and money for the lowest egg price: no free egg")
+	empty_shop.money = rules.egg_min_price - 1
+	check(empty_shop.advance_week()["free_egg"] and empty_shop.eggs.size() == 1,
+		"empty shop and 1 less than the lowest egg price: free egg")
+
 	# The same seed gives the same free egg.
 	var again := new_game(6)
 	again.money = 0

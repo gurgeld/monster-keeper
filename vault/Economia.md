@@ -78,6 +78,7 @@ As regras que limitam a venda ficam em [[Progressão]], seção "Venda".
 ## Ovo grátis
 
 - O jogador recebe 1 ovo grátis quando não tem monstro, não tem ovo e o dinheiro é **menor que o preço do ovo mais barato da loja**.
+- Com a loja vazia (o jogador comprou todos os ovos), o jogo usa o **menor preço possível de um ovo** (400, o limite da fórmula de preço em [[Ovo]]). **Por quê:** antes, a loja vazia dava o ovo grátis com qualquer dinheiro. Com esta regra, um jogador que pode comprar um ovo na próxima troca da loja não recebe o ovo grátis.
 - A raça é sorteada pela seed. Os alelos ficam de **−10% a 0%** da base. Ver [[Ovo]].
 
 **Por quê:** o jogo não trava em nenhuma loja, mesmo quando o jogador tem algum dinheiro, mas não pode comprar. A regra que bloqueia a última venda impede o abuso (ver [[Progressão]]).

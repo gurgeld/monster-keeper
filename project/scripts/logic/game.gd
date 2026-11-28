@@ -1077,14 +1077,14 @@ func _refresh_calendar() -> void:
 
 
 ## No monster, no egg, and less money than the cheapest egg in the shop (vault/Economia.md).
-## An egg in incubation counts as an egg.
+## An egg in incubation counts as an egg. An empty shop uses the lowest price an egg can have.
 func _free_egg_is_due() -> bool:
 	if not eggs.is_empty() or not monsters.is_empty() or not incubations.is_empty():
 		return false
-	for egg in shop:
-		if money >= egg.price:
-			return false
-	return true
+	var cheapest := rules.egg_min_price
+	if not shop.is_empty():
+		cheapest = shop.map(func(egg: Egg) -> int: return egg.price).min()
+	return money < cheapest
 
 
 func _give_free_egg() -> void:
