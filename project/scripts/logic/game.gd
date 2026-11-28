@@ -5,6 +5,10 @@ extends RefCounted
 
 ## Weeks in the grid of the monster sheet (vault/Fluxo de telas.md, Ficha do monstro).
 const GRID_WEEKS := 12
+## The action of a monster with an entry this week (Routine.REST and Monster.Stat are the others).
+const TOURNAMENT := -2
+## The 6 fights of a tournament: everyone against everyone. Fighter 0 is the monster of the player.
+const ROUND_ROBIN := [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]
 
 var rules: GameRules
 ## Every roll gets its own seed from this one (vault/Aleatoriedade determinística.md).
@@ -26,6 +30,12 @@ var incubations: Array[Incubation] = []
 var monsters: Array[Monster] = []
 ## Word notebook: normalized word -> number of uses (vault/Palavra.md, vault/Save.md).
 var notebook := {}
+## The next tournament editions, in order of week and level. Only the weeks the Calendar shows
+## (vault/Save.md). Each edition: {"week", "level", "breed": predominant breed ID, "third_breed"}.
+var calendar: Array[Dictionary] = []
+## Tournament entries: {"week", "level", "monster": ID, "strategy": Battle.Strategy, "fee": money paid}.
+## 1 monster per edition, and 1 edition per monster per week (vault/Batalha.md, Inscrição).
+var entries: Array[Dictionary] = []
 ## Records of the dead monsters, oldest first: {"id", "name", "breed" (ID), "stats", "wins",
 ## "titles"}. A record has no effect on the game (vault/Treino semanal.md, Tempo de vida).
 var memorial: Array[Dictionary] = []
@@ -37,6 +47,7 @@ func _init(game_rules: GameRules, new_game_seed: int) -> void:
 	money = rules.starting_money
 	slots = rules.starting_slots
 	_refresh_shop()
+	_refresh_calendar()
 
 
 ## The seed of one roll. Each roll makes its own RandomNumberGenerator with it,
@@ -58,11 +69,14 @@ func new_entity_id() -> int:
 func advance_week() -> Dictionary:
 	var report := {"week": week}
 	# 1. Decide each monster's action, with the values of the start of the week.
+	# A tournament entry comes first, and the list does not move in that week.
 	var decided: Array[int] = []
 	for monster in monsters:
-		decided.append(monster.routine.take_action(monster.fatigue, monster.stress))
-	# 2. Run the actions.
+		decided.append(TOURNAMENT if _entry_this_week(monster.id) \
+			else monster.routine.take_action(monster.fatigue, monster.stress))
+	# 2. Run the actions, then the tournaments of the week.
 	report["actions"] = _run_actions(decided)
+	report["tournaments"] = _run_tournaments()
 	# 3. Age:
 	_advance_ages(report)
 	# 4. Breeding. (This step comes with the next tickets.)
@@ -70,6 +84,7 @@ func advance_week() -> Dictionary:
 	report["births"] = _advance_incubations()
 	# 6. World:
 	week += 1
+	_refresh_calendar()
 	report["shop_refreshed"] = week >= shop_refresh_week
 	if report["shop_refreshed"]:
 		_refresh_shop()
@@ -239,9 +254,110 @@ func set_routine(monster_id: int, steps: Array[int], routine_rules: Array[Dictio
 	return ""
 
 
+## The edition of this week and level, or {} when the calendar does not have it.
+func edition_of(edition_week: int, level: int) -> Dictionary:
+	for edition in calendar:
+		if edition["week"] == edition_week and edition["level"] == level:
+			return edition
+	return {}
+
+
+## The entry of this edition, or {} when no monster is in it.
+func entry_of(edition_week: int, level: int) -> Dictionary:
+	for entry in entries:
+		if entry["week"] == edition_week and entry["level"] == level:
+			return entry
+	return {}
+
+
+## The stats of an opponent: the breed base plus its rates × the training weeks, with the training
+## divided equally (vault/Batalha.md, Oponentes). No alleles and no word.
+func opponent_stats(breed: Breed, training_weeks: int) -> Array[int]:
+	var stats: Array[int] = []
+	for i in Monster.STAT_COUNT:
+		stats.append(mini(breed.initial_stats[i] + roundi(training_weeks * breed.growth_rates[i]), Monster.MAX_STAT))
+	return stats
+
+
+## [lowest, highest] stat sum of the opponents of a level, for the entry screen.
+func level_stat_range(level: int) -> Array[int]:
+	var level_data := rules.tournament_levels[level]
+	var lowest := Monster.MAX_STAT * Monster.STAT_COUNT
+	var highest := 0
+	for breed in rules.breeds:
+		lowest = mini(lowest, _sum(opponent_stats(breed, level_data.training_weeks_min)))
+		highest = maxi(highest, _sum(opponent_stats(breed, level_data.training_weeks_max)))
+	return [lowest, highest]
+
+
+static func _sum(values: Array[int]) -> int:
+	var total := 0
+	for value in values:
+		total += value
+	return total
+
+
+## Enters a monster in an edition of the calendar, at its level or below, and pays the fee.
+## Returns "" on success, or the reason for the refusal.
+func enter_tournament(monster_id: int, edition_week: int, level: int, strategy: Battle.Strategy) -> String:
+	var monster := monster_of(monster_id)
+	if monster == null:
+		return "Este monstro não está no rancho."
+	if edition_of(edition_week, level).is_empty():
+		return "Esta edição não está no calendário."
+	var level_data := rules.tournament_levels[level]
+	if level > monster.level:
+		return "Nível acima do monstro: %s está no %s." % [monster.name, rules.tournament_levels[monster.level].name]
+	if not entry_of(edition_week, level).is_empty():
+		return "Esta edição já tem um monstro inscrito."
+	if entries.any(func(entry: Dictionary) -> bool: return entry["week"] == edition_week and entry["monster"] == monster_id):
+		return "Este monstro já está inscrito em um torneio nesta semana."
+	if money < level_data.entry_fee:
+		return "Dinheiro insuficiente: a taxa é %d e você tem %d." % [level_data.entry_fee, money]
+	money -= level_data.entry_fee
+	entries.append({"week": edition_week, "level": level, "monster": monster_id,
+		"strategy": strategy, "fee": level_data.entry_fee})
+	return ""
+
+
+## Changes the strategy of an entry. Returns "" on success, or the reason for the refusal.
+func set_entry_strategy(edition_week: int, level: int, strategy: Battle.Strategy) -> String:
+	var entry := entry_of(edition_week, level)
+	if entry.is_empty():
+		return "Esta edição não tem monstro inscrito."
+	entry["strategy"] = strategy
+	return ""
+
+
+## Cancels an entry and gives the fee back. Returns "" on success, or the reason for the refusal.
+func cancel_entry(edition_week: int, level: int) -> String:
+	var entry := entry_of(edition_week, level)
+	if entry.is_empty():
+		return "Esta edição não tem monstro inscrito."
+	money += entry["fee"]
+	entries.erase(entry)
+	return ""
+
+
+## Cancels every entry of a monster and gives the fees back (death, sale). Returns the money given back.
+func cancel_entries_of(monster_id: int) -> int:
+	var refund := 0
+	for entry: Dictionary in entries.filter(func(entry: Dictionary) -> bool: return entry["monster"] == monster_id):
+		refund += entry["fee"]
+		entries.erase(entry)
+	money += refund
+	return refund
+
+
 ## The action the monster does next week with its current values (rules first, then the list).
 func next_action(monster: Monster) -> int:
+	if _entry_this_week(monster.id):
+		return TOURNAMENT
 	return monster.routine.action_for(monster.fatigue, monster.stress)
+
+
+func _entry_this_week(monster_id: int) -> bool:
+	return entries.any(func(entry: Dictionary) -> bool: return entry["week"] == week and entry["monster"] == monster_id)
 
 
 ## The next 12 weeks of a monster, from the next week to play. Each entry is a Dictionary with
@@ -255,12 +371,21 @@ func monster_grid(monster_id: int) -> Array[Dictionary]:
 	if monster == null:
 		return grid
 	var plan := monster.routine.plan(GRID_WEEKS)
+	# "tournament" is the level of an entry, or -1. The list does not move in a tournament week,
+	# so "routine" there is the step that waits.
+	var step := 0
 	for i in mini(GRID_WEEKS, rules.lifespan_weeks - monster.age + 1):
 		var age := monster.age + i
 		var phase := rules.phase_of(age)
-		grid.append({"week": week + i, "routine": plan[i],
+		var tournament := -1
+		for entry in entries:
+			if entry["week"] == week + i and entry["monster"] == monster_id:
+				tournament = entry["level"]
+		grid.append({"week": week + i, "routine": plan[step], "tournament": tournament,
 			"phase_change": phase if phase != rules.phase_of(age - 1) else -1,
 			"death": age == rules.lifespan_weeks})
+		if tournament == -1:
+			step += 1
 	return grid
 
 
@@ -278,13 +403,154 @@ func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 	for i in monsters.size():
 		var monster := monsters[i]
 		var gain := 0
-		if decided[i] == Routine.REST:
+		if decided[i] == TOURNAMENT:
+			pass # The tournament runs after the other actions, with no stat gain.
+		elif decided[i] == Routine.REST:
 			monster.rest()
 		else:
 			gain = monster.train(decided[i] as Monster.Stat, rules.phase_training_factor(monster.age))
 		monster.unlock_skills()
 		actions.append({"monster": monster.id, "action": decided[i], "gain": gain})
 	return actions
+
+
+## The parts of the obedience sum, for the sheet: {"text": pt-BR name, "value": float}.
+## Computed now, never saved (vault/Atributos de estado.md, Obediência).
+func obedience_parts(monster: Monster) -> Array[Dictionary]:
+	var parts: Array[Dictionary] = [{"text": "Base", "value": float(rules.obedience_base)}]
+	var intelligence := minf(monster.stats[Monster.Stat.INTELLIGENCE] / rules.obedience_intelligence_divisor,
+		rules.obedience_intelligence_max)
+	if intelligence != 0.0:
+		parts.append({"text": "Inteligência", "value": intelligence})
+	if rules.phase_of(monster.age) == 0:
+		parts.append({"text": "Fase jovem", "value": float(rules.obedience_young)})
+	for aspect in monster.aspects:
+		if aspect.obedience != 0:
+			parts.append({"text": aspect.name, "value": float(aspect.obedience)})
+	if monster.stress > 0:
+		parts.append({"text": "Estresse", "value": -monster.stress / rules.obedience_stress_divisor})
+	if monster.fatigue > rules.obedience_fatigue_limit:
+		parts.append({"text": "Fadiga",
+			"value": -(monster.fatigue - rules.obedience_fatigue_limit) / rules.obedience_fatigue_divisor})
+	return parts
+
+
+## 0 to 100, rounded.
+func obedience(monster: Monster) -> int:
+	var total := 0.0
+	for part in obedience_parts(monster):
+		total += part["value"]
+	return clampi(roundi(total), 0, 100)
+
+
+## Runs the tournaments of this week that have an entry. The entries go away.
+func _run_tournaments() -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	for entry: Dictionary in entries.filter(func(entry: Dictionary) -> bool: return entry["week"] == week):
+		entries.erase(entry)
+		var monster := monster_of(entry["monster"])
+		if monster != null:
+			results.append(_run_tournament(entry, monster))
+	return results
+
+
+## 4 monsters, everyone against everyone, 1 point per win (vault/Batalha.md, Torneio).
+## The 3 fights of the player use the state of the start of the tournament; fatigue, stress,
+## prizes and the level change come at the end.
+func _run_tournament(entry: Dictionary, monster: Monster) -> Dictionary:
+	var level: int = entry["level"]
+	var level_data := rules.tournament_levels[level]
+	var edition := edition_of(week, level)
+	var strategy := int(entry["strategy"]) as Battle.Strategy
+	var fighters: Array[Fighter] = [Fighter.create(monster.breed, monster.stats.duplicate(),
+		monster.unlocked_skills.duplicate(), obedience(monster), strategy)]
+	var opponent_breeds: Array[String] = [edition["breed"], edition["breed"], edition["third_breed"]]
+	for i in opponent_breeds.size():
+		var breed := rules.breed_by_id(opponent_breeds[i])
+		var rng := RandomNumberGenerator.new()
+		rng.seed = event_seed(game_seed, week, level, "tournament_opponent_%d" % i)
+		var stats := opponent_stats(breed, rng.randi_range(level_data.training_weeks_min, level_data.training_weeks_max))
+		# Opponents have no obedience and always use the balanced strategy.
+		fighters.append(Fighter.create(breed, stats, breed.skills_unlocked_by(stats), 100, Battle.Strategy.BALANCED))
+
+	var points: Array[int] = [0, 0, 0, 0]
+	var life: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	var fights: Array[Dictionary] = []
+	var stress_total := 0
+	for k in ROUND_ROBIN.size():
+		var a: int = ROUND_ROBIN[k][0]
+		var b: int = ROUND_ROBIN[k][1]
+		var result := Battle.fight(fighters[a], fighters[b],
+			event_seed(game_seed, week, level, "tournament_fight_%d" % k), rules.battle_rules)
+		var winner := a if result.winner == 0 else b
+		points[winner] += 1
+		life[a] += result.life_percent[0]
+		life[b] += result.life_percent[1]
+		if a == 0:
+			var won := winner == 0
+			stress_total += monster.stress_change(rules.stress_after_win if won else rules.stress_after_loss)
+			fights.append({"opponent": b, "breed": fighters[b].breed.id, "won": won,
+				"life_percent": result.life_percent.duplicate(), "actions": result.actions,
+				"events": result.events.duplicate(true)})
+
+	var order := standings(points, life, event_seed(game_seed, week, level, "tournament_tie_break"))
+	var table: Array[Dictionary] = []
+	for i in order:
+		table.append({"fighter": i, "breed": fighters[i].breed.id, "points": points[i], "life": life[i]})
+	var place := order.find(0)
+
+	monster.wins += points[0]
+	monster.fatigue = clampi(monster.fatigue + rules.tournament_fatigue, 0, Monster.MAX_FATIGUE)
+	monster.stress = clampi(monster.stress + stress_total, 0, Monster.MAX_STRESS)
+	monster.last_strategy = strategy
+	var prize := 0
+	var egg_id := 0
+	var level_up := false
+	if place == 0:
+		prize = level_data.champion_prize
+		monster.titles += 1
+		# Only at its current level: the prize egg and the next level (vault/Batalha.md, Prêmio).
+		if level == monster.level:
+			egg_id = _give_prize_egg(monster, level_data)
+			if monster.level < rules.tournament_levels.size() - 1:
+				monster.level += 1
+				level_up = true
+	elif place == 1:
+		prize = level_data.runner_up_prize
+	money += prize
+	return {"week": week, "level": level, "monster": monster.id, "breed": monster.breed.id, "strategy": strategy,
+		"obedience": fighters[0].obedience, "place": place, "table": table, "fights": fights,
+		"prize": prize, "egg": egg_id, "level_up": level_up, "stress_change": stress_total}
+
+
+## Order of the fighters in the table: more points, then more life left in %, then the seed.
+static func standings(points: Array[int], life: Array[float], tie_seed: int) -> Array[int]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = tie_seed
+	var rolls: Array[float] = []
+	var order: Array[int] = []
+	for i in points.size():
+		rolls.append(rng.randf())
+		order.append(i)
+	order.sort_custom(func(x: int, y: int) -> bool:
+		if points[x] != points[y]:
+			return points[x] > points[y]
+		if life[x] != life[y]:
+			return life[x] > life[y]
+		return rolls[x] > rolls[y])
+	return order
+
+
+## An egg of the breed of the champion, from fictitious parents with the allele range of the level.
+func _give_prize_egg(monster: Monster, level_data: TournamentLevel) -> int:
+	var egg_id := new_entity_id()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = event_seed(game_seed, week, egg_id, "tournament_egg")
+	var egg := Egg.from_random_parents(monster.breed, rng, level_data.egg_allele_min, level_data.egg_allele_max, rules.aspects)
+	egg.price = rules.egg_price(egg.expected_quality())
+	egg.id = egg_id
+	eggs.append(egg)
+	return egg_id
 
 
 ## Each monster gets 1 week older (vault/Treino semanal.md, Tempo de vida). Adds to the report:
@@ -317,9 +583,10 @@ func _advance_ages(report: Dictionary) -> void:
 ## to the memorial. Returns the record. Anything else a death must undo goes here too.
 func _process_death(monster: Monster) -> Dictionary:
 	monsters.erase(monster)
-	# Wins and titles come with the tournaments.
+	# Future entries are cancelled, and the fees go back (vault/Treino semanal.md, Ordem dentro da semana).
+	cancel_entries_of(monster.id)
 	var record := {"id": monster.id, "name": monster.name, "breed": monster.breed.id,
-		"stats": monster.stats.duplicate(), "wins": 0, "titles": 0}
+		"stats": monster.stats.duplicate(), "wins": monster.wins, "titles": monster.titles}
 	memorial.append(record)
 	return record
 
@@ -462,6 +729,26 @@ func _refresh_shop() -> void:
 	shop_refresh_week = week + rules.shop_refresh_weeks
 
 
+## Drops the past editions and adds the editions of the next weeks. An edition happens in each
+## week that is a multiple of the level interval (vault/Batalha.md, Calendário). Its seed rolls
+## the predominant breed and the third opponent.
+func _refresh_calendar() -> void:
+	calendar.assign(calendar.filter(func(edition: Dictionary) -> bool: return edition["week"] >= week))
+	var last_kept: int = calendar.back()["week"] if not calendar.is_empty() else week - 1
+	for edition_week in range(last_kept + 1, week + rules.calendar_weeks):
+		for level in rules.tournament_levels.size():
+			if edition_week % rules.tournament_levels[level].interval_weeks != 0:
+				continue
+			var rng := RandomNumberGenerator.new()
+			rng.seed = event_seed(game_seed, edition_week, level, "tournament_breeds")
+			calendar.append({
+				"week": edition_week,
+				"level": level,
+				"breed": rules.breeds[rng.randi_range(0, rules.breeds.size() - 1)].id,
+				"third_breed": rules.breeds[rng.randi_range(0, rules.breeds.size() - 1)].id,
+			})
+
+
 ## No monster, no egg, and less money than the cheapest egg in the shop (vault/Economia.md).
 ## An egg in incubation counts as an egg.
 func _free_egg_is_due() -> bool:
@@ -496,6 +783,8 @@ func to_dict() -> Dictionary:
 		"incubations": incubations.map(func(incubation: Incubation) -> Dictionary: return incubation.to_dict()),
 		"monsters": monsters.map(func(monster: Monster) -> Dictionary: return monster.to_dict()),
 		"notebook": notebook.duplicate(),
+		"calendar": calendar.duplicate(true),
+		"entries": entries.duplicate(true),
 		"memorial": memorial.duplicate(true),
 	}
 
@@ -530,8 +819,15 @@ static func dict_error(data: Dictionary) -> String:
 		if not (routine is Dictionary and routine.get("steps") is Array and not routine["steps"].is_empty()
 				and routine.get("rules") is Array and _is_whole_number(routine.get("next_step"))):
 			return "Um monstro não tem uma rotina completa."
+		for key: String in ["level", "wins", "titles", "last_strategy"]:
+			if not _is_whole_number(monster.get(key)):
+				return "Um monstro não tem nível, vitórias, títulos ou última estratégia."
 	if not data.get("notebook") is Dictionary or not data["notebook"].values().all(_is_whole_number):
 		return "O campo \"notebook\" não é um caderno."
+	if not data.get("calendar") is Array or not data["calendar"].all(_is_edition):
+		return "O campo \"calendar\" não é uma lista de edições."
+	if not data.get("entries") is Array or not data["entries"].all(_is_entry):
+		return "O campo \"entries\" não é uma lista de inscrições."
 	if not data.get("memorial") is Array:
 		return "O campo \"memorial\" não é uma lista."
 	for record: Variant in data["memorial"]:
@@ -541,6 +837,20 @@ static func dict_error(data: Dictionary) -> String:
 				and _is_whole_number(record.get("wins")) and _is_whole_number(record.get("titles"))):
 			return "Um registro do memorial está incompleto."
 	return ""
+
+
+static func _is_edition(edition: Variant) -> bool:
+	return edition is Dictionary and _is_whole_number(edition.get("week")) and _is_whole_number(edition.get("level")) \
+		and edition.get("breed") is String and edition.get("third_breed") is String
+
+
+static func _is_entry(entry: Variant) -> bool:
+	if not entry is Dictionary:
+		return false
+	for key: String in ["week", "level", "monster", "strategy", "fee"]:
+		if not _is_whole_number(entry.get(key)):
+			return false
+	return true
 
 
 static func _is_whole_number(value: Variant) -> bool:
@@ -562,6 +872,12 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 		return Monster.from_dict(monster, game_rules)))
 	for word: String in data["notebook"]:
 		game.notebook[word] = int(data["notebook"][word])
+	game.calendar.assign(data["calendar"].map(func(edition: Dictionary) -> Dictionary:
+		return {"week": int(edition["week"]), "level": int(edition["level"]),
+			"breed": edition["breed"], "third_breed": edition["third_breed"]}))
+	game.entries.assign(data["entries"].map(func(entry: Dictionary) -> Dictionary:
+		return {"week": int(entry["week"]), "level": int(entry["level"]), "monster": int(entry["monster"]),
+			"strategy": int(entry["strategy"]), "fee": int(entry["fee"])}))
 	for record: Dictionary in data["memorial"]:
 		var stats: Array[int] = []
 		stats.assign(record["stats"].map(func(value: Variant) -> int: return int(value)))

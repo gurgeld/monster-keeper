@@ -24,6 +24,7 @@ O save é uma **foto do estado atual**, em JSON. O jogo não guarda a lista de a
 Os números decimais (alelos e taxas de ganho) vão como **texto com os 64 bits do número**. **Por quê:** o JSON do Godot escreve só 16 dígitos e lê o texto com erro, e cerca de 15% dos números voltam diferentes no último bit. Um bit diferente pode mudar um arredondamento depois de carregar o save. O custo é que esses campos ficam ilegíveis no arquivo. *Decisão do Daniel* (ticket DAN-30). As alternativas foram o decimal legível, com o risco do último bit, e o ponto fixo, que muda as contas do modelo.
 
 O calendário guardado tem só as **próximas edições** que a tela mostra. O jogo gera as edições seguintes, pela seed por evento, quando a semana chega perto. Decidido na spec da versão 3 do [[Protótipo jogável]]. **Por quê:** a partida não tem fim, então um calendário inteiro não cabe no save.
+As próximas edições são as das **12 semanas** a partir da semana que o jogador vai passar (o mesmo tamanho da grade da Ficha). Com 12 semanas, a tela sempre mostra pelo menos 1 edição de cada nível. Decidido no ticket "V3 08: Torneios" (DAN-36).
 
 As listas de monstro e ovo crescem com as decisões seguintes. A obediência não entra, porque é um valor calculado. O monstro guarda a última estratégia usada, e a inscrição guarda a estratégia da edição.
 

@@ -14,6 +14,11 @@
 [ext_resource type="Resource" path="res://data/aspects/ansioso.tres" id="aspect_ansioso"]
 [ext_resource type="Resource" path="res://data/aspects/robusto.tres" id="aspect_robusto"]
 [ext_resource type="Resource" path="res://data/aspects/sensivel.tres" id="aspect_sensivel"]
+[ext_resource type="Script" path="res://scripts/logic/tournament_level.gd" id="4"]
+[ext_resource type="Resource" path="res://data/tournament_levels/regional.tres" id="level_regional"]
+[ext_resource type="Resource" path="res://data/tournament_levels/nacional.tres" id="level_nacional"]
+[ext_resource type="Resource" path="res://data/tournament_levels/mundial.tres" id="level_mundial"]
+[ext_resource type="Resource" path="res://data/battle_rules.tres" id="battle_rules"]
 
 [resource]
 script = ExtResource("1")
@@ -41,6 +46,19 @@ routine_max_steps = 8
 routine_max_rules = 3
 phase_last_weeks = Array[int]([40, 110])
 phase_training_factors = Array[float]([1.25, 1.0, 0.5])
+tournament_levels = Array[ExtResource("4")]([ExtResource("level_regional"), ExtResource("level_nacional"), ExtResource("level_mundial")])
+battle_rules = ExtResource("battle_rules")
+calendar_weeks = 12
+tournament_fatigue = 20
+stress_after_win = -10
+stress_after_loss = 15
+obedience_base = 40
+obedience_intelligence_divisor = 5.0
+obedience_intelligence_max = 40.0
+obedience_young = -10
+obedience_stress_divisor = 4.0
+obedience_fatigue_limit = 60
+obedience_fatigue_divisor = 2.0
 lifespan_weeks = 156
 life_warning_weeks = 8
 decline_first_week = 114

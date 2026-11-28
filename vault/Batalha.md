@@ -187,6 +187,18 @@ Decidido no mapa de design (ticket "Torneio e níveis"). Os números são inicia
 - O torneio inteiro gasta 1 semana e usa a ação da semana. Ver [[Treino semanal]].
 - As 3 lutas usam o mesmo estado inicial. A fadiga e o estresse mudam só no fim do torneio. Ver [[Atributos de estado]].
 
+### Leituras da implementação
+
+Decidido no ticket "V3 08: Torneios" (DAN-36). As regras acima não diziam estes pontos, e o implementador escolheu a leitura mais simples.
+
+- **Stats do oponente:** cada stat = stat inicial da raça + semanas de treino × taxa da raça, arredondado. A faixa que a inscrição mostra é a soma dos stats de todas as raças, nas 2 pontas da faixa de semanas do nível.
+- **Fadiga do torneio:** +20 fixo. Os aspectos que mudam a fadiga do treino não mudam a fadiga do torneio.
+- **Estresse do torneio:** os aspectos mudam cada uma das 3 mudanças (vitória ou derrota). O jogo soma as 3 e aplica a soma 1 vez no fim, com o limite de 0 a 100.
+- **Título:** todo campeão ganha 1 título, também em um nível abaixo do nível atual. Vitórias são as lutas ganhas.
+- **Campeão do Mundial no Mundial:** recebe o ovo, mas não sobe, porque não há nível acima.
+- **Desempate pela seed:** cada monstro recebe um número sorteado pela seed da edição. O maior número fica na frente.
+- **Habilidades do monstro do jogador na luta:** as habilidades liberadas que o monstro tem no início do torneio.
+
 **Por quê pontos corridos:** escolha do Daniel. Todo monstro faz as 3 lutas, mesmo quando perde a primeira.
 
 **Por quê 4 monstros:** o jogador vê poucas lutas por torneio, e o torneio continua curto.

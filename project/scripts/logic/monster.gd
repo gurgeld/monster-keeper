@@ -45,6 +45,13 @@ const MAX_STRESS := 100
 ## falls in old age (vault/Raças.md, Habilidade liberada).
 @export var unlocked_skills: Array[int] = []
 var routine := Routine.new()
+## Index in GameRules.tournament_levels. Every monster starts in the Regional (vault/Progressão.md, Níveis).
+@export var level: int = 0
+## Fights won and tournaments won (vault/Treino semanal.md, Tempo de vida).
+@export var wins: int = 0
+@export var titles: int = 0
+## The game suggests it at the next entry (vault/Batalha.md, Estratégia).
+@export var last_strategy: Battle.Strategy = Battle.Strategy.BALANCED
 
 
 ## Trains one stat and returns how much it went up (vault/Treino semanal.md, Números das fases).
@@ -76,10 +83,15 @@ func rest() -> void:
 ## Adds a stress change from any source. The aspects multiply the size of the change:
 ## stress_up for a rise, stress_down for a fall. The size is rounded (0.5 goes up).
 func change_stress(change: int) -> void:
+	stress = clampi(stress + stress_change(change), 0, MAX_STRESS)
+
+
+## The size of a stress change after the aspects, with no limit applied.
+func stress_change(change: int) -> int:
 	var factor := 1.0
 	for aspect in aspects:
 		factor += aspect.stress_up if change > 0 else aspect.stress_down
-	stress = clampi(stress + signi(change) * roundi(absi(change) * factor), 0, MAX_STRESS)
+	return signi(change) * roundi(absi(change) * factor)
 
 
 ## Adds the skills that the current stats unlock.
@@ -125,6 +137,10 @@ func to_dict() -> Dictionary:
 		"stress": stress,
 		"age": age,
 		"routine": routine.to_dict(),
+		"level": level,
+		"wins": wins,
+		"titles": titles,
+		"last_strategy": last_strategy,
 		"unlocked_skills": unlocked_skills.duplicate(),
 	}
 
@@ -146,6 +162,10 @@ static func from_dict(data: Dictionary, rules: GameRules) -> Monster:
 	monster.stress = int(data["stress"])
 	monster.age = int(data["age"])
 	monster.routine = Routine.from_dict(data["routine"])
+	monster.level = int(data["level"])
+	monster.wins = int(data["wins"])
+	monster.titles = int(data["titles"])
+	monster.last_strategy = int(data["last_strategy"]) as Battle.Strategy
 	monster.unlocked_skills.assign(data["unlocked_skills"].map(func(index: Variant) -> int: return int(index)))
 	return monster
 
