@@ -57,3 +57,25 @@ static func parse(text: String, current_version := CURRENT_VERSION,
 
 static func _result(status: Status, data: Dictionary, from_version: int, error: String) -> Dictionary:
 	return {"status": status, "data": data, "from_version": from_version, "error": error}
+
+
+## Godot's JSON keeps only 16 digits of a float, so a float can change after a load.
+## The save keeps the 64 bits of each float as text instead (vault/Save.md).
+static func floats_to_text(values: Array[float]) -> Array[String]:
+	var bytes := PackedByteArray()
+	bytes.resize(8)
+	var texts: Array[String] = []
+	for value in values:
+		bytes.encode_double(0, value)
+		texts.append(str(bytes.decode_s64(0)))
+	return texts
+
+
+static func text_to_floats(texts: Array) -> Array[float]:
+	var bytes := PackedByteArray()
+	bytes.resize(8)
+	var values: Array[float] = []
+	for text: String in texts:
+		bytes.encode_s64(0, text.to_int())
+		values.append(bytes.decode_double(0))
+	return values

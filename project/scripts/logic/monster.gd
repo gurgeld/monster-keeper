@@ -127,14 +127,14 @@ func to_dict() -> Dictionary:
 		"name": name,
 		"breed": breed.id,
 		"sex": sex,
-		"alleles_a": _floats_to_text(alleles_a),
-		"alleles_b": _floats_to_text(alleles_b),
-		"growth_rates": _floats_to_text(growth_rates),
+		"alleles_a": SaveFormat.floats_to_text(alleles_a),
+		"alleles_b": SaveFormat.floats_to_text(alleles_b),
+		"growth_rates": SaveFormat.floats_to_text(growth_rates),
 		"stats": stats.duplicate(),
 		"fatigue": fatigue,
 		"aspects": aspects.map(func(aspect: Aspect) -> String: return aspect.id),
 		"word": word,
-		"word_strength": _floats_to_text([word_strength])[0],
+		"word_strength": SaveFormat.floats_to_text([word_strength])[0],
 		"stress": stress,
 		"age": age,
 		"routine": routine.to_dict(),
@@ -155,14 +155,14 @@ static func from_dict(data: Dictionary, rules: GameRules) -> Monster:
 	monster.name = data["name"]
 	monster.breed = rules.breed_by_id(data["breed"])
 	monster.sex = int(data["sex"]) as Sex
-	monster.alleles_a = _text_to_floats(data["alleles_a"])
-	monster.alleles_b = _text_to_floats(data["alleles_b"])
-	monster.growth_rates = _text_to_floats(data["growth_rates"])
+	monster.alleles_a = SaveFormat.text_to_floats(data["alleles_a"])
+	monster.alleles_b = SaveFormat.text_to_floats(data["alleles_b"])
+	monster.growth_rates = SaveFormat.text_to_floats(data["growth_rates"])
 	monster.stats.assign(data["stats"].map(func(value: Variant) -> int: return int(value)))
 	monster.fatigue = int(data["fatigue"])
 	monster.aspects.assign(data["aspects"].map(func(aspect_id: String) -> Aspect: return rules.aspect_by_id(aspect_id)))
 	monster.word = data["word"]
-	monster.word_strength = _text_to_floats([data["word_strength"]])[0]
+	monster.word_strength = SaveFormat.text_to_floats([data["word_strength"]])[0]
 	monster.stress = int(data["stress"])
 	monster.age = int(data["age"])
 	monster.routine = Routine.from_dict(data["routine"])
@@ -176,25 +176,3 @@ static func from_dict(data: Dictionary, rules: GameRules) -> Monster:
 		monster.gestation_egg = Egg.from_dict(data["gestation_egg"], rules)
 	monster.recovery_left = int(data["recovery_left"])
 	return monster
-
-
-## Godot's JSON keeps only 16 digits of a float, so a float can change after a load.
-## The save keeps the 64 bits of each float as text instead (vault/Save.md).
-static func _floats_to_text(values: Array[float]) -> Array[String]:
-	var bytes := PackedByteArray()
-	bytes.resize(8)
-	var texts: Array[String] = []
-	for value in values:
-		bytes.encode_double(0, value)
-		texts.append(str(bytes.decode_s64(0)))
-	return texts
-
-
-static func _text_to_floats(texts: Array) -> Array[float]:
-	var bytes := PackedByteArray()
-	bytes.resize(8)
-	var values: Array[float] = []
-	for text: String in texts:
-		bytes.encode_s64(0, text.to_int())
-		values.append(bytes.decode_double(0))
-	return values

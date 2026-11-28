@@ -24,7 +24,7 @@ func to_dict() -> Dictionary:
 	return {
 		"egg": egg.to_dict(),
 		"word": word,
-		"word_strength": Monster._floats_to_text([word_strength])[0],
+		"word_strength": SaveFormat.floats_to_text([word_strength])[0],
 		"weeks_done": weeks_done,
 		"music": music,
 		"temperature": temperature,
@@ -38,7 +38,7 @@ static func from_dict(data: Dictionary, rules: GameRules) -> Incubation:
 	var incubation := Incubation.new()
 	incubation.egg = Egg.from_dict(data["egg"], rules)
 	incubation.word = data["word"]
-	incubation.word_strength = Monster._text_to_floats([data["word_strength"]])[0]
+	incubation.word_strength = SaveFormat.text_to_floats([data["word_strength"]])[0]
 	incubation.weeks_done = int(data["weeks_done"])
 	incubation.music = int(data["music"])
 	incubation.temperature = int(data["temperature"])
