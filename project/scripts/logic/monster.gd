@@ -42,6 +42,13 @@ const MAX_STRESS := 100
 ## Weeks of life. A newborn is in week 1 (vault/Treino semanal.md, Tempo de vida).
 @export var age: int = 1
 var routine := Routine.new()
+## Index in GameRules.tournament_levels. Every monster starts in the Regional (vault/Progressão.md, Níveis).
+@export var level: int = 0
+## Fights won and tournaments won (vault/Treino semanal.md, Tempo de vida).
+@export var wins: int = 0
+@export var titles: int = 0
+## The game suggests it at the next entry (vault/Batalha.md, Estratégia).
+@export var last_strategy: Battle.Strategy = Battle.Strategy.BALANCED
 
 
 ## Trains one stat and returns how much it went up (vault/Treino semanal.md, Números das fases).
@@ -114,6 +121,10 @@ func to_dict() -> Dictionary:
 		"stress": stress,
 		"age": age,
 		"routine": routine.to_dict(),
+		"level": level,
+		"wins": wins,
+		"titles": titles,
+		"last_strategy": last_strategy,
 	}
 
 
@@ -134,6 +145,10 @@ static func from_dict(data: Dictionary, rules: GameRules) -> Monster:
 	monster.stress = int(data["stress"])
 	monster.age = int(data["age"])
 	monster.routine = Routine.from_dict(data["routine"])
+	monster.level = int(data["level"])
+	monster.wins = int(data["wins"])
+	monster.titles = int(data["titles"])
+	monster.last_strategy = int(data["last_strategy"]) as Battle.Strategy
 	return monster
 
 

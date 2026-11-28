@@ -96,6 +96,10 @@ func _initialize() -> void:
 		"test_routine_training_uses_the_formula",
 		"test_fatigue_and_stress_follow_aspects_and_limits",
 		"test_grid_shows_the_routine_plan",
+		"test_editions_fall_on_multiples_of_4_8_and_12",
+		"test_entry_follows_the_rules_and_cancel_refunds_the_fee",
+		"test_cancel_entries_of_a_monster_refunds_every_fee",
+		"test_level_stat_range_follows_the_vault_table",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -701,6 +705,12 @@ func test_save_round_trip() -> bool:
 		[{"attribute": Routine.Attribute.STRESS, "threshold": 70, "action": Routine.REST}])
 	monster.fatigue = 70
 	monster.age = 9
+	monster.level = NATIONAL
+	monster.wins = 4
+	monster.titles = 1
+	monster.last_strategy = Battle.Strategy.GUARD
+	original.money += 1000
+	check(original.enter_tournament(monster.id, 16, NATIONAL, Battle.Strategy.ATTACK) == "", "the saved game has an entry")
 	original.advance_week()
 	check(monster.stress > 0 and monster.routine.next_step == 1 and monster.routine.rules.size() == 1,
 		"the saved game has a routine on the way, stress and age")
@@ -720,6 +730,10 @@ func test_save_round_trip() -> bool:
 		and loaded_monster.routine.rules == monster.routine.rules,
 		"the routine, stress and age survive the save")
 	check(loaded.notebook == original.notebook, "the notebook survives the save")
+	check(not loaded.calendar.is_empty() and loaded.calendar == original.calendar, "the calendar survives the save")
+	check(loaded.entries.size() == 1 and loaded.entries == original.entries, "the entries survive the save")
+	check(loaded_monster.level == NATIONAL and loaded_monster.wins == 4 and loaded_monster.titles == 1
+		and loaded_monster.last_strategy == Battle.Strategy.GUARD, "level, wins, titles and last strategy survive the save")
 	play_weeks(original, 5)
 	play_weeks(loaded, 5)
 	check(loaded.to_dict() == original.to_dict(), "the weeks after loading give the same result")
@@ -1266,7 +1280,7 @@ func test_old_save_migrates_to_current_version() -> bool:
 		"save_version": 1,
 		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4,
 			"shop": [], "shop_refresh_week": 9, "eggs": [],
-			"incubations": [], "monsters": [], "notebook": {}},
+			"incubations": [], "monsters": [], "notebook": {}, "calendar": [], "entries": []},
 		"report": {"week": 6},
 	}
 	var result := SaveFormat.parse(JSON.stringify(old_save), 3, fake_migrations())
@@ -1339,6 +1353,18 @@ func test_invalid_save_is_detected() -> bool:
 	var text_stress: Dictionary = with_monster.duplicate(true)
 	text_stress["monsters"][0]["stress"] = "alto"
 	bad_texts["stress as text"] = JSON.stringify({"save_version": 1, "game": text_stress, "report": {}})
+	var no_level: Dictionary = with_monster.duplicate(true)
+	no_level["monsters"][0].erase("level")
+	bad_texts["monster with no level"] = JSON.stringify({"save_version": 1, "game": no_level, "report": {}})
+	var no_calendar: Dictionary = with_monster.duplicate(true)
+	no_calendar.erase("calendar")
+	bad_texts["game with no calendar"] = JSON.stringify({"save_version": 1, "game": no_calendar, "report": {}})
+	var bad_edition: Dictionary = with_monster.duplicate(true)
+	bad_edition["calendar"][0]["breed"] = 3
+	bad_texts["edition with a breed that is not an ID"] = JSON.stringify({"save_version": 1, "game": bad_edition, "report": {}})
+	var bad_entry: Dictionary = with_monster.duplicate(true)
+	bad_entry["entries"] = [{"week": 8, "level": 0, "monster": "Bolota", "strategy": 0, "fee": 0}]
+	bad_texts["entry with a monster that is not an ID"] = JSON.stringify({"save_version": 1, "game": bad_entry, "report": {}})
 
 	for label: String in bad_texts:
 		var result := SaveFormat.parse(bad_texts[label])
@@ -1423,7 +1449,7 @@ func test_store_copies_the_original_before_migration() -> bool:
 		"save_version": 1,
 		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4,
 			"shop": [], "shop_refresh_week": 9, "eggs": [],
-			"incubations": [], "monsters": [], "notebook": {}},
+			"incubations": [], "monsters": [], "notebook": {}, "calendar": [], "entries": []},
 		"report": {},
 	})
 	var main := FileAccess.open(TEST_SAVE_DIR + SaveStore.MAIN_FILE, FileAccess.WRITE)
@@ -1689,4 +1715,101 @@ func test_grid_shows_the_routine_plan() -> bool:
 	check(game.monster_grid(monster.id).all(func(entry: Dictionary) -> bool: return entry["routine"] == Monster.Stat.DEFENSE),
 		"the grid changes at once when the routine changes")
 	check(game.monster_grid(999).is_empty(), "no grid for a monster not in the ranch")
+	return true
+
+
+# --- Tournaments (vault/Batalha.md, Torneio; vault/Progressão.md, Níveis) ---
+const REGIONAL := 0
+const NATIONAL := 1
+const WORLD := 2
+
+
+## Week and level of each edition in the calendar, in order.
+func edition_keys(game: Game) -> Array:
+	return game.calendar.map(func(edition: Dictionary) -> Array: return [edition["week"], edition["level"]])
+
+
+func test_editions_fall_on_multiples_of_4_8_and_12() -> bool:
+	var game := new_game(31)
+	check(edition_keys(game) == [[4, REGIONAL], [8, REGIONAL], [8, NATIONAL], [12, REGIONAL], [12, WORLD]],
+		"a new game shows the editions of the next 12 weeks: Regional 4, 8, 12, Nacional 8, Mundial 12")
+	for i in 20:
+		game.advance_week()
+	check(edition_keys(game) == [[24, REGIONAL], [24, NATIONAL], [24, WORLD], [28, REGIONAL], [32, REGIONAL], [32, NATIONAL]],
+		"in week 21 the calendar shows weeks 21 to 32, with the 3 levels in week 24")
+	for edition: Dictionary in game.calendar:
+		check(game.rules.breed_by_id(edition["breed"]) != null and game.rules.breed_by_id(edition["third_breed"]) != null,
+			"each edition has a predominant breed and a third opponent")
+	var same := new_game(31)
+	for i in 20:
+		same.advance_week()
+	check(same.calendar == game.calendar, "the same seed gives the same editions")
+	var breeds_seen := {}
+	for game_seed in 20:
+		for edition: Dictionary in new_game(game_seed).calendar:
+			breeds_seen[edition["breed"]] = true
+	check(breeds_seen.size() == 3, "the seed rolls the predominant breed among all breeds")
+	return true
+
+
+func test_entry_follows_the_rules_and_cancel_refunds_the_fee() -> bool:
+	var game := game_with_monster(32)
+	var monster: Monster = game.monsters[0]
+	var balanced := Battle.Strategy.BALANCED
+	check(monster.level == REGIONAL, "a new monster is in the Regional level")
+	check(game.enter_tournament(monster.id, 8, NATIONAL, balanced) != "", "an entry above the level of the monster is refused")
+	check(game.entries.is_empty(), "a refused entry changes nothing")
+	check(game.enter_tournament(monster.id, 9, REGIONAL, balanced) != "", "an entry in a week with no edition is refused")
+	check(game.enter_tournament(999, 8, REGIONAL, balanced) != "", "an entry of a monster not in the ranch is refused")
+	check(game.enter_tournament(monster.id, 8, REGIONAL, balanced) == "", "an entry at the level of the monster is accepted")
+	check(game.enter_tournament(monster.id, 8, REGIONAL, balanced) != "", "the same monster cannot enter the same week twice")
+
+	monster.level = NATIONAL
+	var fee: int = game.rules.tournament_levels[NATIONAL].entry_fee
+	check(game.enter_tournament(monster.id, 8, NATIONAL, balanced) != "",
+		"a monster cannot enter 2 levels in the same week")
+	check(game.cancel_entry(8, REGIONAL) == "" and game.entries.is_empty(), "the player can cancel an entry")
+	game.money = fee - 1
+	check(game.enter_tournament(monster.id, 8, NATIONAL, balanced) != "" and game.money == fee - 1,
+		"an entry with less money than the fee is refused")
+	game.money = 1000
+	check(game.enter_tournament(monster.id, 8, NATIONAL, Battle.Strategy.ATTACK) == "", "the Nacional entry is accepted")
+	check(game.money == 1000 - fee, "the Nacional entry costs the fee")
+	check(game.enter_tournament(monster.id, 8, REGIONAL, balanced) != "", "the monster is already in an edition of this week")
+	check(game.set_entry_strategy(8, NATIONAL, Battle.Strategy.GUARD) == ""
+		and game.entry_of(8, NATIONAL)["strategy"] == Battle.Strategy.GUARD, "the player can change the strategy of an entry")
+	check(game.cancel_entry(8, NATIONAL) == "" and game.money == 1000, "cancel before the week gives the fee back")
+	check(game.cancel_entry(8, NATIONAL) != "", "cancel of an edition with no entry is refused")
+	check(game.set_entry_strategy(8, NATIONAL, balanced) != "", "a strategy change with no entry is refused")
+	return true
+
+
+func test_cancel_entries_of_a_monster_refunds_every_fee() -> bool:
+	var game := game_with_monster(33)
+	var monster: Monster = game.monsters[0]
+	monster.level = WORLD
+	game.money = 2000
+	game.enter_tournament(monster.id, 16, REGIONAL, Battle.Strategy.BALANCED)
+	game.enter_tournament(monster.id, 8, NATIONAL, Battle.Strategy.BALANCED)
+	game.enter_tournament(monster.id, 12, WORLD, Battle.Strategy.BALANCED)
+	check(game.entries.size() == 3, "the monster has 3 entries")
+	var fees: int = game.rules.tournament_levels[NATIONAL].entry_fee + game.rules.tournament_levels[WORLD].entry_fee
+	check(game.money == 2000 - fees, "the entries cost the fees")
+	game.cancel_entries_of(monster.id)
+	check(game.entries.is_empty() and game.money == 2000, "cancelling all entries of a monster gives every fee back")
+	return true
+
+
+func test_level_stat_range_follows_the_vault_table() -> bool:
+	var game := new_game(34)
+	# vault/Batalha.md, Oponentes: Regional 330 to 450, Nacional 540 to 690, Mundial 780 to 960.
+	var expected := [[330, 450], [540, 690], [780, 960]]
+	for level in 3:
+		var stat_range := game.level_stat_range(level)
+		check(absi(stat_range[0] - expected[level][0]) <= 30 and absi(stat_range[1] - expected[level][1]) <= 30,
+			"the stat range of level %d is near the vault table: %s" % [level, stat_range])
+	var tatuco := game.rules.breed_by_id("tatuco")
+	var stats := game.opponent_stats(tatuco, 10)
+	check(stats[Monster.Stat.DEFENSE] == tatuco.initial_stats[Monster.Stat.DEFENSE] + roundi(10 * tatuco.growth_rates[Monster.Stat.DEFENSE]),
+		"an opponent gets 1 × the breed rate per stat per training week")
 	return true

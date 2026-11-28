@@ -47,6 +47,29 @@ extends Resource
 ## Training factor of each phase: young, prime, old.
 @export var phase_training_factors: Array[float] = [1.25, 1.0, 0.5]
 
+@export_group("Tournament")
+## Index = level of a monster: Regional, Nacional, Mundial (vault/Progressão.md, Níveis).
+@export var tournament_levels: Array[TournamentLevel] = []
+@export var battle_rules: BattleRules
+## The calendar keeps the editions of this many weeks, from the week to play (vault/Save.md).
+@export var calendar_weeks: int = 12
+## Added at the end of the tournament, with no stat gain (vault/Treino semanal.md, Semana de torneio).
+@export var tournament_fatigue: int = 20
+## Stress change of each fight, before the aspects (vault/Atributos de estado.md, Estresse).
+@export var stress_after_win: int = -10
+@export var stress_after_loss: int = 15
+
+@export_group("Obedience")
+## Obedience = base + Intelligence ÷ divisor (up to max) − young − stress ÷ divisor
+## − (fatigue − limit) ÷ divisor above the limit, + aspects (vault/Atributos de estado.md, Obediência).
+@export var obedience_base: int = 40
+@export var obedience_intelligence_divisor: float = 5.0
+@export var obedience_intelligence_max: float = 40.0
+@export var obedience_young: int = -10
+@export var obedience_stress_divisor: float = 4.0
+@export var obedience_fatigue_limit: int = 60
+@export var obedience_fatigue_divisor: float = 2.0
+
 
 func egg_price(quality: float) -> int:
 	var raw := roundi(egg_base_price + (quality - 6.0) * egg_price_per_quality)

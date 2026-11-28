@@ -26,6 +26,12 @@ var incubations: Array[Incubation] = []
 var monsters: Array[Monster] = []
 ## Word notebook: normalized word -> number of uses (vault/Palavra.md, vault/Save.md).
 var notebook := {}
+## The next tournament editions, in order of week and level. Only the weeks the Calendar shows
+## (vault/Save.md). Each edition: {"week", "level", "breed": predominant breed ID, "third_breed"}.
+var calendar: Array[Dictionary] = []
+## Tournament entries: {"week", "level", "monster": ID, "strategy": Battle.Strategy, "fee": money paid}.
+## 1 monster per edition, and 1 edition per monster per week (vault/Batalha.md, Inscrição).
+var entries: Array[Dictionary] = []
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -34,6 +40,7 @@ func _init(game_rules: GameRules, new_game_seed: int) -> void:
 	money = rules.starting_money
 	slots = rules.starting_slots
 	_refresh_shop()
+	_refresh_calendar()
 
 
 ## The seed of one roll. Each roll makes its own RandomNumberGenerator with it,
@@ -65,6 +72,7 @@ func advance_week() -> Dictionary:
 	report["births"] = _advance_incubations()
 	# 6. World:
 	week += 1
+	_refresh_calendar()
 	report["shop_refreshed"] = week >= shop_refresh_week
 	if report["shop_refreshed"]:
 		_refresh_shop()
@@ -232,6 +240,101 @@ func set_routine(monster_id: int, steps: Array[int], routine_rules: Array[Dictio
 		routine.next_step = 0
 	routine.rules = routine_rules.duplicate(true)
 	return ""
+
+
+## The edition of this week and level, or {} when the calendar does not have it.
+func edition_of(edition_week: int, level: int) -> Dictionary:
+	for edition in calendar:
+		if edition["week"] == edition_week and edition["level"] == level:
+			return edition
+	return {}
+
+
+## The entry of this edition, or {} when no monster is in it.
+func entry_of(edition_week: int, level: int) -> Dictionary:
+	for entry in entries:
+		if entry["week"] == edition_week and entry["level"] == level:
+			return entry
+	return {}
+
+
+## The stats of an opponent: the breed base plus its rates × the training weeks, with the training
+## divided equally (vault/Batalha.md, Oponentes). No alleles and no word.
+func opponent_stats(breed: Breed, training_weeks: int) -> Array[int]:
+	var stats: Array[int] = []
+	for i in Monster.STAT_COUNT:
+		stats.append(mini(breed.initial_stats[i] + roundi(training_weeks * breed.growth_rates[i]), Monster.MAX_STAT))
+	return stats
+
+
+## [lowest, highest] stat sum of the opponents of a level, for the entry screen.
+func level_stat_range(level: int) -> Array[int]:
+	var level_data := rules.tournament_levels[level]
+	var lowest := Monster.MAX_STAT * Monster.STAT_COUNT
+	var highest := 0
+	for breed in rules.breeds:
+		lowest = mini(lowest, _sum(opponent_stats(breed, level_data.training_weeks_min)))
+		highest = maxi(highest, _sum(opponent_stats(breed, level_data.training_weeks_max)))
+	return [lowest, highest]
+
+
+static func _sum(values: Array[int]) -> int:
+	var total := 0
+	for value in values:
+		total += value
+	return total
+
+
+## Enters a monster in an edition of the calendar, at its level or below, and pays the fee.
+## Returns "" on success, or the reason for the refusal.
+func enter_tournament(monster_id: int, edition_week: int, level: int, strategy: Battle.Strategy) -> String:
+	var monster := monster_of(monster_id)
+	if monster == null:
+		return "Este monstro não está no rancho."
+	if edition_of(edition_week, level).is_empty():
+		return "Esta edição não está no calendário."
+	var level_data := rules.tournament_levels[level]
+	if level > monster.level:
+		return "Nível acima do monstro: %s está no %s." % [monster.name, rules.tournament_levels[monster.level].name]
+	if not entry_of(edition_week, level).is_empty():
+		return "Esta edição já tem um monstro inscrito."
+	if entries.any(func(entry: Dictionary) -> bool: return entry["week"] == edition_week and entry["monster"] == monster_id):
+		return "Este monstro já está inscrito em um torneio nesta semana."
+	if money < level_data.entry_fee:
+		return "Dinheiro insuficiente: a taxa é %d e você tem %d." % [level_data.entry_fee, money]
+	money -= level_data.entry_fee
+	entries.append({"week": edition_week, "level": level, "monster": monster_id,
+		"strategy": strategy, "fee": level_data.entry_fee})
+	return ""
+
+
+## Changes the strategy of an entry. Returns "" on success, or the reason for the refusal.
+func set_entry_strategy(edition_week: int, level: int, strategy: Battle.Strategy) -> String:
+	var entry := entry_of(edition_week, level)
+	if entry.is_empty():
+		return "Esta edição não tem monstro inscrito."
+	entry["strategy"] = strategy
+	return ""
+
+
+## Cancels an entry and gives the fee back. Returns "" on success, or the reason for the refusal.
+func cancel_entry(edition_week: int, level: int) -> String:
+	var entry := entry_of(edition_week, level)
+	if entry.is_empty():
+		return "Esta edição não tem monstro inscrito."
+	money += entry["fee"]
+	entries.erase(entry)
+	return ""
+
+
+## Cancels every entry of a monster and gives the fees back (death, sale). Returns the money given back.
+func cancel_entries_of(monster_id: int) -> int:
+	var refund := 0
+	for entry: Dictionary in entries.filter(func(entry: Dictionary) -> bool: return entry["monster"] == monster_id):
+		refund += entry["fee"]
+		entries.erase(entry)
+	money += refund
+	return refund
 
 
 ## The action the monster does next week with its current values (rules first, then the list).
@@ -412,6 +515,26 @@ func _refresh_shop() -> void:
 	shop_refresh_week = week + rules.shop_refresh_weeks
 
 
+## Drops the past editions and adds the editions of the next weeks. An edition happens in each
+## week that is a multiple of the level interval (vault/Batalha.md, Calendário). Its seed rolls
+## the predominant breed and the third opponent.
+func _refresh_calendar() -> void:
+	calendar.assign(calendar.filter(func(edition: Dictionary) -> bool: return edition["week"] >= week))
+	var last_kept: int = calendar.back()["week"] if not calendar.is_empty() else week - 1
+	for edition_week in range(last_kept + 1, week + rules.calendar_weeks):
+		for level in rules.tournament_levels.size():
+			if edition_week % rules.tournament_levels[level].interval_weeks != 0:
+				continue
+			var rng := RandomNumberGenerator.new()
+			rng.seed = event_seed(game_seed, edition_week, level, "tournament_breeds")
+			calendar.append({
+				"week": edition_week,
+				"level": level,
+				"breed": rules.breeds[rng.randi_range(0, rules.breeds.size() - 1)].id,
+				"third_breed": rules.breeds[rng.randi_range(0, rules.breeds.size() - 1)].id,
+			})
+
+
 ## No monster, no egg, and less money than the cheapest egg in the shop (vault/Economia.md).
 ## An egg in incubation counts as an egg.
 func _free_egg_is_due() -> bool:
@@ -446,6 +569,8 @@ func to_dict() -> Dictionary:
 		"incubations": incubations.map(func(incubation: Incubation) -> Dictionary: return incubation.to_dict()),
 		"monsters": monsters.map(func(monster: Monster) -> Dictionary: return monster.to_dict()),
 		"notebook": notebook.duplicate(),
+		"calendar": calendar.duplicate(true),
+		"entries": entries.duplicate(true),
 	}
 
 
@@ -477,9 +602,30 @@ static func dict_error(data: Dictionary) -> String:
 		if not (routine is Dictionary and routine.get("steps") is Array and not routine["steps"].is_empty()
 				and routine.get("rules") is Array and _is_whole_number(routine.get("next_step"))):
 			return "Um monstro não tem uma rotina completa."
+		for key: String in ["level", "wins", "titles", "last_strategy"]:
+			if not _is_whole_number(monster.get(key)):
+				return "Um monstro não tem nível, vitórias, títulos ou última estratégia."
 	if not data.get("notebook") is Dictionary or not data["notebook"].values().all(_is_whole_number):
 		return "O campo \"notebook\" não é um caderno."
+	if not data.get("calendar") is Array or not data["calendar"].all(_is_edition):
+		return "O campo \"calendar\" não é uma lista de edições."
+	if not data.get("entries") is Array or not data["entries"].all(_is_entry):
+		return "O campo \"entries\" não é uma lista de inscrições."
 	return ""
+
+
+static func _is_edition(edition: Variant) -> bool:
+	return edition is Dictionary and _is_whole_number(edition.get("week")) and _is_whole_number(edition.get("level")) \
+		and edition.get("breed") is String and edition.get("third_breed") is String
+
+
+static func _is_entry(entry: Variant) -> bool:
+	if not entry is Dictionary:
+		return false
+	for key: String in ["week", "level", "monster", "strategy", "fee"]:
+		if not _is_whole_number(entry.get(key)):
+			return false
+	return true
 
 
 static func _is_whole_number(value: Variant) -> bool:
@@ -501,4 +647,10 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 		return Monster.from_dict(monster, game_rules)))
 	for word: String in data["notebook"]:
 		game.notebook[word] = int(data["notebook"][word])
+	game.calendar.assign(data["calendar"].map(func(edition: Dictionary) -> Dictionary:
+		return {"week": int(edition["week"]), "level": int(edition["level"]),
+			"breed": edition["breed"], "third_breed": edition["third_breed"]}))
+	game.entries.assign(data["entries"].map(func(entry: Dictionary) -> Dictionary:
+		return {"week": int(entry["week"]), "level": int(entry["level"]), "monster": int(entry["monster"]),
+			"strategy": int(entry["strategy"]), "fee": int(entry["fee"])}))
 	return game

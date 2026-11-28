@@ -27,6 +27,7 @@ const MUSIC_NAMES: Array[String] = ["Ninar", "Marcha", "Tambores", "Harpa"]
 const TEMPERATURE_NAMES: Array[String] = ["Muito frio", "Frio", "Morno", "Quente", "Muito quente"]
 const HUMIDITY_NAMES: Array[String] = ["Muito seco", "Seco", "Médio", "Úmido", "Muito úmido"]
 const ASPECT_ORIGINS: Array[String] = ["incubação", "mãe", "pai"]
+const STRATEGY_NAMES: Array[String] = ["Equilibrada", "Ataque", "Guarda"]
 const UNDEFINED_COLOR := Color.GRAY
 
 const EXPORT_FILE_NAME := "monster-keeper-save.json"
@@ -558,6 +559,84 @@ func show_words() -> void:
 	field.grab_focus()
 
 
+# --- Calendar and entry (vault/Fluxo de telas.md, vault/Batalha.md) ---
+
+func show_calendar() -> void:
+	clear_content()
+	add_label(SCREENS["calendar"], 28)
+	add_label("Dinheiro: %d" % game.money)
+	show_refusal()
+	for edition: Dictionary in game.calendar:
+		var level: TournamentLevel = game.rules.tournament_levels[edition["level"]]
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		var text := "Semana %d — %s — raça predominante %s, terceiro oponente %s — taxa %d — prêmio %d / %d" % [
+			edition["week"], level.name, game.rules.breed_by_id(edition["breed"]).name,
+			game.rules.breed_by_id(edition["third_breed"]).name, level.entry_fee, level.champion_prize, level.runner_up_prize]
+		var entry := game.entry_of(edition["week"], edition["level"])
+		if not entry.is_empty():
+			text += " — inscrito: %s (%s)" % [game.monster_of(entry["monster"]).name, STRATEGY_NAMES[entry["strategy"]]]
+		add_label(text, 16, row)
+		add_button("Inscrição" if not entry.is_empty() else "Inscrever",
+			show_entry.bind(edition["week"], edition["level"]), row)
+	add_button("Voltar", show_week).grab_focus()
+
+
+## Breed and types of the 3 opponents, stat range, monster, strategy and fee. The stats of each
+## opponent stay hidden (vault/Batalha.md, Oponentes).
+func show_entry(edition_week: int, level_index: int) -> void:
+	var edition := game.edition_of(edition_week, level_index)
+	if edition.is_empty():
+		show_calendar()
+		return
+	var level: TournamentLevel = game.rules.tournament_levels[level_index]
+	clear_content()
+	add_label("Inscrição: %s, semana %d" % [level.name, edition_week], 28)
+	add_label("Dinheiro: %d   Taxa: %d   Prêmio: campeão %d, vice %d" % [game.money, level.entry_fee,
+		level.champion_prize, level.runner_up_prize])
+	show_refusal()
+	add_label("Oponentes", 22)
+	for breed_id: String in [edition["breed"], edition["breed"], edition["third_breed"]]:
+		var breed := game.rules.breed_by_id(breed_id)
+		add_label("%s — golpes %s e %s; fraco a %s, resiste a %s" % [breed.name, DAMAGE_TYPE_NAMES[breed.primary_type],
+			DAMAGE_TYPE_NAMES[breed.secondary_type], DAMAGE_TYPE_NAMES[breed.weakness], DAMAGE_TYPE_NAMES[breed.resistance]])
+	var stat_range := game.level_stat_range(level_index)
+	add_label("Soma dos stats dos oponentes: %d a %d" % [stat_range[0], stat_range[1]])
+
+	var entry := game.entry_of(edition_week, level_index)
+	if not entry.is_empty():
+		var entered := game.monster_of(entry["monster"])
+		add_label("Inscrito: %s" % entered.name, 22)
+		var strategy := add_options(STRATEGY_NAMES, entry["strategy"], content)
+		add_button("Mudar estratégia", func() -> void:
+			on_entry_command(game.set_entry_strategy(edition_week, level_index, strategy.selected as Battle.Strategy),
+				edition_week, level_index))
+		add_button("Cancelar inscrição (devolve %d)" % entry["fee"], func() -> void:
+			on_entry_command(game.cancel_entry(edition_week, level_index), edition_week, level_index))
+	elif game.monsters.is_empty():
+		add_label("Você não tem monstro para inscrever.")
+	else:
+		add_label("Monstro", 22)
+		var names: Array[String] = []
+		for monster in game.monsters:
+			names.append("%s (%s)" % [monster.name, game.rules.tournament_levels[monster.level].name])
+		var picker := add_options(names, 0, content)
+		var strategy := add_options(STRATEGY_NAMES, game.monsters[0].last_strategy, content)
+		# The last strategy of the monster is the suggestion (vault/Batalha.md, Estratégia).
+		picker.item_selected.connect(func(index: int) -> void: strategy.selected = game.monsters[index].last_strategy)
+		add_button("Inscrever (taxa %d)" % level.entry_fee, func() -> void:
+			on_entry_command(game.enter_tournament(game.monsters[picker.selected].id, edition_week, level_index,
+				strategy.selected as Battle.Strategy), edition_week, level_index))
+	add_button("Voltar", show_calendar).grab_focus()
+
+
+func on_entry_command(result: String, edition_week: int, level_index: int) -> void:
+	refusal = result
+	if refusal == "":
+		save_now()
+	show_entry(edition_week, level_index)
+
+
 # --- Save (vault/Save.md) ---
 
 func start_new_game() -> void:
@@ -715,6 +794,9 @@ func show_screen(screen: String) -> void:
 		return
 	if screen == "words":
 		show_words()
+		return
+	if screen == "calendar":
+		show_calendar()
 		return
 	if screen == "game":
 		show_game_screen()
