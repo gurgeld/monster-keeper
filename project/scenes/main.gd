@@ -180,7 +180,7 @@ func open_pending(item: Dictionary) -> void:
 	if item["screen"] == "sheet":
 		show_sheet(item["monster"])
 	elif item["screen"] == "entry":
-		show_entry(item["week"], item["level"])
+		show_entry(item["week"], item["level"], item["monster"])
 	else:
 		show_screen(item["screen"])
 
@@ -260,11 +260,11 @@ func add_tournament_card(result: Dictionary) -> void:
 			else "Oponente %d (%s)" % [int(row["fighter"]), game.rules.breed_by_id(row["breed"]).name]
 		add_label("%dº %s — pontos: %d — soma da Vida restante: %d%%" % [i + 1, who, int(row["points"]), roundi(row["life"])], 16, box)
 	for fight: Dictionary in result["fights"]:
-		add_fight_log(fight, monster_name, game.rules.breed_by_id(result["breed"]), box)
+		add_fight_log(fight, monster_name, box)
 
 
 ## The log of 1 fight in a closed section the player can open.
-func add_fight_log(fight: Dictionary, monster_name: String, monster_breed: Breed, parent: Node) -> void:
+func add_fight_log(fight: Dictionary, monster_name: String, parent: Node) -> void:
 	var opponent := "Oponente %d (%s)" % [int(fight["opponent"]), game.rules.breed_by_id(fight["breed"]).name]
 	var lines := VBoxContainer.new()
 	lines.visible = false
@@ -274,7 +274,6 @@ func add_fight_log(fight: Dictionary, monster_name: String, monster_breed: Breed
 	parent.add_child(toggle)
 	parent.add_child(lines)
 	var names: Array[String] = [monster_name, opponent]
-	var breeds: Array[Breed] = [monster_breed, game.rules.breed_by_id(fight["breed"])]
 	for event: Dictionary in fight["events"]:
 		var actor := int(event["actor"])
 		var text := ""
@@ -284,9 +283,9 @@ func add_fight_log(fight: Dictionary, monster_name: String, monster_breed: Breed
 			"skip":
 				text = "%s ignora a ordem e não faz nada." % names[actor]
 			"miss":
-				text = "%s usa %s e erra." % [names[actor], breeds[actor].skills[int(event["skill"])].name]
+				text = "%s usa %s e erra." % [names[actor], event["skill"]]
 			"hit":
-				text = "%s usa %s: %d de dano." % [names[actor], breeds[actor].skills[int(event["skill"])].name, int(event["damage"])]
+				text = "%s usa %s: %d de dano." % [names[actor], event["skill"], int(event["damage"])]
 		add_label(text, 14, lines)
 	add_label("Vida restante: %d%% x %d%%" % [roundi(fight["life_percent"][0]), roundi(fight["life_percent"][1])], 14, lines)
 
@@ -386,12 +385,12 @@ func on_sell_egg(egg_id: int) -> void:
 func show_cast_word(egg_id: int, word := "") -> void:
 	clear_content()
 	add_label("Lançar a palavra", 28)
-	add_label("Digite uma palavra de 3 a 7 letras. Ela não muda depois.")
+	add_label("Digite uma palavra de %d a %d letras. Ela não muda depois." % [WordEffect.MIN_LETTERS, WordEffect.MAX_LETTERS])
 	add_label("Dinheiro: %d" % game.money)
 	show_refusal()
 	var field := LineEdit.new()
 	field.placeholder_text = "palavra"
-	field.max_length = 7
+	field.max_length = WordEffect.MAX_LETTERS
 	field.text = word
 	content.add_child(field)
 	var preview := VBoxContainer.new()
@@ -595,7 +594,7 @@ func draw_sheet(monster_id: int) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 6
 	content.add_child(grid)
-	for entry in game.monster_grid(monster_id):
+	for entry in game.monster_grid(monster_id, draft_steps):
 		var action := action_name(entry["routine"])
 		if entry["tournament"] != -1:
 			action = "Torneio %s" % game.rules.tournament_levels[entry["tournament"]].name
@@ -648,8 +647,8 @@ func draw_sheet(monster_id: int) -> void:
 	add_button("Voltar", show_week).grab_focus()
 
 
-## "Obediência 32: Base 40, Inteligência +4, estresse −12", and a warning below 50
-## (vault/Atributos de estado.md, Obediência).
+## "Obediência 32: Base 40, Inteligência +4, estresse −12", and a warning when the monster can skip
+## its action (vault/Atributos de estado.md, Obediência).
 func add_obedience(monster: Monster, parent: Node = content) -> void:
 	var parts := PackedStringArray()
 	for part: Dictionary in game.obedience_parts(monster):
@@ -657,8 +656,9 @@ func add_obedience(monster: Monster, parent: Node = content) -> void:
 			else "Base %d" % roundi(part["value"]))
 	var value := game.obedience(monster)
 	add_label("Obediência %d: %s" % [value, ", ".join(parts)], 16, parent)
-	if value < 50:
-		add_label("Abaixo de 50: o monstro pode ignorar a ordem e não fazer nada durante a luta.", 16, parent) \
+	if game.may_skip_orders(monster):
+		add_label("Abaixo de %d: o monstro pode ignorar a ordem e não fazer nada durante a luta."
+			% game.rules.battle_rules.skip_threshold, 16, parent) \
 			.add_theme_color_override("font_color", Color.ORANGE)
 
 
@@ -673,7 +673,9 @@ func add_routine_editor(monster_id: int) -> void:
 		content.add_child(row)
 		add_label("%d." % (i + 1), 16, row)
 		var step := add_options(action_names, action_index(draft_steps[i]), row)
-		step.item_selected.connect(func(index: int) -> void: draft_steps[i] = index_action(index))
+		step.item_selected.connect(func(index: int) -> void:
+			draft_steps[i] = index_action(index)
+			draw_sheet(monster_id))
 		add_button("Tirar", func() -> void:
 			draft_steps.remove_at(i)
 			draw_sheet(monster_id), row)
@@ -691,7 +693,7 @@ func add_routine_editor(monster_id: int) -> void:
 		attribute.item_selected.connect(func(index: int) -> void: rule["attribute"] = index)
 		add_label("for", 16, row)
 		var threshold := SpinBox.new()
-		threshold.max_value = 100
+		threshold.max_value = Routine.MAX_THRESHOLD
 		threshold.value = rule["threshold"]
 		threshold.value_changed.connect(func(value: float) -> void: rule["threshold"] = int(value))
 		row.add_child(threshold)
@@ -741,7 +743,7 @@ func show_words() -> void:
 	content.add_child(row)
 	var field := LineEdit.new()
 	field.placeholder_text = "palavra"
-	field.max_length = 7
+	field.max_length = WordEffect.MAX_LETTERS
 	field.custom_minimum_size.x = 160
 	row.add_child(field)
 	var study := add_button("Estudar", func() -> void: on_study_word(field.text, show_words), row)
@@ -781,8 +783,9 @@ func show_calendar() -> void:
 
 
 ## Breed and types of the 3 opponents, stat range, monster, strategy and fee. The stats of each
-## opponent stay hidden (vault/Batalha.md, Oponentes).
-func show_entry(edition_week: int, level_index: int) -> void:
+## opponent stay hidden (vault/Batalha.md, Oponentes). monster_id, when in the ranch, is the
+## monster the picker shows first (a pending item gives it).
+func show_entry(edition_week: int, level_index: int, monster_id := 0) -> void:
 	var edition := game.edition_of(edition_week, level_index)
 	if edition.is_empty():
 		show_calendar()
@@ -819,11 +822,12 @@ func show_entry(edition_week: int, level_index: int) -> void:
 		var names: Array[String] = []
 		for monster in game.monsters:
 			names.append("%s (%s)" % [monster.name, game.rules.tournament_levels[monster.level].name])
-		var picker := add_options(names, 0, content)
+		var first := maxi(game.monsters.find(game.monster_of(monster_id)), 0)
+		var picker := add_options(names, first, content)
 		var obedience_box := VBoxContainer.new()
 		content.add_child(obedience_box)
-		add_obedience(game.monsters[0], obedience_box)
-		var strategy := add_options(STRATEGY_NAMES, game.monsters[0].last_strategy, content)
+		add_obedience(game.monsters[first], obedience_box)
+		var strategy := add_options(STRATEGY_NAMES, game.monsters[first].last_strategy, content)
 		# The last strategy of the monster is the suggestion (vault/Batalha.md, Estratégia).
 		picker.item_selected.connect(func(index: int) -> void:
 			strategy.selected = game.monsters[index].last_strategy

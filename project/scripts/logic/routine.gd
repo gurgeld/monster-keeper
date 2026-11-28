@@ -6,6 +6,8 @@ extends RefCounted
 ## An action is a Monster.Stat to train, or REST.
 const REST := -1
 enum Attribute { FATIGUE, STRESS }
+## The top value of a rule: fatigue and stress go from 0 to 100.
+const MAX_THRESHOLD := 100
 
 ## A new monster only rests, so nothing happens without a decision of the player.
 var steps: Array[int] = [REST]
@@ -62,8 +64,8 @@ static func error(new_steps: Array[int], new_rules: Array[Dictionary], max_steps
 	for rule in new_rules:
 		if not (rule.get("attribute") is int and rule["attribute"] in Attribute.values()):
 			return "Uma regra precisa ler a fadiga ou o estresse."
-		if not (rule.get("threshold") is int and rule["threshold"] >= 0 and rule["threshold"] <= 100):
-			return "O valor de uma regra precisa ir de 0 a 100."
+		if not (rule.get("threshold") is int and rule["threshold"] >= 0 and rule["threshold"] <= MAX_THRESHOLD):
+			return "O valor de uma regra precisa ir de 0 a %d." % MAX_THRESHOLD
 		if not _is_action(rule.get("action")):
 			return "A ação de uma regra não é um treino nem um descanso."
 	return ""

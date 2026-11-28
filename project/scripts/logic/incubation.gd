@@ -2,10 +2,6 @@
 class_name Incubation
 extends RefCounted
 
-## Temperature and humidity go from 0 to GRID_SIZE - 1. They start in the middle.
-const GRID_SIZE := 5
-const MUSIC_COUNT := 4
-
 var egg: Egg
 ## Normalized word, cast at the start. It cannot change (vault/Palavra.md).
 var word: String
@@ -14,8 +10,9 @@ var word_strength: float
 ## Weeks that passed in incubation.
 var weeks_done := 0
 var music: int
-var temperature := 2
-var humidity := 2
+## From 0 to GameRules.incubation_grid_size - 1.
+var temperature: int
+var humidity: int
 ## The player can make 1 adjustment per week.
 var adjusted := false
 ## Aspect ID of the values of the last week that passed. "" = Indefinido.
@@ -27,7 +24,7 @@ func to_dict() -> Dictionary:
 	return {
 		"egg": egg.to_dict(),
 		"word": word,
-		"word_strength": Monster._floats_to_text([word_strength])[0],
+		"word_strength": SaveFormat.floats_to_text([word_strength])[0],
 		"weeks_done": weeks_done,
 		"music": music,
 		"temperature": temperature,
@@ -41,7 +38,7 @@ static func from_dict(data: Dictionary, rules: GameRules) -> Incubation:
 	var incubation := Incubation.new()
 	incubation.egg = Egg.from_dict(data["egg"], rules)
 	incubation.word = data["word"]
-	incubation.word_strength = Monster._text_to_floats([data["word_strength"]])[0]
+	incubation.word_strength = SaveFormat.text_to_floats([data["word_strength"]])[0]
 	incubation.weeks_done = int(data["weeks_done"])
 	incubation.music = int(data["music"])
 	incubation.temperature = int(data["temperature"])

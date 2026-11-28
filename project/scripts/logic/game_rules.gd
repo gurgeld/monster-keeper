@@ -40,6 +40,13 @@ extends Resource
 ## Aspect IDs of the 4 pairs of the scale, 2 by 2. The game seed links each music to 1 pair
 ## (vault/Personalidade.md, Balança).
 @export var incubation_pairs: Array[String] = []
+## Temperature and humidity go from 0 to grid size − 1. They start in the middle.
+@export var incubation_grid_size: int = 5
+@export var incubation_start_temperature: int = 2
+@export var incubation_start_humidity: int = 2
+## A zone of the egg profile is its center and the cells up to this grid distance
+## (vault/Personalidade.md, Perfil do ovo).
+@export var incubation_zone_radius: int = 1
 ## Names for the roll at the hatch (vault/Fluxo de telas.md, Nascimento).
 @export var monster_names: Array[String] = []
 
@@ -59,6 +66,13 @@ extends Resource
 @export var decline_first_week: int = 114
 @export var decline_interval_weeks: int = 4
 @export var decline_share: float = 0.02
+
+@export_group("Stress")
+## Training with this fatigue or more, before the training, adds stress
+## (vault/Atributos de estado.md, Estresse).
+@export var stress_fatigue_limit: int = 60
+@export var stress_from_hard_training: int = 10
+@export var stress_removed_by_rest: int = 10
 
 @export_group("Pending items and alerts")
 ## Pending item "fadiga 80 ou mais sem regra de fadiga" (vault/Fluxo de telas.md, Pendências).
@@ -98,6 +112,8 @@ extends Resource
 @export var obedience_stress_divisor: float = 4.0
 @export var obedience_fatigue_limit: int = 60
 @export var obedience_fatigue_divisor: float = 2.0
+## Obedience goes from 0 to this. The opponents always have it (vault/Batalha.md, Oponentes).
+@export var obedience_max: int = 100
 
 
 func egg_price(quality: float) -> int:
@@ -115,6 +131,12 @@ func phase_of(age: int) -> int:
 		if age <= phase_last_weeks[phase]:
 			return phase
 	return phase_last_weeks.size()
+
+
+## Each music links to 1 pair of incubation_pairs.
+func incubation_music_count() -> int:
+	@warning_ignore("integer_division")
+	return incubation_pairs.size() / 2
 
 
 func phase_training_factor(age: int) -> float:

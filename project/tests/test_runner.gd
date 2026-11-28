@@ -35,6 +35,7 @@ func _initialize() -> void:
 		"test_breed_battle_data_follows_rules",
 		"test_same_fight_seed_gives_same_result_and_log",
 		"test_battle_life_is_stat_plus_90",
+		"test_fight_log_names_the_skill_used",
 		"test_type_multipliers",
 		"test_guard_cancels_weakness",
 		"test_skipped_action_counts_for_cooldown",
@@ -96,6 +97,7 @@ func _initialize() -> void:
 		"test_routine_training_uses_the_formula",
 		"test_fatigue_and_stress_follow_aspects_and_limits",
 		"test_grid_shows_the_routine_plan",
+		"test_grid_previews_a_draft_routine",
 		"test_editions_fall_on_multiples_of_4_8_and_12",
 		"test_entry_follows_the_rules_and_cancel_refunds_the_fee",
 		"test_cancel_entries_of_a_monster_refunds_every_fee",
@@ -293,6 +295,11 @@ func test_word_validation() -> bool:
 	check(not WordEffect.is_valid("ab1"), "digits are not letters")
 	check(not WordEffect.is_valid("a b c"), "spaces are not letters")
 	check(WordEffect.is_valid("Ação"), "accented letters are valid")
+	check(WordEffect.MIN_LETTERS == 3 and WordEffect.MAX_LETTERS == 7, "the screens read the word limits from WordEffect")
+	var game := game_with_eggs(5, 1)
+	check(game.start_incubation(game.eggs[0].id, "ab") == game.study_refusal("ab")
+		and WordEffect.refusal_text() == "Palavra inválida: use de 3 a 7 letras, sem espaço e sem número.",
+		"incubation and study refuse an invalid word with the same text")
 	return true
 
 
@@ -372,7 +379,7 @@ func make_test_monster() -> Monster:
 
 func test_training_gain_uses_growth_rate() -> bool:
 	var monster := make_test_monster()
-	check(monster.train(Monster.Stat.POWER) == 15, "gain = 10 × 1.5 with no fatigue")
+	check(monster.train(Monster.Stat.POWER, load_rules()) == 15, "gain = 10 × 1.5 with no fatigue")
 	check(monster.stats[Monster.Stat.POWER] == 115, "POWER goes from 100 to 115")
 	check(monster.stats[Monster.Stat.LIFE] == 100, "training POWER does not change LIFE")
 	return true
@@ -380,12 +387,12 @@ func test_training_gain_uses_growth_rate() -> bool:
 
 func test_fatigue_reduces_gain() -> bool:
 	var monster := make_test_monster()
-	monster.train(Monster.Stat.LIFE)
+	monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.fatigue == 20, "one training adds 20 fatigue")
-	check(monster.train(Monster.Stat.LIFE) == 9, "fatigue 20 gives gain 10 × 0.9")
+	check(monster.train(Monster.Stat.LIFE, load_rules()) == 9, "fatigue 20 gives gain 10 × 0.9")
 	monster.fatigue = 100
-	check(monster.train(Monster.Stat.LIFE) == 5, "fatigue 100 gives gain 10 × 0.5")
-	monster.rest()
+	check(monster.train(Monster.Stat.LIFE, load_rules()) == 5, "fatigue 100 gives gain 10 × 0.5")
+	monster.rest(load_rules())
 	check(monster.fatigue == 60, "rest removes 40 fatigue")
 	return true
 
@@ -393,10 +400,10 @@ func test_fatigue_reduces_gain() -> bool:
 func test_fatigue_stays_between_0_and_100() -> bool:
 	var monster := make_test_monster()
 	for i in 10:
-		monster.train(Monster.Stat.LIFE)
+		monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.fatigue == 100, "fatigue stops at 100")
 	for i in 5:
-		monster.rest()
+		monster.rest(load_rules())
 	check(monster.fatigue == 0, "fatigue stops at 0")
 	return true
 
@@ -404,7 +411,7 @@ func test_fatigue_stays_between_0_and_100() -> bool:
 func test_stats_cap_at_999() -> bool:
 	var monster := make_test_monster()
 	monster.stats[Monster.Stat.LIFE] = 995
-	monster.train(Monster.Stat.LIFE)
+	monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.stats[Monster.Stat.LIFE] == 999, "stat stops at 999")
 	return true
 
@@ -491,6 +498,26 @@ func fighter_with_stats(breed: Breed, stats: Array[int],
 	for i in breed.skills.size():
 		all_skills.append(i)
 	return Fighter.create(breed, stats, all_skills, obedience, strategy)
+
+
+## The fight log on the Week screen shows event["skill"] as the skill name.
+func test_fight_log_names_the_skill_used() -> bool:
+	var breeds := load_breeds()
+	var fighters: Array[Fighter] = [make_fighter(breeds[0], 150), make_fighter(breeds[2], 150)]
+	var result := Battle.fight(fighters[0], fighters[1], 777, battle_rules())
+	var names_ok := true
+	var used := {}
+	for event: Dictionary in result.events:
+		if event["kind"] != "hit" and event["kind"] != "miss":
+			continue
+		var fighter := fighters[event["actor"]]
+		var unlocked := fighter.unlocked_skills.map(func(index: int) -> String: return fighter.breed.skills[index].name)
+		if not (event["skill"] is String and event["skill"] in unlocked):
+			names_ok = false
+		used[event["skill"]] = true
+	check(names_ok, "each hit and miss names an unlocked skill of the actor")
+	check(used.size() > 2, "the log names more than the first skill of each breed")
+	return true
 
 
 func test_battle_life_is_stat_plus_90() -> bool:
@@ -1024,6 +1051,16 @@ func test_free_egg_only_in_design_condition() -> bool:
 	# A new game has money: no free egg.
 	check(new_game(6).advance_week()["free_egg"] == false, "a new game gets no free egg")
 
+	# An empty shop: the free egg follows the lowest price an egg can have.
+	var empty_shop := new_game(6)
+	empty_shop.shop.clear()
+	empty_shop.money = rules.egg_min_price
+	check(empty_shop.advance_week()["free_egg"] == false and empty_shop.eggs.is_empty(),
+		"empty shop and money for the lowest egg price: no free egg")
+	empty_shop.money = rules.egg_min_price - 1
+	check(empty_shop.advance_week()["free_egg"] and empty_shop.eggs.size() == 1,
+		"empty shop and 1 less than the lowest egg price: free egg")
+
 	# The same seed gives the same free egg.
 	var again := new_game(6)
 	again.money = 0
@@ -1090,6 +1127,11 @@ func test_adjust_incubation_once_per_week() -> bool:
 	var egg_id: int = game.eggs[0].id
 	game.start_incubation(egg_id, "fogo")
 	var incubation: Incubation = game.incubations[0]
+	check(game.rules.incubation_grid_size == 5 and game.rules.incubation_music_count() == 4,
+		"the scale has 5 values and 4 musics in the data")
+	check(game.rules.incubation_start_temperature == 2 and game.rules.incubation_start_humidity == 2,
+		"the start values are in the data")
+	check(game.rules.incubation_zone_radius == 1, "each zone is the center and its direct neighbors, in the data")
 	check(incubation.temperature == 2 and incubation.humidity == 2, "temperature and humidity start in the middle")
 	check(game.adjust_incubation(egg_id, 1, 0, 4) == "", "the first adjustment of the week is accepted")
 	check(incubation.music == 1 and incubation.temperature == 0 and incubation.humidity == 4, "the adjustment changes the values")
@@ -1163,7 +1205,7 @@ func test_music_pair_is_fixed_per_game() -> bool:
 	var game := game_with_eggs(12, 1)
 	var pairs := []
 	var aspect_ids := {}
-	for music in Incubation.MUSIC_COUNT:
+	for music in game.rules.incubation_music_count():
 		var pair := game.music_pair(music)
 		pairs.append(pair)
 		for aspect: Aspect in pair:
@@ -1172,7 +1214,7 @@ func test_music_pair_is_fixed_per_game() -> bool:
 	for i in 10:
 		game.advance_week()
 	var same := true
-	for music in Incubation.MUSIC_COUNT:
+	for music in game.rules.incubation_music_count():
 		if game.music_pair(music) != pairs[music]:
 			same = false
 	check(same, "the link music -> pair does not change during the game")
@@ -1365,7 +1407,7 @@ func test_old_save_migrates_to_current_version() -> bool:
 			"shop": [], "shop_refresh_week": 9, "eggs": [],
 			"incubations": [], "monsters": [], "notebook": {}, "calendar": [], "entries": [], "memorial": [],
 			"conceptions": []},
-		"report": {"week": 6},
+		"report": {},
 	}
 	var result := SaveFormat.parse(JSON.stringify(old_save), 3, fake_migrations())
 	check(result["status"] == SaveFormat.Status.OK, "a version 1 save opens in a version 3 game")
@@ -1468,11 +1510,52 @@ func test_invalid_save_is_detected() -> bool:
 	bad_conception["conceptions"] = [{"mother": "Bolota", "father": 2}]
 	bad_texts["conception with a mother that is not an ID"] = JSON.stringify({"save_version": 1, "game": bad_conception, "report": {}})
 
+	var good_report := report_with_tournament()
+	check(good_report["tournaments"].size() == 1, "the test report has the tournament")
+	check(SaveFormat.parse(JSON.stringify(SaveFormat.make(new_game(42), good_report)))["status"] == SaveFormat.Status.OK,
+		"a save with a week report that has a tournament is valid")
+	var alert_report := game_with_monster(42).advance_until_alert()
+	check(SaveFormat.parse(JSON.stringify(SaveFormat.make(new_game(42), alert_report)))["status"] == SaveFormat.Status.OK,
+		"a save with the report of Avançar até um aviso is valid")
+	var bad_reports := {
+		"report with only the week": {"week": 3},
+		"report with births as text": _report_with(good_report, "births", "nenhum"),
+		"report with free egg as text": _report_with(good_report, "free_egg", "sim"),
+		"report with a tournament that is not an object": _report_with(good_report, "tournaments", [7]),
+		"report with an action with no monster": _report_with(good_report, "actions", [{"action": 0, "gain": 3}]),
+		"report with a death with no name": _report_with(good_report, "deaths", [{"id": 3}]),
+		"report with an alert with no text": _report_with(alert_report, "alerts", [{"kind": "death"}]),
+	}
+	var no_table: Dictionary = good_report.duplicate(true)
+	no_table["tournaments"][0].erase("table")
+	bad_reports["tournament with no table"] = no_table
+	var bad_event: Dictionary = good_report.duplicate(true)
+	bad_event["tournaments"][0]["fights"][0]["events"] = [{"kind": "hit", "actor": 0}]
+	bad_reports["fight event with no skill"] = bad_event
+	for label: String in bad_reports:
+		bad_texts[label] = JSON.stringify({"save_version": 1, "game": good["game"], "report": bad_reports[label]})
+
 	for label: String in bad_texts:
 		var result := SaveFormat.parse(bad_texts[label])
 		check(result["status"] == SaveFormat.Status.INVALID, "invalid save: %s" % label)
 		check(result["error"] != "", "invalid save tells the reason: %s" % label)
 	return true
+
+
+## The report of the week of a Regional with the monster of the player.
+func report_with_tournament() -> Dictionary:
+	var game := game_with_monster(38)
+	game.enter_tournament(game.monsters[0].id, 8, REGIONAL, Battle.Strategy.BALANCED)
+	var report := {}
+	while game.week <= 8:
+		report = game.advance_week()
+	return report
+
+
+func _report_with(report: Dictionary, key: String, value: Variant) -> Dictionary:
+	var copy := report.duplicate(true)
+	copy[key] = value
+	return copy
 
 
 # --- Save store, with files in a test folder (vault/Save.md) ---
@@ -1491,8 +1574,9 @@ func empty_store(current_version := SaveFormat.CURRENT_VERSION,
 
 func save_of_week(week: int) -> Dictionary:
 	var game := new_game(42)
-	game.week = week
-	return SaveFormat.make(game, {"week": week - 1})
+	game.week = week - 1
+	var report := game.advance_week()
+	return SaveFormat.make(game, report)
 
 
 func test_store_with_no_save() -> bool:
@@ -1688,6 +1772,7 @@ func test_routine_over_limits_is_refused() -> bool:
 	var eight: Array[int] = [0, 1, 2, 3, 4, 5, REST, 0]
 	var three: Array[Dictionary] = [fatigue_rule(60, REST), stress_rule(70, REST), fatigue_rule(90, REST)]
 	check(game.set_routine(monster.id, eight, three) == "", "8 steps and 3 rules are accepted")
+	check(Routine.MAX_THRESHOLD == 100, "the screens read the top rule value from Routine")
 	var nine := eight.duplicate()
 	nine.append(1)
 	var four := three.duplicate()
@@ -1717,14 +1802,14 @@ func test_training_gain_follows_rate_fatigue_aspects_and_phase() -> bool:
 	var monster := make_test_monster()
 	monster.aspects = aspect_list(["esforcado", "rebelde"])
 	# 10 × 1.0 × 1.0 × (1 + 0.1 + 0.1) × 1.25 = 15
-	check(monster.train(Monster.Stat.LIFE, 1.25) == 15, "gain = 10 × rate × fatigue × (1 + aspects) × phase")
+	check(monster.train(Monster.Stat.LIFE, load_rules(), 1.25) == 15, "gain = 10 × rate × fatigue × (1 + aspects) × phase")
 	monster.fatigue = 40
 	# 10 × 1.0 × 0.8 × 1.2 × 0.5 = 4.8
-	check(monster.train(Monster.Stat.LIFE, 0.5) == 5, "the fatigue factor and the old phase reduce the gain")
+	check(monster.train(Monster.Stat.LIFE, load_rules(), 0.5) == 5, "the fatigue factor and the old phase reduce the gain")
 	monster.aspects = aspect_list(["leal", "calmo"])
 	monster.fatigue = 0
 	# 10 × 1.0 × 1.0 × (1 − 0.05 − 0.05) × 1.25 = 11.25 → 11
-	check(monster.train(Monster.Stat.LIFE, 1.25) == 11, "aspects with a cost reduce the gain")
+	check(monster.train(Monster.Stat.LIFE, load_rules(), 1.25) == 11, "aspects with a cost reduce the gain")
 	return true
 
 
@@ -1758,47 +1843,50 @@ func test_routine_training_uses_the_formula() -> bool:
 
 
 func test_fatigue_and_stress_follow_aspects_and_limits() -> bool:
+	var rules := load_rules()
+	check(rules.stress_fatigue_limit == 60 and rules.stress_from_hard_training == 10
+		and rules.stress_removed_by_rest == 10, "the stress rules are in the data")
 	var monster := make_test_monster()
 	monster.fatigue = 59
-	monster.train(Monster.Stat.LIFE)
+	monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.stress == 0, "training with fatigue below 60 adds no stress")
-	monster.train(Monster.Stat.LIFE)
+	monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.stress == 10, "training with fatigue 60 or more before the training adds 10 stress")
-	monster.rest()
+	monster.rest(load_rules())
 	check(monster.stress == 0, "rest removes 10 stress")
 	for i in 3:
-		monster.rest()
+		monster.rest(load_rules())
 	check(monster.stress == 0 and monster.fatigue == 0, "stress and fatigue stop at 0")
 
 	monster.aspects = aspect_list(["calmo"])
 	monster.fatigue = 60
-	monster.train(Monster.Stat.LIFE)
+	monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.stress == 5, "Calmo: stress goes up 50% slower")
 	monster.aspects = aspect_list(["sensivel"])
 	monster.fatigue = 60
-	monster.train(Monster.Stat.LIFE)
+	monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.stress == 20, "Sensível: stress goes up 50% faster")
-	monster.rest()
+	monster.rest(load_rules())
 	check(monster.stress == 5, "Sensível: stress goes down 50% faster")
 	monster.aspects = aspect_list(["calmo"])
 	monster.change_stress(15)
 	check(monster.stress == 13, "Calmo: +15 becomes +8 (0.5 rounds up)")
 	for i in 20:
 		monster.fatigue = 100
-		monster.train(Monster.Stat.LIFE)
+		monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.stress == 100, "stress stops at 100")
 
 	monster.aspects = aspect_list(["preguicoso"])
 	monster.fatigue = 60
-	monster.rest()
+	monster.rest(load_rules())
 	check(monster.fatigue == 5, "Preguiçoso: rest removes 15 fatigue more")
 	monster.aspects = aspect_list(["robusto"])
 	monster.fatigue = 60
-	monster.rest()
+	monster.rest(load_rules())
 	check(monster.fatigue == 30, "Robusto: rest removes 10 fatigue less")
 	monster.aspects = aspect_list(["esforcado"])
 	monster.fatigue = 90
-	monster.train(Monster.Stat.LIFE)
+	monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.fatigue == 100, "Esforçado: training adds 25, and fatigue stops at 100")
 	return true
 
@@ -1818,6 +1906,24 @@ func test_grid_shows_the_routine_plan() -> bool:
 	check(game.monster_grid(monster.id).all(func(entry: Dictionary) -> bool: return entry["routine"] == Monster.Stat.DEFENSE),
 		"the grid changes at once when the routine changes")
 	check(game.monster_grid(999).is_empty(), "no grid for a monster not in the ranch")
+	return true
+
+
+func test_grid_previews_a_draft_routine() -> bool:
+	var game := game_with_monster(26)
+	var monster: Monster = game.monsters[0]
+	game.set_routine(monster.id, [Monster.Stat.POWER, Monster.Stat.SPEED], [])
+	game.advance_week()
+	var draft: Array[int] = [Monster.Stat.DEFENSE, REST]
+	var actions := game.monster_grid(monster.id, draft).map(func(entry: Dictionary) -> int: return entry["routine"])
+	check(actions.slice(0, 3) == [Monster.Stat.DEFENSE, REST, Monster.Stat.DEFENSE],
+		"a new draft list shows from its step 1, as Salvar rotina would start it")
+	check(monster.routine.steps == [Monster.Stat.POWER, Monster.Stat.SPEED] and monster.routine.next_step == 1,
+		"the preview does not change the routine")
+	var same: Array[int] = [Monster.Stat.POWER, Monster.Stat.SPEED]
+	actions = game.monster_grid(monster.id, same).map(func(entry: Dictionary) -> int: return entry["routine"])
+	check(actions.slice(0, 2) == [Monster.Stat.SPEED, Monster.Stat.POWER],
+		"a draft equal to the current list keeps the next step")
 	return true
 
 
@@ -2056,6 +2162,14 @@ func test_obedience_follows_the_formula_with_its_parts() -> bool:
 	monster.stress = 0
 	monster.fatigue = 0
 	check(game.obedience(monster) == 80, "Intelligence adds at most 40")
+	check(game.rules.obedience_max == 100, "the obedience limit is in the data")
+	check(not game.may_skip_orders(monster), "obedience 80 obeys every order")
+	monster.stats[Monster.Stat.INTELLIGENCE] = 50
+	monster.stress = 8
+	# 40 + 10 − 2 = 48: below 50, the monster can skip its action (vault/Batalha.md).
+	check(game.obedience(monster) == 48 and game.may_skip_orders(monster), "below 50 the monster can skip its action")
+	monster.stress = 0
+	check(game.obedience(monster) == 50 and not game.may_skip_orders(monster), "obedience 50 obeys every order")
 	return true
 
 

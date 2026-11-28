@@ -10,7 +10,7 @@ const TOURNAMENT := -2
 ## The action of the 2 parents in the week of a marked conception.
 const CONCEPTION := -3
 ## The 6 fights of a tournament: everyone against everyone. Fighter 0 is the monster of the player.
-const ROUND_ROBIN := [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]
+const ROUND_ROBIN: Array[Array] = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]
 
 var rules: GameRules
 ## Every roll gets its own seed from this one (vault/Aleatoriedade determinística.md).
@@ -31,7 +31,7 @@ var incubations: Array[Incubation] = []
 ## Living monsters. Each one uses a slot.
 var monsters: Array[Monster] = []
 ## Word notebook: normalized word -> number of uses (vault/Palavra.md, vault/Save.md).
-var notebook := {}
+var notebook: Dictionary[String, int] = {}
 ## The next tournament editions, in order of week and level. Only the weeks the Calendar shows
 ## (vault/Save.md). Each edition: {"week", "level", "breed": predominant breed ID, "third_breed"}.
 var calendar: Array[Dictionary] = []
@@ -331,10 +331,12 @@ func start_incubation(egg_id: int, word: String) -> String:
 	if free_slots() <= 0:
 		return "Sem vaga livre: o ovo em incubação usa 1 vaga."
 	if not WordEffect.is_valid(word):
-		return "Palavra inválida: use de 3 a 7 letras, sem espaço e sem número."
+		return WordEffect.refusal_text()
 	var incubation := Incubation.new()
 	incubation.egg = eggs[index]
 	incubation.word = WordEffect.normalize(word)
+	incubation.temperature = rules.incubation_start_temperature
+	incubation.humidity = rules.incubation_start_humidity
 	# Each use multiplies the strength for the next eggs by the wear (vault/Palavra.md, Desgaste).
 	var uses: int = notebook.get(incubation.word, 0)
 	incubation.word_strength = pow(rules.word_wear, uses)
@@ -342,7 +344,7 @@ func start_incubation(egg_id: int, word: String) -> String:
 	# The egg seed rolls the first music (vault/Personalidade.md, Tempo e ajustes).
 	var rng := RandomNumberGenerator.new()
 	rng.seed = event_seed(game_seed, 0, egg_id, "incubation_music")
-	incubation.music = rng.randi_range(0, Incubation.MUSIC_COUNT - 1)
+	incubation.music = rng.randi_range(0, rules.incubation_music_count() - 1)
 	eggs.remove_at(index)
 	incubations.append(incubation)
 	return ""
@@ -362,7 +364,7 @@ func notebook_effect(word: String) -> WordEffect:
 ## Returns "" if the player can study this word now, or the reason for the refusal.
 func study_refusal(word: String) -> String:
 	if not WordEffect.is_valid(word):
-		return "Palavra inválida: use de 3 a 7 letras, sem espaço e sem número."
+		return WordEffect.refusal_text()
 	if notebook.has(WordEffect.normalize(word)):
 		return "Esta palavra já está no caderno."
 	if money < rules.word_study_price:
@@ -389,9 +391,9 @@ func adjust_incubation(egg_id: int, music: int, temperature: int, humidity: int)
 		return "Este ovo não está em incubação."
 	if incubation.adjusted:
 		return "Você já fez o ajuste desta semana."
-	if music < 0 or music >= Incubation.MUSIC_COUNT \
-			or temperature < 0 or temperature >= Incubation.GRID_SIZE \
-			or humidity < 0 or humidity >= Incubation.GRID_SIZE:
+	if music < 0 or music >= rules.incubation_music_count() \
+			or temperature < 0 or temperature >= rules.incubation_grid_size \
+			or humidity < 0 or humidity >= rules.incubation_grid_size:
 		return "Valor fora da escala."
 	incubation.music = music
 	incubation.temperature = temperature
@@ -622,12 +624,19 @@ func _entry_this_week(monster_id: int) -> bool:
 ## "death" (true in the last week of life; the grid ends there), "conception" (true in the week to
 ## play when the conception is marked) and "gestation" (the gestation week of the mother, 1 to 9, or 0).
 ## Empty for a monster not in the ranch (vault/Fluxo de telas.md, Ficha).
-func monster_grid(monster_id: int) -> Array[Dictionary]:
+## draft_steps, when not empty, is a list the player edits and did not save yet: the grid shows it
+## as set_routine would start it, with no change to the routine.
+func monster_grid(monster_id: int, draft_steps: Array[int] = []) -> Array[Dictionary]:
 	var grid: Array[Dictionary] = []
 	var monster := monster_of(monster_id)
 	if monster == null:
 		return grid
-	var plan := monster.routine.plan(GRID_WEEKS)
+	var routine := monster.routine
+	if not draft_steps.is_empty() and draft_steps != routine.steps:
+		# A new list starts again at step 1 (set_routine).
+		routine = Routine.new()
+		routine.steps = draft_steps.duplicate()
+	var plan := routine.plan(GRID_WEEKS)
 	var conceives := not _conception_of(monster_id).is_empty()
 	# The gestation week of the week to play: the conception week is week 1.
 	var gestation_now := 0
@@ -671,9 +680,9 @@ func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 		if decided[i] == TOURNAMENT or decided[i] == CONCEPTION:
 			pass # These run after the other actions, with no stat gain. The conception adds no fatigue.
 		elif decided[i] == Routine.REST:
-			monster.rest()
+			monster.rest(rules)
 		else:
-			gain = monster.train(decided[i] as Monster.Stat, rules.phase_training_factor(monster.age))
+			gain = monster.train(decided[i] as Monster.Stat, rules, rules.phase_training_factor(monster.age))
 		monster.unlock_skills()
 		actions.append({"monster": monster.id, "action": decided[i], "gain": gain})
 	return actions
@@ -700,12 +709,18 @@ func obedience_parts(monster: Monster) -> Array[Dictionary]:
 	return parts
 
 
-## 0 to 100, rounded.
+## 0 to the obedience limit, rounded.
 func obedience(monster: Monster) -> int:
 	var total := 0.0
 	for part in obedience_parts(monster):
 		total += part["value"]
-	return clampi(roundi(total), 0, 100)
+	return clampi(roundi(total), 0, rules.obedience_max)
+
+
+## True when the obedience is below the skip threshold: in a fight, the monster can skip its action
+## (vault/Batalha.md, Estratégia e obediência).
+func may_skip_orders(monster: Monster) -> bool:
+	return obedience(monster) < rules.battle_rules.skip_threshold
 
 
 ## Runs the tournaments of this week that have an entry. The entries go away.
@@ -735,8 +750,9 @@ func _run_tournament(entry: Dictionary, monster: Monster) -> Dictionary:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = event_seed(game_seed, week, level, "tournament_opponent_%d" % i)
 		var stats := opponent_stats(breed, rng.randi_range(level_data.training_weeks_min, level_data.training_weeks_max))
-		# Opponents have no obedience and always use the balanced strategy.
-		fighters.append(Fighter.create(breed, stats, breed.skills_unlocked_by(stats), 100, Battle.Strategy.BALANCED))
+		# Opponents have no obedience rule (they always obey) and always use the balanced strategy.
+		fighters.append(Fighter.create(breed, stats, breed.skills_unlocked_by(stats), rules.obedience_max,
+			Battle.Strategy.BALANCED))
 
 	var points: Array[int] = [0, 0, 0, 0]
 	var life: Array[float] = [0.0, 0.0, 0.0, 0.0]
@@ -912,7 +928,7 @@ func word_effect_of(monster: Monster) -> WordEffect:
 ## The player does not see it (vault/Personalidade.md, Balança): only for tests and logic.
 func music_pair(music: int) -> Array[Aspect]:
 	var order: Array[int] = []
-	for i in Incubation.MUSIC_COUNT:
+	for i in rules.incubation_music_count():
 		order.append(i)
 	# A shuffle with our own generator: Array.shuffle() uses the global one.
 	var rng := RandomNumberGenerator.new()
@@ -955,22 +971,23 @@ func _incubation_result(incubation: Incubation) -> String:
 	var zones := _egg_profile(incubation.egg.id)
 	var cell := Vector2i(incubation.temperature, incubation.humidity)
 	for side in 2:
-		if _grid_distance(cell, zones[side]) <= 1:
+		if _grid_distance(cell, zones[side]) <= rules.incubation_zone_radius:
 			return pair[side].id
 	return ""
 
 
-## The egg profile: the center of the zone of each side of the pair. Each zone is the center and its
-## direct neighbors, so centers at distance 3 or more never share a cell (vault/Personalidade.md, Perfil do ovo).
+## The egg profile: the center of the zone of each side of the pair. Each zone is the center and the
+## cells up to the zone radius, so centers at distance 2 × radius + 1 or more never share a cell
+## (vault/Personalidade.md, Perfil do ovo).
 func _egg_profile(egg_id: int) -> Array[Vector2i]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = event_seed(game_seed, 0, egg_id, "incubation_profile")
-	var size := Incubation.GRID_SIZE
+	var size := rules.incubation_grid_size
 	var first := Vector2i(rng.randi_range(0, size - 1), rng.randi_range(0, size - 1))
 	var options: Array[Vector2i] = []
 	for x in size:
 		for y in size:
-			if _grid_distance(Vector2i(x, y), first) >= 3:
+			if _grid_distance(Vector2i(x, y), first) > 2 * rules.incubation_zone_radius:
 				options.append(Vector2i(x, y))
 	var second := options[rng.randi_range(0, options.size() - 1)]
 	# A coin decides which side gets the first center, so no side is rarer by rule.
@@ -1060,14 +1077,14 @@ func _refresh_calendar() -> void:
 
 
 ## No monster, no egg, and less money than the cheapest egg in the shop (vault/Economia.md).
-## An egg in incubation counts as an egg.
+## An egg in incubation counts as an egg. An empty shop uses the lowest price an egg can have.
 func _free_egg_is_due() -> bool:
 	if not eggs.is_empty() or not monsters.is_empty() or not incubations.is_empty():
 		return false
-	for egg in shop:
-		if money >= egg.price:
-			return false
-	return true
+	var cheapest := rules.egg_min_price
+	if not shop.is_empty():
+		cheapest = shop.map(func(egg: Egg) -> int: return egg.price).min()
+	return money < cheapest
 
 
 func _give_free_egg() -> void:
@@ -1146,15 +1163,100 @@ static func dict_error(data: Dictionary) -> String:
 		return "O campo \"entries\" não é uma lista de inscrições."
 	if not data.get("memorial") is Array:
 		return "O campo \"memorial\" não é uma lista."
-	for record: Variant in data["memorial"]:
-		if not (record is Dictionary and _is_whole_number(record.get("id")) and record.get("name") is String
-				and record.get("breed") is String and record.get("stats") is Array
-				and record["stats"].all(_is_whole_number)
-				and _is_whole_number(record.get("wins")) and _is_whole_number(record.get("titles"))):
-			return "Um registro do memorial está incompleto."
+	if not data["memorial"].all(_is_memorial_record):
+		return "Um registro do memorial está incompleto."
 	if not data.get("conceptions") is Array or not data["conceptions"].all(_is_conception):
 		return "O campo \"conceptions\" não é uma lista de concepções."
 	return ""
+
+
+## Returns "" if the Week screen can show this report, or the reason it cannot. {} is a valid
+## report: no week passed yet. Keep it in step with advance_week and advance_until_alert.
+static func report_error(report: Dictionary) -> String:
+	if report.is_empty():
+		return ""
+	if not (_is_whole_number(report.get("week")) and report.get("shop_refreshed") is bool
+			and report.get("free_egg") is bool):
+		return "O relatório não tem a semana, a troca da loja ou o ovo grátis."
+	if not (report.get("births") is Array and report["births"].all(_is_whole_number)):
+		return "O relatório não tem a lista de nascimentos."
+	for key: String in ["gestation_eggs", "recoveries", "life_warnings"]:
+		if not _is_list_of(report.get(key, []), _is_whole_number):
+			return "O campo \"%s\" do relatório não é uma lista de IDs." % key
+	if report.has("last_week") and not _is_whole_number(report["last_week"]):
+		return "O relatório não tem a última semana."
+	if report.has("stop") and not (report["stop"] is String and _is_whole_number(report.get("weeks"))
+			and _is_list_of(report.get("alerts"), _is_alert)):
+		return "O relatório não tem os avisos completos."
+	var lists := {
+		"actions": _is_action,
+		"conceptions": _is_conception,
+		"phase_changes": _is_phase_change,
+		"deaths": _is_memorial_record,
+		"tournaments": _is_tournament_result,
+	}
+	for key: String in lists:
+		if not _is_list_of(report.get(key, []), lists[key]):
+			return "O campo \"%s\" do relatório está incompleto." % key
+	return ""
+
+
+## The fields of a tournament result that the Week screen reads (see _run_tournament).
+static func _is_tournament_result(result: Variant) -> bool:
+	if not _has_whole_numbers(result, ["monster", "level", "place", "strategy", "obedience", "prize", "egg"]):
+		return false
+	return result.get("breed") is String and result.get("level_up") is bool \
+		and _is_list_of(result.get("table"), _is_table_row) and _is_list_of(result.get("fights"), _is_fight)
+
+
+static func _is_table_row(row: Variant) -> bool:
+	return _has_whole_numbers(row, ["fighter", "points"]) and row.get("breed") is String and _is_number(row.get("life"))
+
+
+static func _is_fight(fight: Variant) -> bool:
+	if not (_has_whole_numbers(fight, ["opponent"]) and fight.get("breed") is String and fight.get("won") is bool):
+		return false
+	return _is_list_of(fight.get("life_percent"), _is_number) and fight["life_percent"].size() == 2 \
+		and _is_list_of(fight.get("events"), _is_fight_event)
+
+
+static func _is_fight_event(event: Variant) -> bool:
+	if not (_has_whole_numbers(event, ["actor"]) and event.get("kind") is String):
+		return false
+	if event["kind"] == "hit":
+		return event.get("skill") is String and _has_whole_numbers(event, ["damage"])
+	if event["kind"] == "miss":
+		return event.get("skill") is String
+	return true
+
+
+static func _is_alert(alert: Variant) -> bool:
+	return alert is Dictionary and alert.get("text") is String
+
+
+static func _is_action(action: Variant) -> bool:
+	return _has_whole_numbers(action, ["monster", "action", "gain"])
+
+
+static func _is_phase_change(change: Variant) -> bool:
+	return _has_whole_numbers(change, ["monster", "phase"])
+
+
+static func _is_memorial_record(record: Variant) -> bool:
+	return _has_whole_numbers(record, ["id", "wins", "titles"]) and record.get("name") is String \
+		and record.get("breed") is String and _is_list_of(record.get("stats"), _is_whole_number)
+
+
+static func _is_list_of(list: Variant, is_item: Callable) -> bool:
+	return list is Array and list.all(is_item)
+
+
+static func _has_whole_numbers(dict: Variant, keys: Array[String]) -> bool:
+	return dict is Dictionary and keys.all(func(key: String) -> bool: return _is_whole_number(dict.get(key)))
+
+
+static func _is_number(value: Variant) -> bool:
+	return value is int or value is float
 
 
 static func _is_conception(conception: Variant) -> bool:
