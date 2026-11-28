@@ -149,6 +149,27 @@ func to_dict() -> Dictionary:
 	}
 
 
+## Returns "" if from_dict can read data, or the reason it cannot.
+## Keep it in step with to_dict and from_dict.
+static func dict_error(data: Dictionary) -> String:
+	if not (data.get("game_seed") is String and String(data["game_seed"]).is_valid_int()):
+		return "A seed da partida não é um número em texto."
+	for key: String in ["week", "money", "slots", "next_entity_id", "shop_refresh_week"]:
+		if not _is_whole_number(data.get(key)):
+			return "O campo \"%s\" não é um número inteiro." % key
+	for key: String in ["shop", "eggs"]:
+		if not data.get(key) is Array:
+			return "O campo \"%s\" não é uma lista." % key
+		for egg: Variant in data[key]:
+			if not egg is Dictionary or not egg.get("father") is Dictionary or not egg.get("mother") is Dictionary:
+				return "Um ovo em \"%s\" está incompleto." % key
+	return ""
+
+
+static func _is_whole_number(value: Variant) -> bool:
+	return value is int or (value is float and value == floorf(value))
+
+
 static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	var game := Game.new(game_rules, String(data["game_seed"]).to_int())
 	game.week = int(data["week"])
