@@ -141,6 +141,7 @@ func _initialize() -> void:
 		"test_advance_until_alert_stops_at_fatigue_80_and_stress_70",
 		"test_advance_until_alert_stops_at_60_weeks",
 		"test_advance_until_alert_stops_when_the_ranch_is_empty",
+		"test_full_cycle_from_shop_to_memorial",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -2802,4 +2803,71 @@ func test_advance_until_alert_stops_when_the_ranch_is_empty() -> bool:
 	var report := game.advance_until_alert()
 	check(report["stop"] == "empty_ranch" and report["weeks"] == 1 and alert_kinds(report).is_empty(),
 		"with no monster and no egg in incubation, the click stops after 1 week")
+	return true
+
+
+## The first seed from 1 whose first shop has a male and a female egg of the same breed.
+## Returns [seed, female index, male index].
+func seed_with_shop_pair() -> Array:
+	for game_seed in range(1, 500):
+		var shop := new_game(game_seed).shop
+		for i in shop.size():
+			for j in shop.size():
+				if shop[i].breed == shop[j].breed and shop[i].sex == Monster.Sex.FEMALE and shop[j].sex == Monster.Sex.MALE:
+					return [game_seed, i, j]
+	return []
+
+
+## Clicks "Avançar até um aviso" until the condition is true. Returns false after too many clicks.
+func click_until(game: Game, condition: Callable) -> bool:
+	for i in 100:
+		if condition.call():
+			return true
+		game.advance_until_alert()
+	return condition.call()
+
+
+func test_full_cycle_from_shop_to_memorial() -> bool:
+	var found := seed_with_shop_pair()
+	var game := new_game(found[0])
+	game.money += 10000
+	# Buy the higher index first: a bought egg leaves the shop list.
+	for index: int in [maxi(found[1], found[2]), mini(found[1], found[2])]:
+		check(game.buy_egg(index) == "", "buy an egg of the pair")
+	for egg: Egg in game.eggs.duplicate():
+		check(game.start_incubation(egg.id, "fogo") == "", "start the incubation of an egg of the pair")
+	check(click_until(game, func() -> bool:
+		for incubation: Incubation in game.incubations:
+			game.adjust_incubation(incubation.egg.id, 1, 2, 2)
+		return game.monsters.size() == 2), "the 2 eggs hatch")
+	check(game.week == 5 and game.incubations.is_empty(), "the eggs hatch after 4 weeks")
+	var mother: Monster = game.monsters.filter(func(m: Monster) -> bool: return m.sex == Monster.Sex.FEMALE)[0]
+	var father: Monster = game.monsters.filter(func(m: Monster) -> bool: return m.sex == Monster.Sex.MALE)[0]
+	var power_at_hatch := mother.stats[Monster.Stat.POWER]
+	for monster: Monster in [mother, father]:
+		var steps: Array[int] = [Monster.Stat.POWER, Monster.Stat.SPEED, Routine.REST]
+		var routine_rules: Array[Dictionary] = [fatigue_rule(60, Routine.REST)]
+		check(game.set_routine(monster.id, steps, routine_rules) == "", "set a training routine")
+
+	check(click_until(game, func() -> bool: return game.week == 7), "the click stops before the Regional of week 8")
+	check(game.enter_tournament(mother.id, 8, 0, Battle.Strategy.ATTACK) == "", "enter the mother in the Regional")
+	var report := game.advance_until_alert()
+	check(report["tournaments"].size() == 1 and report["tournaments"][0]["monster"] == mother.id,
+		"the tournament runs and its result stops the click")
+	check(mother.stats[Monster.Stat.POWER] > power_at_hatch, "the routine trained the mother")
+
+	check(click_until(game, func() -> bool: return game.rules.phase_of(mother.age) > 0 and game.rules.phase_of(father.age) > 0),
+		"the pair gets to the prime phase")
+	check(game.mark_conception(mother.id, father.id) == "", "the prime pair conceives")
+	var stored := game.eggs.size()
+	check(click_until(game, func() -> bool: return game.eggs.size() > stored), "the egg leaves the gestation")
+	var child: Egg = game.eggs[-1]
+	check(child.breed == mother.breed and child.mother.alleles_a == mother.alleles_a, "the egg is a child of the pair")
+
+	check(click_until(game, func() -> bool: return game.monsters.is_empty()), "the 2 monsters die of old age")
+	var ids := game.memorial.map(func(record: Dictionary) -> int: return record["id"])
+	check(game.memorial.size() == 2 and mother.id in ids and father.id in ids, "the 2 monsters go to the memorial")
+	check(game.memorial.any(func(record: Dictionary) -> bool: return record["wins"] == mother.wins and record["id"] == mother.id),
+		"the memorial keeps the wins of the mother")
+	check(game.eggs.has(child), "the child egg stays in the stored eggs after the death of the parents")
 	return true
