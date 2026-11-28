@@ -121,6 +121,12 @@ Decidido no mapa de design (ticket "Tempo de vida"). Substitui o limite fixo de 
 
 **Por quê:** a morte cria o prazo que faz o jogador procriar. A fase jovem curta e o auge longo dão tempo para competir. O número exato de cada fase e o tamanho do bônus ou da perda são números iniciais, para ajustar no balanceamento.
 
+**Contagem das semanas** (decidido no ticket DAN-35, com a leitura mais simples do vault):
+
+- A idade sobe na etapa "Idade" da semana (ver "Ordem dentro da semana"). Na semana 156 de vida, o monstro faz a ação e morre nessa mesma etapa. A idade não passa de 156.
+- O aviso "faltam 8 semanas de vida" aparece 1 vez, no relatório da semana em que o monstro chega à semana **148** de vida (156 − 148 = 8). É a mesma conta da [[Procriação]]: na semana 147, a mãe ainda tem 9 semanas de vida.
+- A grade de 12 semanas da ficha termina na semana da morte.
+
 **Fora de escopo:** duração diferente por raça ou genética; bônus ou item depois da morte.
 
 ### Números das fases
@@ -139,7 +145,7 @@ Decidido no mapa de design (ticket "Números das fases de idade"). São valores 
   - O stat continua a ser um número inteiro.
   - Um stat alto perde mais pontos que um stat baixo. Um stat muito baixo pode não cair (20 × 2% = 0,4, que arredonda para 0).
   - O stat nunca chega a zero, então não há valor mínimo.
-  - Habilidades liberadas não se perdem (ver [[Raças]]).
+  - Habilidades liberadas não se perdem (ver [[Raças]]). Por isso, o monstro guarda a lista das habilidades liberadas, e o jogo não a calcula de novo pelos stats atuais. O jogo verifica a liberação depois da ação da semana e no nascimento, antes da queda.
 - A fase não muda a fadiga nem o estresse. Na obediência, a fase jovem tira 10 (ver [[Atributos de estado]]).
 
 Medido com o modelo da batalha (ver [[Batalha]], seção "Torneio"), com os scripts `age.js` e `age2.js` da branch `prototype/battle-balance`. O monstro luta só em edições com raça favorável ou espelho, e o treino é dividido por igual. O modelo não tem estresse, aspectos nem genética melhor.
