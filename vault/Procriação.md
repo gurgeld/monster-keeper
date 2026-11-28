@@ -51,6 +51,7 @@ Decidido no mapa de design (ticket "Procriação").
 - "Conceber nesta semana" vale só para a semana que o jogador vai passar. A marcação acaba quando a semana passa.
 - A tela Procriação mostra também os pares com um pai jovem, com o motivo "jovem". Assim, o jogador vê o par antes do auge.
 - Um monstro tem só 1 concepção marcada por semana. Um monstro com concepção marcada não pode se inscrever em um torneio da mesma semana, e um monstro inscrito não pode conceber na mesma semana (1 ação por semana, ver [[Treino semanal]]).
+- A venda de um pai ou de uma mãe com concepção marcada tira a marcação. A venda da mãe grávida mostra o aviso na confirmação, e o ovo se perde. A venda do pai durante a gestação não muda o ovo.
 - O sexo do ovo é sorteado na concepção. O preço do ovo de procriação usa as taxas dos pais (ver [[Economia]]).
 
 **Por quê há um limite:** sem limite, um par no auge faz 70 ovos em 70 semanas, e o jogador pode vender esses ovos.
