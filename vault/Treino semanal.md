@@ -27,6 +27,15 @@ Decidido no mapa de design (ticket "Rancho"). Os limites são iniciais, para aju
 - Se o jogador muda a lista, ela recomeça do passo 1.
 - Um monstro novo começa com a rotina "descansar".
 
+**Leitura da regra na versão 3** (ticket DAN-34, sem nota anterior):
+
+- A lista recomeça do passo 1 só quando a **lista** muda. Se o jogador muda só as regras, a lista continua no mesmo passo.
+- A lista precisa de pelo menos 1 passo. O N de uma regra vai de 0 a 100, como a fadiga e o estresse.
+- A grade de 12 semanas da [[Fluxo de telas|ficha]] mostra só a lista, a partir do passo atual. As regras dependem da fadiga e do estresse de cada semana, então a grade não as mostra.
+- O monstro recém-nascido está na semana 1 de vida (fase jovem).
+
+**Por quê:** a regra diz "se o jogador muda a lista". Recomeçar a lista quando só uma regra muda seria uma surpresa para o jogador.
+
 **Exemplo:** a lista é Força, Velocidade. A regra é "se a fadiga for 60 ou mais, descansar". Depois de Força, a fadiga é 60. O monstro descansa nesta semana. Na semana seguinte, a fadiga é menor, e o monstro treina Velocidade.
 
 **Por quê relógio único:** o prazo de 156 semanas só cria pressão para procriar se ninguém puder parar o tempo.

@@ -16,6 +16,10 @@ const SCREENS := {
 	"game": "Jogo",
 }
 const STAT_SHORT_NAMES: Array[String] = ["Vid", "For", "Int", "Pre", "Vel", "Def"]
+const STAT_NAMES: Array[String] = ["Vida", "Força", "Inteligência", "Precisão", "Velocidade", "Defesa"]
+const PHASE_NAMES: Array[String] = ["Jovem", "Auge", "Velho"]
+const ATTRIBUTE_NAMES: Array[String] = ["Fadiga", "Estresse"]
+const DAMAGE_TYPE_NAMES: Array[String] = ["cortante", "perfurante", "impactante"]
 const SEX_NAMES := {Monster.Sex.MALE: "Macho", Monster.Sex.FEMALE: "Fêmea"}
 ## Screens that the "Mais" menu does not show (vault/Fluxo de telas.md).
 const NOT_IN_MENU: Array[String] = ["incubation"]
@@ -96,6 +100,7 @@ func show_week() -> void:
 		# A report read from the save has floats, not ints.
 		for monster_id: Variant in last_report["births"]:
 			add_birth_card(int(monster_id))
+		add_report_actions(last_report.get("actions", []))
 
 	add_label("Pendências", 22)
 	for item: Dictionary in game.pending():
@@ -106,6 +111,15 @@ func show_week() -> void:
 			label.add_theme_color_override("font_color", Color.GOLD)
 		add_button(SCREENS[item["screen"]], show_screen.bind(item["screen"]), row)
 
+	if not game.monsters.is_empty():
+		add_label("Monstros", 22)
+	for monster in game.monsters:
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		add_label("%s (%s) — fadiga %d, estresse %d — próxima semana: %s" % [monster.name, monster.breed.name,
+			monster.fatigue, monster.stress, action_name(game.next_action(monster))], 16, row)
+		add_button("Ficha", show_sheet.bind(monster.id), row)
+
 	add_button("Passar 1 semana", on_advance_week).grab_focus()
 
 	add_label("Mais", 22)
@@ -114,6 +128,33 @@ func show_week() -> void:
 	for screen: String in SCREENS:
 		if not screen in NOT_IN_MENU:
 			add_button(SCREENS[screen], show_screen.bind(screen), more)
+
+
+## The common actions ("Força +12") in a closed section the player can open (vault/Fluxo de telas.md).
+func add_report_actions(actions: Array) -> void:
+	if actions.is_empty():
+		return
+	var lines := VBoxContainer.new()
+	lines.visible = false
+	var toggle := Button.new()
+	toggle.text = "Ações da semana (%d) ▸" % actions.size()
+	toggle.pressed.connect(func() -> void:
+		lines.visible = not lines.visible
+		toggle.text = "Ações da semana (%d) %s" % [actions.size(), "▾" if lines.visible else "▸"])
+	content.add_child(toggle)
+	content.add_child(lines)
+	for entry: Dictionary in actions:
+		# A report read from the save has floats, not ints.
+		var monster := game.monster_of(int(entry["monster"]))
+		var monster_name := monster.name if monster else "Monstro %d" % int(entry["monster"])
+		var action := int(entry["action"])
+		var text := "descansou" if action == Routine.REST \
+			else "%s +%d" % [STAT_NAMES[action], int(entry["gain"])]
+		add_label("%s: %s" % [monster_name, text], 16, lines)
+
+
+func action_name(action: int) -> String:
+	return "Descansar" if action == Routine.REST else STAT_NAMES[action]
 
 
 func on_advance_week() -> void:
@@ -351,6 +392,144 @@ func on_rename(monster_id: int, new_name: String) -> void:
 		save_now()
 	show_week()
 	show_refusal()
+
+# --- Monster sheet and routine (vault/Fluxo de telas.md, Ficha do monstro) ---
+
+## The routine the player edits on the sheet. It goes to the game only with "Salvar rotina".
+var draft_steps: Array[int] = []
+var draft_rules: Array[Dictionary] = []
+
+
+## Opens the sheet with a draft equal to the current routine.
+func show_sheet(monster_id: int) -> void:
+	var monster := game.monster_of(monster_id)
+	if monster == null:
+		show_week()
+		return
+	draft_steps = monster.routine.steps.duplicate()
+	draft_rules = monster.routine.rules.duplicate(true)
+	draw_sheet(monster_id)
+
+
+func draw_sheet(monster_id: int) -> void:
+	var monster := game.monster_of(monster_id)
+	clear_content()
+	add_label(monster.name, 28)
+	add_label("%s %s — %s, semana %d de vida — fadiga %d — estresse %d" % [monster.breed.name,
+		SEX_NAMES[monster.sex], PHASE_NAMES[game.rules.phase_of(monster.age)], monster.age,
+		monster.fatigue, monster.stress])
+	show_refusal()
+
+	add_label("Próximas %d semanas" % Game.GRID_WEEKS, 22)
+	var grid := GridContainer.new()
+	grid.columns = 6
+	content.add_child(grid)
+	for entry in game.monster_grid(monster_id):
+		add_label("S%d: %s" % [entry["week"], action_name(entry["routine"])], 16, grid)
+	add_label("A grade mostra o plano da lista. As regras podem mudar a ação na semana.")
+
+	add_routine_editor(monster_id)
+
+	add_label("Stats", 22)
+	var effect := game.word_effect_of(monster)
+	for i in Monster.STAT_COUNT:
+		var word_mark := ""
+		if i == effect.plus_stat:
+			word_mark = "  (palavra: +)"
+		elif i == effect.minus_stat:
+			word_mark = "  (palavra: −)"
+		add_label("%s %d  %s%s" % [STAT_NAMES[i], monster.stats[i], Monster.grade(monster.growth_rates[i]), word_mark])
+
+	add_label("Aspectos", 22)
+	for i in monster.aspects.size():
+		var aspect := monster.aspects[i]
+		add_label("%s (%s): %s; custo: %s" % [aspect.name, ASPECT_ORIGINS[i], aspect.benefit, aspect.cost]) \
+			.add_theme_color_override("font_color", aspect.color)
+
+	add_label("Habilidades", 22)
+	for skill in monster.breed.skills:
+		var text := "%s — %s, %s" % [skill.name, DAMAGE_TYPE_NAMES[skill.damage_type], STAT_NAMES[skill.scale_stat]]
+		if monster.stats[skill.scale_stat] < skill.unlock_min:
+			text += " — bloqueada: precisa de %s %d" % [STAT_NAMES[skill.scale_stat], skill.unlock_min]
+		add_label(text)
+
+	var name_row := HBoxContainer.new()
+	content.add_child(name_row)
+	var field := LineEdit.new()
+	field.text = monster.name
+	field.custom_minimum_size.x = 160
+	name_row.add_child(field)
+	add_button("Renomear", func() -> void: on_rename_in_sheet(monster_id, field.text), name_row)
+	add_button("Voltar", show_week).grab_focus()
+
+
+## The list (up to 8 steps) and the rules (up to 3). The game refuses an invalid routine.
+func add_routine_editor(monster_id: int) -> void:
+	add_label("Rotina", 22)
+	add_label("Lista (repete):")
+	var action_names: Array[String] = STAT_NAMES.duplicate()
+	action_names.append("Descansar")
+	for i in draft_steps.size():
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		add_label("%d." % (i + 1), 16, row)
+		var step := add_options(action_names, action_index(draft_steps[i]), row)
+		step.item_selected.connect(func(index: int) -> void: draft_steps[i] = index_action(index))
+		add_button("Tirar", func() -> void:
+			draft_steps.remove_at(i)
+			draw_sheet(monster_id), row)
+	add_button("+ Passo", func() -> void:
+		draft_steps.append(Routine.REST)
+		draw_sheet(monster_id))
+
+	add_label("Regras (a primeira verdadeira decide):")
+	for i in draft_rules.size():
+		var rule := draft_rules[i]
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		add_label("Se", 16, row)
+		var attribute := add_options(ATTRIBUTE_NAMES, rule["attribute"], row)
+		attribute.item_selected.connect(func(index: int) -> void: rule["attribute"] = index)
+		add_label("for", 16, row)
+		var threshold := SpinBox.new()
+		threshold.max_value = 100
+		threshold.value = rule["threshold"]
+		threshold.value_changed.connect(func(value: float) -> void: rule["threshold"] = int(value))
+		row.add_child(threshold)
+		add_label("ou mais:", 16, row)
+		var action := add_options(action_names, action_index(rule["action"]), row)
+		action.item_selected.connect(func(index: int) -> void: rule["action"] = index_action(index))
+		add_button("Tirar", func() -> void:
+			draft_rules.remove_at(i)
+			draw_sheet(monster_id), row)
+	add_button("+ Regra", func() -> void:
+		draft_rules.append({"attribute": Routine.Attribute.FATIGUE, "threshold": 60, "action": Routine.REST})
+		draw_sheet(monster_id))
+	add_button("Salvar rotina", func() -> void: on_save_routine(monster_id))
+
+
+## Option index of an action: the stats first, then rest.
+func action_index(action: int) -> int:
+	return Monster.STAT_COUNT if action == Routine.REST else action
+
+
+func index_action(index: int) -> int:
+	return Routine.REST if index == Monster.STAT_COUNT else index
+
+
+func on_save_routine(monster_id: int) -> void:
+	refusal = game.set_routine(monster_id, draft_steps, draft_rules)
+	if refusal == "":
+		save_now()
+	draw_sheet(monster_id)
+
+
+func on_rename_in_sheet(monster_id: int, new_name: String) -> void:
+	refusal = game.rename(monster_id, new_name)
+	if refusal == "":
+		save_now()
+	draw_sheet(monster_id)
+
 
 # --- Word notebook (vault/Palavra.md, Caderno de palavras) ---
 

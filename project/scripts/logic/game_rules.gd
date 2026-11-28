@@ -38,6 +38,15 @@ extends Resource
 ## Names for the roll at the hatch (vault/Fluxo de telas.md, Nascimento).
 @export var monster_names: Array[String] = []
 
+@export_group("Routine and age")
+## Limits of a routine (vault/Treino semanal.md, Semana e rotina).
+@export var routine_max_steps: int = 8
+@export var routine_max_rules: int = 3
+## Last week of life of each phase but the last: young, prime (vault/Treino semanal.md, Tempo de vida).
+@export var phase_last_weeks: Array[int] = [40, 110]
+## Training factor of each phase: young, prime, old.
+@export var phase_training_factors: Array[float] = [1.25, 1.0, 0.5]
+
 
 func egg_price(quality: float) -> int:
 	var raw := roundi(egg_base_price + (quality - 6.0) * egg_price_per_quality)
@@ -46,6 +55,18 @@ func egg_price(quality: float) -> int:
 
 func egg_sale_price(shop_price: int) -> int:
 	return roundi(shop_price * egg_sale_share)
+
+
+## Phase index for a week of life: 0 young, 1 prime, 2 old.
+func phase_of(age: int) -> int:
+	for phase in phase_last_weeks.size():
+		if age <= phase_last_weeks[phase]:
+			return phase
+	return phase_last_weeks.size()
+
+
+func phase_training_factor(age: int) -> float:
+	return phase_training_factors[phase_of(age)]
 
 
 func breed_by_id(breed_id: String) -> Breed:

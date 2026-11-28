@@ -11,6 +11,11 @@ const FATIGUE_PER_TRAINING := 20
 const FATIGUE_RECOVERED_BY_REST := 40
 const MAX_FATIGUE := 100
 const MAX_STAT := 999
+## Stress rules (vault/Atributos de estado.md, Estresse).
+const STRESS_FATIGUE_LIMIT := 60
+const STRESS_FROM_HARD_TRAINING := 10
+const STRESS_REMOVED_BY_REST := 10
+const MAX_STRESS := 100
 
 ## Fixed ID in the game (the ID of its egg). 0 for fictitious parents.
 @export var id: int = 0
@@ -32,20 +37,46 @@ const MAX_STAT := 999
 ## after the hatch (vault/Palavra.md, Desgaste). "" for fictitious parents.
 @export var word: String = ""
 @export var word_strength: float = 1.0
+## 0 to 100. Starts at 0 and is not inherited (vault/Atributos de estado.md).
+@export var stress: int = 0
+## Weeks of life. A newborn is in week 1 (vault/Treino semanal.md, Tempo de vida).
+@export var age: int = 1
+var routine := Routine.new()
 
 
-## Trains one stat and returns how much it went up.
-func train(stat: Stat) -> int:
+## Trains one stat and returns how much it went up (vault/Treino semanal.md, Números das fases).
+## phase_factor comes from the age phase. The fatigue before the training sets the gain and the stress.
+func train(stat: Stat, phase_factor := 1.0) -> int:
 	var fatigue_factor := 1.0 - fatigue / 200.0
-	var gain := roundi(TRAINING_BASE_GAIN * growth_rates[stat] * fatigue_factor)
+	var aspect_factor := 1.0
+	var fatigue_added := FATIGUE_PER_TRAINING
+	for aspect in aspects:
+		aspect_factor += aspect.training_gain
+		fatigue_added += aspect.training_fatigue_added
+	var gain := roundi(TRAINING_BASE_GAIN * growth_rates[stat] * fatigue_factor * aspect_factor * phase_factor)
 	var old_value := stats[stat]
 	stats[stat] = mini(old_value + gain, MAX_STAT)
-	fatigue = mini(fatigue + FATIGUE_PER_TRAINING, MAX_FATIGUE)
+	if fatigue >= STRESS_FATIGUE_LIMIT:
+		change_stress(STRESS_FROM_HARD_TRAINING)
+	fatigue = clampi(fatigue + fatigue_added, 0, MAX_FATIGUE)
 	return stats[stat] - old_value
 
 
 func rest() -> void:
-	fatigue = maxi(fatigue - FATIGUE_RECOVERED_BY_REST, 0)
+	var removed := FATIGUE_RECOVERED_BY_REST
+	for aspect in aspects:
+		removed += aspect.rest_fatigue_removed
+	fatigue = clampi(fatigue - removed, 0, MAX_FATIGUE)
+	change_stress(-STRESS_REMOVED_BY_REST)
+
+
+## Adds a stress change from any source. The aspects multiply the size of the change:
+## stress_up for a rise, stress_down for a fall. The size is rounded (0.5 goes up).
+func change_stress(change: int) -> void:
+	var factor := 1.0
+	for aspect in aspects:
+		factor += aspect.stress_up if change > 0 else aspect.stress_down
+	stress = clampi(stress + signi(change) * roundi(absi(change) * factor), 0, MAX_STRESS)
 
 
 ## Letter shown to the player for a growth rate (vault/Stats.md).
@@ -80,6 +111,9 @@ func to_dict() -> Dictionary:
 		"aspects": aspects.map(func(aspect: Aspect) -> String: return aspect.id),
 		"word": word,
 		"word_strength": _floats_to_text([word_strength])[0],
+		"stress": stress,
+		"age": age,
+		"routine": routine.to_dict(),
 	}
 
 
@@ -97,6 +131,9 @@ static func from_dict(data: Dictionary, rules: GameRules) -> Monster:
 	monster.aspects.assign(data["aspects"].map(func(aspect_id: String) -> Aspect: return rules.aspect_by_id(aspect_id)))
 	monster.word = data["word"]
 	monster.word_strength = _text_to_floats([data["word_strength"]])[0]
+	monster.stress = int(data["stress"])
+	monster.age = int(data["age"])
+	monster.routine = Routine.from_dict(data["routine"])
 	return monster
 
 

@@ -14,3 +14,5 @@ rest_fatigue_removed = 0
 stress_up = 0.5
 stress_down = 0.5
 obedience = 0
+benefit = "Estresse desce 50% mais rápido"
+cost = "Estresse sobe 50% mais rápido"
