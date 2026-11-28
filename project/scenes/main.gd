@@ -691,7 +691,7 @@ func add_routine_editor(monster_id: int) -> void:
 		attribute.item_selected.connect(func(index: int) -> void: rule["attribute"] = index)
 		add_label("for", 16, row)
 		var threshold := SpinBox.new()
-		threshold.max_value = 100
+		threshold.max_value = Routine.MAX_THRESHOLD
 		threshold.value = rule["threshold"]
 		threshold.value_changed.connect(func(value: float) -> void: rule["threshold"] = int(value))
 		row.add_child(threshold)

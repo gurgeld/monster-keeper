@@ -1698,6 +1698,7 @@ func test_routine_over_limits_is_refused() -> bool:
 	var eight: Array[int] = [0, 1, 2, 3, 4, 5, REST, 0]
 	var three: Array[Dictionary] = [fatigue_rule(60, REST), stress_rule(70, REST), fatigue_rule(90, REST)]
 	check(game.set_routine(monster.id, eight, three) == "", "8 steps and 3 rules are accepted")
+	check(Routine.MAX_THRESHOLD == 100, "the screens read the top rule value from Routine")
 	var nine := eight.duplicate()
 	nine.append(1)
 	var four := three.duplicate()
