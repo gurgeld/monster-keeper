@@ -26,6 +26,7 @@ Decidido no mapa de design (ticket "Rancho"). Ver [[Progressão]].
 
 - O jogador guarda ovos **sem limite e sem prazo**. O ovo guardado não ocupa vaga.
 - Para começar a incubação, o jogador precisa de 1 vaga livre. O ovo em incubação ocupa essa vaga até chocar, durante 4 semanas. Ver [[Personalidade]].
+- Vários ovos podem ficar em incubação ao mesmo tempo, 1 por vaga livre. O monstro que nasce fica com o ID do ovo e com a vaga dele. *Leitura da regra na versão 3* (ticket DAN-32): o vault não limitava a 1 ovo, e a vaga já é o limite.
 - O jogador pode vender um ovo guardado. Ele não pode vender um ovo em incubação. Ver [[Progressão]], seção "Venda". O preço fica em [[Economia]].
 
 **Por quê:** o jogador nunca perde um ovo por falta de vaga, e a vaga continua a ser um limite real.

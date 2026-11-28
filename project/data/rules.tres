@@ -32,3 +32,7 @@ egg_price_per_quality = 1250.0
 egg_min_price = 400
 egg_max_price = 900
 egg_sale_share = 0.2
+incubation_weeks = 4
+word_wear = 0.75
+incubation_pairs = Array[String](["esforcado", "preguicoso", "rebelde", "leal", "calmo", "ansioso", "robusto", "sensivel"])
+monster_names = Array[String](["Bolota", "Faísca", "Trovão", "Pipoca", "Brasa", "Nuvem", "Tufão", "Pedrinha", "Chispa", "Garoa", "Rabisco", "Tição", "Cometa", "Fubá", "Jabuti", "Mandioca", "Pitoco", "Quindim", "Ventania", "Zabumba", "Cacau", "Granizo", "Farofa", "Biscoito", "Relâmpago", "Sereno", "Tapioca", "Coral", "Pimenta", "Orvalho"])

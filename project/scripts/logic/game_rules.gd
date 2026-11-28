@@ -26,6 +26,17 @@ extends Resource
 @export var egg_sale_share: float = 0.2
 
 
+@export_group("Incubation and word")
+@export var incubation_weeks: int = 4
+## Each use of a word multiplies its strength for the next eggs by this number (vault/Palavra.md).
+@export var word_wear: float = 0.75
+## Aspect IDs of the 4 pairs of the scale, 2 by 2. The game seed links each music to 1 pair
+## (vault/Personalidade.md, Balança).
+@export var incubation_pairs: Array[String] = []
+## Names for the roll at the hatch (vault/Fluxo de telas.md, Nascimento).
+@export var monster_names: Array[String] = []
+
+
 func egg_price(quality: float) -> int:
 	var raw := roundi(egg_base_price + (quality - 6.0) * egg_price_per_quality)
 	return clampi(roundi(raw / 10.0) * 10, egg_min_price, egg_max_price)

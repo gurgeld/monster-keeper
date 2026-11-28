@@ -12,6 +12,10 @@ const FATIGUE_RECOVERED_BY_REST := 40
 const MAX_FATIGUE := 100
 const MAX_STAT := 999
 
+## Fixed ID in the game (the ID of its egg). 0 for fictitious parents.
+@export var id: int = 0
+## Rolled at the hatch. The player can change it (vault/Fluxo de telas.md, Nascimento).
+@export var name: String = ""
 @export var breed: Breed
 @export var sex: Sex = Sex.MALE
 ## Two alleles per stat (vault/Procriação.md). Hidden from the player.
@@ -22,7 +26,12 @@ const MAX_STAT := 999
 @export var stats: Array[int] = []
 @export var fatigue: int = 0
 ## 3 different aspects, none opposite to another (vault/Personalidade.md).
+## A hatched monster keeps the origin in the order: incubation, mother, father.
 @export var aspects: Array[Aspect] = []
+## Normalized word cast on the egg, and its strength at the cast. The strength never changes
+## after the hatch (vault/Palavra.md, Desgaste). "" for fictitious parents.
+@export var word: String = ""
+@export var word_strength: float = 1.0
 
 
 ## Trains one stat and returns how much it went up.
@@ -59,6 +68,8 @@ static func grade(rate: float) -> String:
 ## A copy of the monster for the save. Breed and aspects go as IDs (vault/Save.md).
 func to_dict() -> Dictionary:
 	return {
+		"id": id,
+		"name": name,
 		"breed": breed.id,
 		"sex": sex,
 		"alleles_a": _floats_to_text(alleles_a),
@@ -67,11 +78,15 @@ func to_dict() -> Dictionary:
 		"stats": stats.duplicate(),
 		"fatigue": fatigue,
 		"aspects": aspects.map(func(aspect: Aspect) -> String: return aspect.id),
+		"word": word,
+		"word_strength": _floats_to_text([word_strength])[0],
 	}
 
 
 static func from_dict(data: Dictionary, rules: GameRules) -> Monster:
 	var monster := Monster.new()
+	monster.id = int(data["id"])
+	monster.name = data["name"]
 	monster.breed = rules.breed_by_id(data["breed"])
 	monster.sex = int(data["sex"]) as Sex
 	monster.alleles_a = _text_to_floats(data["alleles_a"])
@@ -80,6 +95,8 @@ static func from_dict(data: Dictionary, rules: GameRules) -> Monster:
 	monster.stats.assign(data["stats"].map(func(value: Variant) -> int: return int(value)))
 	monster.fatigue = int(data["fatigue"])
 	monster.aspects.assign(data["aspects"].map(func(aspect_id: String) -> Aspect: return rules.aspect_by_id(aspect_id)))
+	monster.word = data["word"]
+	monster.word_strength = _text_to_floats([data["word_strength"]])[0]
 	return monster
 
 

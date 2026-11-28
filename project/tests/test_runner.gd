@@ -60,6 +60,19 @@ func _initialize() -> void:
 		"test_sell_last_egg_without_monster_is_refused",
 		"test_pending_buy_egg_turns_off_with_an_egg",
 		"test_free_egg_only_in_design_condition",
+		"test_start_incubation",
+		"test_start_incubation_refused_without_free_slot",
+		"test_start_incubation_refused_with_invalid_word",
+		"test_sell_incubating_egg_is_refused",
+		"test_adjust_incubation_once_per_week",
+		"test_egg_hatches_after_4_weeks",
+		"test_only_week_4_decides_incubation_aspect",
+		"test_music_pair_is_fixed_per_game",
+		"test_word_wear_reduces_strength_by_25_percent",
+		"test_hatched_aspects_never_repeat_or_oppose",
+		"test_rename_and_name_roll",
+		"test_pending_incubate_and_adjust",
+		"test_no_free_egg_with_incubation_or_monster",
 		"test_old_save_migrates_to_current_version",
 		"test_newer_save_is_refused",
 		"test_invalid_save_is_detected",
@@ -623,17 +636,22 @@ func test_event_seed() -> bool:
 	return true
 
 
-## Runs the same commands on a game: some weeks, with new entities, purchases and sales on the way.
+## Runs the same commands on a game: some weeks, with new entities, purchases, sales,
+## incubations and adjustments on the way.
 func play_weeks(game: Game, weeks: int) -> void:
 	for i in weeks:
 		if i % 3 == 0:
 			game.new_entity_id()
 		if i % 4 == 1:
-			game.money += 2000
-			game.buy_egg(0)
-			game.buy_egg(0)
+			game.money += 4000
+			for j in 4:
+				game.buy_egg(0)
 		if i % 4 == 2:
 			game.sell_egg(game.eggs[0].id)
+		if i % 2 == 1 and not game.eggs.is_empty():
+			game.start_incubation(game.eggs[0].id, "lumo")
+		for incubation: Incubation in game.incubations:
+			game.adjust_incubation(incubation.egg.id, i % 4, i % 5, (i + 2) % 5)
 		game.advance_week()
 
 
@@ -652,11 +670,23 @@ func test_save_round_trip() -> bool:
 	var original := new_game(big_seed)
 	play_weeks(original, 5)
 	check(not original.eggs.is_empty(), "the saved game has eggs")
+	check(not original.incubations.is_empty() and original.incubations[0].weeks_done > 0,
+		"the saved game has an egg in incubation")
+	check(not original.monsters.is_empty(), "the saved game has a monster")
+	check(original.notebook.get("lumo", 0) >= 2, "the saved game has word uses in the notebook")
+	check(original.monsters[0].word_strength == 1.0 and original.incubations[0].word_strength == 0.75,
+		"the saved game has word strengths")
 	# full_precision keeps every digit of the alleles.
 	var json := JSON.stringify(original.to_dict(), "", true, true)
 	var loaded := Game.from_dict(JSON.parse_string(json), load_rules())
 	check(loaded.game_seed == big_seed, "the game seed survives the JSON as text")
 	check(loaded.to_dict() == original.to_dict(), "to_dict -> JSON -> from_dict gives the same state")
+	check(loaded.incubations.size() == original.incubations.size()
+		and loaded.incubations[0].last_result == original.incubations[0].last_result,
+		"the incubation state survives the save")
+	check(loaded.monsters.size() == original.monsters.size() and loaded.monsters[0].name == original.monsters[0].name,
+		"the monsters survive the save")
+	check(loaded.notebook == original.notebook, "the notebook survives the save")
 	play_weeks(original, 5)
 	play_weeks(loaded, 5)
 	check(loaded.to_dict() == original.to_dict(), "the weeks after loading give the same result")
@@ -870,6 +900,244 @@ func test_free_egg_only_in_design_condition() -> bool:
 	return true
 
 
+# --- Incubation and hatch (vault/Personalidade.md, vault/Palavra.md, vault/Fluxo de telas.md) ---
+
+## A game with this many stored eggs and the money it had before the purchases.
+func game_with_eggs(game_seed: int, count: int) -> Game:
+	var game := new_game(game_seed)
+	game.money += 10000
+	for i in count:
+		game.buy_egg(0)
+	game.money -= 10000
+	return game
+
+
+func test_start_incubation() -> bool:
+	var game := game_with_eggs(7, 2)
+	var egg: Egg = game.eggs[0]
+	check(game.start_incubation(egg.id, " Fogo ") == "", "a stored egg with a free slot starts its incubation")
+	check(game.eggs.size() == 1 and not game.eggs.has(egg), "the incubated egg leaves the stored eggs")
+	check(game.incubations.size() == 1 and game.incubations[0].egg == egg, "the egg is in incubation")
+	check(game.incubations[0].word == "fogo", "the incubation keeps the normalized word")
+	check(game.free_slots() == 2, "the egg in incubation uses 1 of the 3 slots")
+	check(game.start_incubation(egg.id, "fogo") != "", "an egg already in incubation cannot start again")
+	return true
+
+
+func test_start_incubation_refused_without_free_slot() -> bool:
+	var game := game_with_eggs(7, 4)
+	for i in 3:
+		check(game.start_incubation(game.eggs[0].id, "fogo") == "", "incubation %d of 3 starts" % (i + 1))
+	var refusal := game.start_incubation(game.eggs[0].id, "fogo")
+	check(refusal != "", "with no free slot, the incubation is refused with a reason")
+	check(game.eggs.size() == 1 and game.incubations.size() == 3, "a refused incubation changes nothing")
+	return true
+
+
+func test_start_incubation_refused_with_invalid_word() -> bool:
+	var game := game_with_eggs(7, 1)
+	for word: String in ["ab", "abcdefgh", "fo go", "abc1"]:
+		check(game.start_incubation(game.eggs[0].id, word) != "", "the word '%s' is refused" % word)
+	check(game.incubations.is_empty() and game.eggs.size() == 1, "a refused word changes nothing")
+	return true
+
+
+func test_sell_incubating_egg_is_refused() -> bool:
+	var game := game_with_eggs(7, 2)
+	var egg_id: int = game.eggs[0].id
+	game.start_incubation(egg_id, "fogo")
+	var money_before := game.money
+	check(game.sell_egg(egg_id) != "", "selling an egg in incubation is refused")
+	check(game.incubations.size() == 1 and game.money == money_before, "a refused sale changes nothing")
+	check(game.sell_egg(game.eggs[0].id) == "", "with an egg in incubation, the last stored egg can be sold")
+	return true
+
+
+func test_adjust_incubation_once_per_week() -> bool:
+	var game := game_with_eggs(7, 1)
+	var egg_id: int = game.eggs[0].id
+	game.start_incubation(egg_id, "fogo")
+	var incubation: Incubation = game.incubations[0]
+	check(incubation.temperature == 2 and incubation.humidity == 2, "temperature and humidity start in the middle")
+	check(game.adjust_incubation(egg_id, 1, 0, 4) == "", "the first adjustment of the week is accepted")
+	check(incubation.music == 1 and incubation.temperature == 0 and incubation.humidity == 4, "the adjustment changes the values")
+	check(game.adjust_incubation(egg_id, 2, 2, 2) != "", "a second adjustment in the same week is refused")
+	check(incubation.music == 1, "a refused adjustment changes nothing")
+	check(game.adjust_incubation(egg_id, 4, 0, 0) != "" and game.adjust_incubation(egg_id, 0, 5, 0) != "",
+		"values out of the scale are refused")
+	game.advance_week()
+	check(game.adjust_incubation(egg_id, 2, 2, 2) == "", "a new week allows a new adjustment")
+	check(game.adjust_incubation(999, 0, 0, 0) != "", "an egg not in incubation cannot be adjusted")
+	return true
+
+
+func test_egg_hatches_after_4_weeks() -> bool:
+	var game := game_with_eggs(7, 1)
+	var egg: Egg = game.eggs[0]
+	game.start_incubation(egg.id, "fogo")
+	for week in 3:
+		game.adjust_incubation(egg.id, week, week, 4 - week)
+		var report := game.advance_week()
+		check(report["births"].is_empty() and game.incubations.size() == 1, "week %d of incubation: no hatch" % (week + 1))
+		var result: String = game.incubations[0].last_result
+		check(result == "" or game.rules.aspect_by_id(result) != null, "week %d shows an aspect or Indefinido" % (week + 1))
+	var report := game.advance_week()
+	check(report["births"].size() == 1, "after the 4th week the egg hatches and the report has the birth")
+	check(game.incubations.is_empty() and game.monsters.size() == 1, "the egg leaves incubation and the monster is in the ranch")
+	var monster: Monster = game.monsters[0]
+	check(report["births"][0] == monster.id and monster.id == egg.id, "the monster keeps the ID of its egg")
+	check(monster.breed == egg.breed and monster.sex == egg.sex, "the monster has the breed and sex of the egg")
+	check(monster.name != "" and game.rules.monster_names.has(monster.name), "the monster gets a name from the data")
+	check(monster.word == "fogo" and monster.word_strength == 1.0, "the monster keeps the word and its strength")
+	check(monster.aspects.size() == 3, "the monster has 3 aspects")
+	check(monster.aspects[1] in egg.mother.aspects and monster.aspects[2] in egg.father.aspects,
+		"aspect 2 comes from the mother, aspect 3 from the father")
+	var alleles_ok := true
+	for i in Monster.STAT_COUNT:
+		if not (monster.alleles_a[i] in [egg.father.alleles_a[i], egg.father.alleles_b[i]]
+				and monster.alleles_b[i] in [egg.mother.alleles_a[i], egg.mother.alleles_b[i]]):
+			alleles_ok = false
+	check(alleles_ok, "the monster gets 1 allele from each parent in each stat")
+	check(game.free_slots() == 2, "the monster uses the slot of its egg")
+	return true
+
+
+## Incubates the first stored egg with one adjustment per week ([music, temperature, humidity])
+## and plays the 4 weeks. Returns the new monster.
+func incubate_and_hatch(game: Game, word: String, adjustments: Array) -> Monster:
+	var egg_id: int = game.eggs[0].id
+	game.start_incubation(egg_id, word)
+	for values: Array in adjustments:
+		game.adjust_incubation(egg_id, values[0], values[1], values[2])
+		game.advance_week()
+	return game.monsters[-1]
+
+
+func test_only_week_4_decides_incubation_aspect() -> bool:
+	var final_week := [1, 3, 1]
+	var a := incubate_and_hatch(game_with_eggs(11, 1), "fogo", [[0, 0, 0], [2, 4, 4], [3, 1, 2], final_week])
+	var b := incubate_and_hatch(game_with_eggs(11, 1), "fogo", [[3, 2, 2], [0, 0, 4], [1, 4, 0], final_week])
+	check(a.aspects[0] == b.aspects[0], "different weeks 1 to 3 with the same week 4 give the same incubation aspect")
+	var game := game_with_eggs(11, 1)
+	var pair := game.music_pair(1)
+	check(a.aspects[0] in pair, "the incubation aspect is in the pair of the week 4 music")
+	var c := incubate_and_hatch(game_with_eggs(11, 1), "fogo", [final_week, final_week, final_week, [2, 3, 1]])
+	check(c.aspects[0] in game.music_pair(2) and not c.aspects[0] in pair,
+		"weeks 1 to 3 equal to the old week 4 do not decide: week 4 with another music gives another pair")
+	return true
+
+
+func test_music_pair_is_fixed_per_game() -> bool:
+	var game := game_with_eggs(12, 1)
+	var pairs := []
+	var aspect_ids := {}
+	for music in Incubation.MUSIC_COUNT:
+		var pair := game.music_pair(music)
+		pairs.append(pair)
+		for aspect: Aspect in pair:
+			aspect_ids[aspect.id] = true
+	check(aspect_ids.size() == 8, "the 4 musics lead to 4 different pairs with all 8 aspects")
+	for i in 10:
+		game.advance_week()
+	var same := true
+	for music in Incubation.MUSIC_COUNT:
+		if game.music_pair(music) != pairs[music]:
+			same = false
+	check(same, "the link music -> pair does not change during the game")
+	var loaded := Game.from_dict(JSON.parse_string(JSON.stringify(game.to_dict())), load_rules())
+	check(loaded.music_pair(0) == pairs[0], "the link music -> pair survives the save")
+	var changed := false
+	for game_seed in range(13, 33):
+		if new_game(game_seed).music_pair(0) != pairs[0]:
+			changed = true
+	check(changed, "another game seed gives another link music -> pair")
+	return true
+
+
+func test_word_wear_reduces_strength_by_25_percent() -> bool:
+	var game := game_with_eggs(14, 3)
+	game.slots = 6
+	var week_values := [[0, 2, 2], [0, 2, 2], [0, 2, 2], [0, 2, 2]]
+	var first := incubate_and_hatch(game, "Lumo", week_values)
+	var first_rates := first.growth_rates.duplicate()
+	var second := incubate_and_hatch(game, "lumo", week_values)
+	var third := incubate_and_hatch(game, "LUMO", week_values)
+	check(first.word_strength == 1.0, "the first use has full strength")
+	check(is_equal_approx(second.word_strength, 0.75), "the second use has strength 0.75")
+	check(is_equal_approx(third.word_strength, 0.5625), "the third use has strength 0.5625")
+	check(game.notebook["lumo"] == 3, "the notebook counts 3 uses of the normalized word")
+	check(first.word_strength == 1.0 and first.growth_rates == first_rates, "later uses do not change a monster already born")
+	var effect := WordEffect.from_word("lumo", game.game_seed)
+	var all_ok := true
+	for monster: Monster in [first, second, third]:
+		var plus := effect.plus_stat
+		var mean := (monster.alleles_a[plus] + monster.alleles_b[plus]) / 2.0
+		if absf(monster.growth_rates[plus] - mean - effect.plus_points * 0.05 * monster.word_strength) > EPSILON:
+			all_ok = false
+	check(all_ok, "the strength multiplies the word modifier")
+	return true
+
+
+func test_hatched_aspects_never_repeat_or_oppose() -> bool:
+	var all_ok := true
+	var incubation_seen := {}
+	for game_seed in 100:
+		var game := game_with_eggs(game_seed, 1)
+		var monster := incubate_and_hatch(game, "fogo", [[0, 0, 0], [0, 0, 0], [0, 0, 0], [game_seed % 4, game_seed % 5, (game_seed / 5) % 5]])
+		incubation_seen[monster.aspects[0].id] = true
+		if monster.aspects.size() != 3:
+			all_ok = false
+		for aspect: Aspect in monster.aspects:
+			for other: Aspect in monster.aspects:
+				if other != aspect and (other.id == aspect.id or other.id == aspect.opposite_id):
+					all_ok = false
+	check(all_ok, "in 100 seeds, the 3 hatched aspects are never repeated or opposite")
+	check(incubation_seen.size() == 8, "all 8 aspects can come from the incubation")
+	return true
+
+
+func test_rename_and_name_roll() -> bool:
+	var week_values := [[0, 2, 2], [0, 2, 2], [0, 2, 2], [0, 2, 2]]
+	var game := game_with_eggs(15, 1)
+	var monster := incubate_and_hatch(game, "fogo", week_values)
+	var again := incubate_and_hatch(game_with_eggs(15, 1), "fogo", week_values)
+	check(monster.name == again.name, "the same seed gives the same rolled name")
+	check(game.rename(monster.id, "  Rex ") == "" and monster.name == "Rex", "rename changes the name")
+	check(game.rename(monster.id, "   ") != "" and monster.name == "Rex", "an empty name is refused")
+	check(game.rename(999, "Rex") != "", "renaming a monster not in the ranch is refused")
+	return true
+
+
+func test_pending_incubate_and_adjust() -> bool:
+	var game := game_with_eggs(16, 1)
+	var screens := func() -> Array: return game.pending().map(func(item: Dictionary) -> String: return item["screen"])
+	check("eggs" in screens.call(), "a stored egg and a free slot give the pending item Incubar")
+	var egg_id: int = game.eggs[0].id
+	game.start_incubation(egg_id, "fogo")
+	check(not "eggs" in screens.call(), "with no stored egg, no pending item Incubar")
+	check("incubation" in screens.call(), "an incubation with no adjustment this week gives the pending item Ajustar")
+	game.adjust_incubation(egg_id, 0, 2, 2)
+	check(not "incubation" in screens.call(), "after the adjustment, no pending item Ajustar")
+	for i in 3:
+		game.advance_week()
+	var item: Dictionary = game.pending().filter(func(p: Dictionary) -> bool: return p["screen"] == "incubation")[0]
+	check(item.get("highlight", false), "the pending item of the 4th week is highlighted")
+	game.advance_week()
+	check(game.pending().is_empty(), "with a monster and nothing else to do, no pending item (routine comes later)")
+	return true
+
+
+func test_no_free_egg_with_incubation_or_monster() -> bool:
+	var game := game_with_eggs(17, 1)
+	game.start_incubation(game.eggs[0].id, "fogo")
+	game.money = 0
+	for i in 6:
+		if game.advance_week()["free_egg"]:
+			check(false, "no free egg with an egg in incubation or a monster")
+	check(game.monsters.size() == 1 and game.eggs.is_empty(), "the player has 1 monster and no free egg")
+	return true
+
+
 # --- Save format (vault/Save.md) ---
 
 ## Two fake migrations: version 1 had no slots, version 2 called money "cash".
@@ -889,7 +1157,8 @@ func test_old_save_migrates_to_current_version() -> bool:
 	var old_save := {
 		"save_version": 1,
 		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4,
-			"shop": [], "shop_refresh_week": 9, "eggs": []},
+			"shop": [], "shop_refresh_week": 9, "eggs": [],
+			"incubations": [], "monsters": [], "notebook": {}},
 		"report": {"week": 6},
 	}
 	var result := SaveFormat.parse(JSON.stringify(old_save), 3, fake_migrations())
@@ -1034,7 +1303,8 @@ func test_store_copies_the_original_before_migration() -> bool:
 	var old_text := JSON.stringify({
 		"save_version": 1,
 		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4,
-			"shop": [], "shop_refresh_week": 9, "eggs": []},
+			"shop": [], "shop_refresh_week": 9, "eggs": [],
+			"incubations": [], "monsters": [], "notebook": {}},
 		"report": {},
 	})
 	var main := FileAccess.open(TEST_SAVE_DIR + SaveStore.MAIN_FILE, FileAccess.WRITE)
