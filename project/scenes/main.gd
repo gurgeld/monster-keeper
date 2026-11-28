@@ -180,7 +180,7 @@ func open_pending(item: Dictionary) -> void:
 	if item["screen"] == "sheet":
 		show_sheet(item["monster"])
 	elif item["screen"] == "entry":
-		show_entry(item["week"], item["level"])
+		show_entry(item["week"], item["level"], item["monster"])
 	else:
 		show_screen(item["screen"])
 
@@ -784,8 +784,9 @@ func show_calendar() -> void:
 
 
 ## Breed and types of the 3 opponents, stat range, monster, strategy and fee. The stats of each
-## opponent stay hidden (vault/Batalha.md, Oponentes).
-func show_entry(edition_week: int, level_index: int) -> void:
+## opponent stay hidden (vault/Batalha.md, Oponentes). monster_id, when in the ranch, is the
+## monster the picker shows first (a pending item gives it).
+func show_entry(edition_week: int, level_index: int, monster_id := 0) -> void:
 	var edition := game.edition_of(edition_week, level_index)
 	if edition.is_empty():
 		show_calendar()
@@ -822,11 +823,12 @@ func show_entry(edition_week: int, level_index: int) -> void:
 		var names: Array[String] = []
 		for monster in game.monsters:
 			names.append("%s (%s)" % [monster.name, game.rules.tournament_levels[monster.level].name])
-		var picker := add_options(names, 0, content)
+		var first := maxi(game.monsters.find(game.monster_of(monster_id)), 0)
+		var picker := add_options(names, first, content)
 		var obedience_box := VBoxContainer.new()
 		content.add_child(obedience_box)
-		add_obedience(game.monsters[0], obedience_box)
-		var strategy := add_options(STRATEGY_NAMES, game.monsters[0].last_strategy, content)
+		add_obedience(game.monsters[first], obedience_box)
+		var strategy := add_options(STRATEGY_NAMES, game.monsters[first].last_strategy, content)
 		# The last strategy of the monster is the suggestion (vault/Batalha.md, Estratégia).
 		picker.item_selected.connect(func(index: int) -> void:
 			strategy.selected = game.monsters[index].last_strategy
