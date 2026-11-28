@@ -578,6 +578,7 @@ func draw_sheet(monster_id: int) -> void:
 	field.custom_minimum_size.x = 160
 	name_row.add_child(field)
 	add_button("Renomear", func() -> void: on_rename_in_sheet(monster_id, field.text), name_row)
+	add_button("Vender por %d" % game.monster_sale_price(monster), on_sell_monster.bind(monster_id, redraw_sheet.bind(monster_id)))
 	add_button("Voltar", show_week).grab_focus()
 
 
@@ -934,6 +935,60 @@ func show_memorial() -> void:
 	add_button("Voltar", show_week).grab_focus()
 
 
+# --- Slots and sale ---
+
+## Buy the next slot, and sell monsters to free a slot (vault/Progressão.md, Rancho and Venda).
+func show_slots() -> void:
+	clear_content()
+	add_label(SCREENS["slots"], 28)
+	add_label("Dinheiro: %d   Vagas: %d (livres: %d)" % [game.money, game.slots, game.free_slots()])
+	show_refusal()
+	var price := game.next_slot_price()
+	if price == -1:
+		add_label("O rancho já tem o máximo de vagas.")
+	else:
+		add_button("Comprar a %dª vaga por %d" % [game.slots + 1, price], on_buy_slot)
+	add_label("Monstros", 22)
+	if game.monsters.is_empty():
+		add_label("Você não tem monstros.")
+	for monster in game.monsters:
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		add_label("%s — %s, %s, nível %s" % [monster.name, monster.breed.name, PHASE_NAMES[game.rules.phase_of(monster.age)],
+			game.rules.tournament_levels[monster.level].name], 16, row)
+		add_button("Vender por %d" % game.monster_sale_price(monster), on_sell_monster.bind(monster.id, show_slots), row)
+	add_button("Voltar", show_week).grab_focus()
+
+
+func on_buy_slot() -> void:
+	refusal = game.buy_slot()
+	if refusal == "":
+		save_now()
+	show_slots()
+
+
+## The sale cannot be undone, so it asks first. then redraws the screen that sent it.
+func on_sell_monster(monster_id: int, then: Callable) -> void:
+	var monster := game.monster_of(monster_id)
+	var text := "Vender %s por %d? O monstro sai do rancho e não entra no memorial." % [monster.name,
+		game.monster_sale_price(monster)]
+	if game.entries.any(func(entry: Dictionary) -> bool: return entry["monster"] == monster_id):
+		text += " As inscrições dele são canceladas, e as taxas voltam."
+	confirm(text, func() -> void:
+		refusal = game.sell_monster(monster_id)
+		if refusal == "":
+			save_now()
+		then.call())
+
+
+## After a sale from the sheet, the monster is gone and the Week screen opens.
+func redraw_sheet(monster_id: int) -> void:
+	if game.monster_of(monster_id) == null:
+		show_week()
+	else:
+		draw_sheet(monster_id)
+
+
 # --- Other screens (empty for now) ---
 
 func show_screen(screen: String) -> void:
@@ -957,6 +1012,9 @@ func show_screen(screen: String) -> void:
 		return
 	if screen == "memorial":
 		show_memorial()
+		return
+	if screen == "slots":
+		show_slots()
 		return
 	clear_content()
 	add_label(SCREENS[screen], 28)
