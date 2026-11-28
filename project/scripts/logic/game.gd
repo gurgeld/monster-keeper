@@ -5,6 +5,10 @@ extends RefCounted
 
 ## Weeks in the grid of the monster sheet (vault/Fluxo de telas.md, Ficha do monstro).
 const GRID_WEEKS := 12
+## The action of a monster with an entry this week (Routine.REST and Monster.Stat are the others).
+const TOURNAMENT := -2
+## The 6 fights of a tournament: everyone against everyone. Fighter 0 is the monster of the player.
+const ROUND_ROBIN := [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]
 
 var rules: GameRules
 ## Every roll gets its own seed from this one (vault/Aleatoriedade determinística.md).
@@ -62,11 +66,14 @@ func new_entity_id() -> int:
 func advance_week() -> Dictionary:
 	var report := {"week": week}
 	# 1. Decide each monster's action, with the values of the start of the week.
+	# A tournament entry comes first, and the list does not move in that week.
 	var decided: Array[int] = []
 	for monster in monsters:
-		decided.append(monster.routine.take_action(monster.fatigue, monster.stress))
-	# 2. Run the actions.
+		decided.append(TOURNAMENT if _entry_this_week(monster.id) \
+			else monster.routine.take_action(monster.fatigue, monster.stress))
+	# 2. Run the actions, then the tournaments of the week.
 	report["actions"] = _run_actions(decided)
+	report["tournaments"] = _run_tournaments()
 	# 3. Age. 4. Breeding. (These steps come with the next tickets.)
 	# 5. Incubation:
 	report["births"] = _advance_incubations()
@@ -339,7 +346,13 @@ func cancel_entries_of(monster_id: int) -> int:
 
 ## The action the monster does next week with its current values (rules first, then the list).
 func next_action(monster: Monster) -> int:
+	if _entry_this_week(monster.id):
+		return TOURNAMENT
 	return monster.routine.action_for(monster.fatigue, monster.stress)
+
+
+func _entry_this_week(monster_id: int) -> bool:
+	return entries.any(func(entry: Dictionary) -> bool: return entry["week"] == week and entry["monster"] == monster_id)
 
 
 ## The next 12 weeks of a monster, from the next week to play. Each entry is a Dictionary with
@@ -351,8 +364,17 @@ func monster_grid(monster_id: int) -> Array[Dictionary]:
 	if monster == null:
 		return grid
 	var plan := monster.routine.plan(GRID_WEEKS)
+	# "tournament" is the level of an entry, or -1. The list does not move in a tournament week,
+	# so "routine" there is the step that waits.
+	var step := 0
 	for i in GRID_WEEKS:
-		grid.append({"week": week + i, "routine": plan[i]})
+		var tournament := -1
+		for entry in entries:
+			if entry["week"] == week + i and entry["monster"] == monster_id:
+				tournament = entry["level"]
+		grid.append({"week": week + i, "routine": plan[step], "tournament": tournament})
+		if tournament == -1:
+			step += 1
 	return grid
 
 
@@ -370,12 +392,153 @@ func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 	for i in monsters.size():
 		var monster := monsters[i]
 		var gain := 0
-		if decided[i] == Routine.REST:
+		if decided[i] == TOURNAMENT:
+			pass # The tournament runs after the other actions, with no stat gain.
+		elif decided[i] == Routine.REST:
 			monster.rest()
 		else:
 			gain = monster.train(decided[i] as Monster.Stat, rules.phase_training_factor(monster.age))
 		actions.append({"monster": monster.id, "action": decided[i], "gain": gain})
 	return actions
+
+
+## The parts of the obedience sum, for the sheet: {"text": pt-BR name, "value": float}.
+## Computed now, never saved (vault/Atributos de estado.md, Obediência).
+func obedience_parts(monster: Monster) -> Array[Dictionary]:
+	var parts: Array[Dictionary] = [{"text": "Base", "value": float(rules.obedience_base)}]
+	var intelligence := minf(monster.stats[Monster.Stat.INTELLIGENCE] / rules.obedience_intelligence_divisor,
+		rules.obedience_intelligence_max)
+	if intelligence != 0.0:
+		parts.append({"text": "Inteligência", "value": intelligence})
+	if rules.phase_of(monster.age) == 0:
+		parts.append({"text": "Fase jovem", "value": float(rules.obedience_young)})
+	for aspect in monster.aspects:
+		if aspect.obedience != 0:
+			parts.append({"text": aspect.name, "value": float(aspect.obedience)})
+	if monster.stress > 0:
+		parts.append({"text": "Estresse", "value": -monster.stress / rules.obedience_stress_divisor})
+	if monster.fatigue > rules.obedience_fatigue_limit:
+		parts.append({"text": "Fadiga",
+			"value": -(monster.fatigue - rules.obedience_fatigue_limit) / rules.obedience_fatigue_divisor})
+	return parts
+
+
+## 0 to 100, rounded.
+func obedience(monster: Monster) -> int:
+	var total := 0.0
+	for part in obedience_parts(monster):
+		total += part["value"]
+	return clampi(roundi(total), 0, 100)
+
+
+## Runs the tournaments of this week that have an entry. The entries go away.
+func _run_tournaments() -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	for entry: Dictionary in entries.filter(func(entry: Dictionary) -> bool: return entry["week"] == week):
+		entries.erase(entry)
+		var monster := monster_of(entry["monster"])
+		if monster != null:
+			results.append(_run_tournament(entry, monster))
+	return results
+
+
+## 4 monsters, everyone against everyone, 1 point per win (vault/Batalha.md, Torneio).
+## The 3 fights of the player use the state of the start of the tournament; fatigue, stress,
+## prizes and the level change come at the end.
+func _run_tournament(entry: Dictionary, monster: Monster) -> Dictionary:
+	var level: int = entry["level"]
+	var level_data := rules.tournament_levels[level]
+	var edition := edition_of(week, level)
+	var strategy := int(entry["strategy"]) as Battle.Strategy
+	var fighters: Array[Fighter] = [Fighter.create(monster.breed, monster.stats.duplicate(),
+		monster.breed.skills_unlocked_by(monster.stats), obedience(monster), strategy)]
+	var opponent_breeds: Array[String] = [edition["breed"], edition["breed"], edition["third_breed"]]
+	for i in opponent_breeds.size():
+		var breed := rules.breed_by_id(opponent_breeds[i])
+		var rng := RandomNumberGenerator.new()
+		rng.seed = event_seed(game_seed, week, level, "tournament_opponent_%d" % i)
+		var stats := opponent_stats(breed, rng.randi_range(level_data.training_weeks_min, level_data.training_weeks_max))
+		# Opponents have no obedience and always use the balanced strategy.
+		fighters.append(Fighter.create(breed, stats, breed.skills_unlocked_by(stats), 100, Battle.Strategy.BALANCED))
+
+	var points: Array[int] = [0, 0, 0, 0]
+	var life: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	var fights: Array[Dictionary] = []
+	var stress_total := 0
+	for k in ROUND_ROBIN.size():
+		var a: int = ROUND_ROBIN[k][0]
+		var b: int = ROUND_ROBIN[k][1]
+		var result := Battle.fight(fighters[a], fighters[b],
+			event_seed(game_seed, week, level, "tournament_fight_%d" % k), rules.battle_rules)
+		var winner := a if result.winner == 0 else b
+		points[winner] += 1
+		life[a] += result.life_percent[0]
+		life[b] += result.life_percent[1]
+		if a == 0:
+			var won := winner == 0
+			stress_total += monster.stress_change(rules.stress_after_win if won else rules.stress_after_loss)
+			fights.append({"opponent": b, "breed": fighters[b].breed.id, "won": won,
+				"life_percent": result.life_percent.duplicate(), "actions": result.actions,
+				"events": result.events.duplicate(true)})
+
+	var order := standings(points, life, event_seed(game_seed, week, level, "tournament_tie_break"))
+	var table: Array[Dictionary] = []
+	for i in order:
+		table.append({"fighter": i, "breed": fighters[i].breed.id, "points": points[i], "life": life[i]})
+	var place := order.find(0)
+
+	monster.wins += points[0]
+	monster.fatigue = clampi(monster.fatigue + rules.tournament_fatigue, 0, Monster.MAX_FATIGUE)
+	monster.stress = clampi(monster.stress + stress_total, 0, Monster.MAX_STRESS)
+	monster.last_strategy = strategy
+	var prize := 0
+	var egg_id := 0
+	var level_up := false
+	if place == 0:
+		prize = level_data.champion_prize
+		monster.titles += 1
+		# Only at its current level: the prize egg and the next level (vault/Batalha.md, Prêmio).
+		if level == monster.level:
+			egg_id = _give_prize_egg(monster, level_data)
+			if monster.level < rules.tournament_levels.size() - 1:
+				monster.level += 1
+				level_up = true
+	elif place == 1:
+		prize = level_data.runner_up_prize
+	money += prize
+	return {"week": week, "level": level, "monster": monster.id, "breed": monster.breed.id, "strategy": strategy,
+		"obedience": fighters[0].obedience, "place": place, "table": table, "fights": fights,
+		"prize": prize, "egg": egg_id, "level_up": level_up, "stress_change": stress_total}
+
+
+## Order of the fighters in the table: more points, then more life left in %, then the seed.
+static func standings(points: Array[int], life: Array[float], tie_seed: int) -> Array[int]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = tie_seed
+	var rolls: Array[float] = []
+	var order: Array[int] = []
+	for i in points.size():
+		rolls.append(rng.randf())
+		order.append(i)
+	order.sort_custom(func(x: int, y: int) -> bool:
+		if points[x] != points[y]:
+			return points[x] > points[y]
+		if life[x] != life[y]:
+			return life[x] > life[y]
+		return rolls[x] > rolls[y])
+	return order
+
+
+## An egg of the breed of the champion, from fictitious parents with the allele range of the level.
+func _give_prize_egg(monster: Monster, level_data: TournamentLevel) -> int:
+	var egg_id := new_entity_id()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = event_seed(game_seed, week, egg_id, "tournament_egg")
+	var egg := Egg.from_random_parents(monster.breed, rng, level_data.egg_allele_min, level_data.egg_allele_max, rules.aspects)
+	egg.price = rules.egg_price(egg.expected_quality())
+	egg.id = egg_id
+	eggs.append(egg)
+	return egg_id
 
 
 ## The word effect of a monster, with the strength it got at the cast.

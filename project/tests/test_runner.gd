@@ -100,6 +100,12 @@ func _initialize() -> void:
 		"test_entry_follows_the_rules_and_cancel_refunds_the_fee",
 		"test_cancel_entries_of_a_monster_refunds_every_fee",
 		"test_level_stat_range_follows_the_vault_table",
+		"test_tournament_uses_the_week_action_adds_20_fatigue_and_no_stat_gain",
+		"test_champion_gets_prize_egg_and_level_only_at_current_level",
+		"test_runner_up_gets_the_runner_up_prize",
+		"test_tie_break_uses_life_then_seed",
+		"test_obedience_follows_the_formula_with_its_parts",
+		"test_grid_shows_tournaments_with_entry",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -675,6 +681,11 @@ func play_weeks(game: Game, weeks: int) -> void:
 			for monster: Monster in game.monsters:
 				game.set_routine(monster.id, [Monster.Stat.POWER, Monster.Stat.SPEED, i % 6],
 					[{"attribute": Routine.Attribute.FATIGUE, "threshold": 60, "action": Routine.REST}])
+		# Each monster tries the Regional editions; the game refuses the ones it cannot enter.
+		for monster: Monster in game.monsters:
+			for edition: Dictionary in game.calendar:
+				if edition["level"] == 0:
+					game.enter_tournament(monster.id, edition["week"], 0, (i % 3) as Battle.Strategy)
 		game.advance_week()
 
 
@@ -1812,4 +1823,162 @@ func test_level_stat_range_follows_the_vault_table() -> bool:
 	var stats := game.opponent_stats(tatuco, 10)
 	check(stats[Monster.Stat.DEFENSE] == tatuco.initial_stats[Monster.Stat.DEFENSE] + roundi(10 * tatuco.growth_rates[Monster.Stat.DEFENSE]),
 		"an opponent gets 1 × the breed rate per stat per training week")
+	return true
+
+
+## Plays weeks until the week to play is edition_week.
+func advance_to(game: Game, edition_week: int) -> void:
+	while game.week < edition_week:
+		game.advance_week()
+
+
+func set_all_stats(monster: Monster, value: int) -> void:
+	for i in Monster.STAT_COUNT:
+		monster.stats[i] = value
+
+
+func test_tournament_uses_the_week_action_adds_20_fatigue_and_no_stat_gain() -> bool:
+	var game := game_with_monster(35)
+	var monster: Monster = game.monsters[0]
+	game.set_routine(monster.id, [Monster.Stat.POWER, Monster.Stat.SPEED], [fatigue_rule(0, Monster.Stat.LIFE)])
+	check(game.enter_tournament(monster.id, 8, REGIONAL, Battle.Strategy.ATTACK) == "", "the monster enters the Regional of week 8")
+	advance_to(game, 8)
+	check(game.next_action(monster) == Game.TOURNAMENT, "the entry decides the action of the week, before the rules")
+	var stats := monster.stats.duplicate()
+	var fatigue := monster.fatigue
+	var next_step := monster.routine.next_step
+	var report := game.advance_week()
+	check(monster.stats == stats, "the tournament gives no stat gain")
+	check(monster.fatigue == mini(fatigue + 20, 100), "the tournament adds 20 fatigue")
+	check(monster.routine.next_step == next_step, "the list does not move in the tournament week")
+	check(report["actions"][0]["action"] == Game.TOURNAMENT and report["actions"][0]["gain"] == 0,
+		"the report shows the tournament as the action of the week")
+	check(report["tournaments"].size() == 1, "the report has the tournament result")
+	var result: Dictionary = report["tournaments"][0]
+	check(result["table"].size() == 4, "the table has 4 monsters")
+	check(result["fights"].size() == 3, "the report has the 3 fights of the monster of the player")
+	var points := 0
+	for row: Dictionary in result["table"]:
+		points += row["points"]
+	check(points == 6, "the 6 fights give 6 points in the table")
+	check(result["fights"].all(func(fight: Dictionary) -> bool: return not fight["events"].is_empty()),
+		"each fight of the player has its log")
+	check(monster.wins == result["table"].filter(func(row: Dictionary) -> bool: return row["fighter"] == 0)[0]["points"],
+		"the wins of the monster count its fights won")
+	check(monster.last_strategy == Battle.Strategy.ATTACK, "the monster keeps the last strategy used")
+	check(game.entries.is_empty(), "the entry goes away after the tournament")
+	check(JSON.parse_string(JSON.stringify(report)) is Dictionary, "the report can go in the JSON save")
+	return true
+
+
+func test_champion_gets_prize_egg_and_level_only_at_current_level() -> bool:
+	var game := game_with_monster(36)
+	var monster: Monster = game.monsters[0]
+	set_all_stats(monster, 999)
+	game.enter_tournament(monster.id, 8, REGIONAL, Battle.Strategy.BALANCED)
+	advance_to(game, 8)
+	monster.stress = 50
+	var money := game.money
+	var eggs := game.eggs.size()
+	var result: Dictionary = game.advance_week()["tournaments"][0]
+	var prize: int = game.rules.tournament_levels[REGIONAL].champion_prize
+	check(result["place"] == 0 and game.money == money + prize, "the champion gets the champion prize")
+	check(monster.titles == 1 and monster.wins == 3, "the champion gets 1 title and 3 wins")
+	check(monster.stress == 20, "3 wins remove 30 stress at the end of the tournament")
+	check(game.eggs.size() == eggs + 1 and game.eggs.back().breed == monster.breed and game.eggs.back().id == result["egg"],
+		"the champion at its level gets an egg of its breed")
+	var egg: Egg = game.eggs.back()
+	var level_data: TournamentLevel = game.rules.tournament_levels[REGIONAL]
+	var alleles_ok := true
+	for parent: Monster in [egg.father, egg.mother]:
+		for i in Monster.STAT_COUNT:
+			for allele: float in [parent.alleles_a[i], parent.alleles_b[i]]:
+				var factor := allele / egg.breed.growth_rates[i] - 1.0
+				if factor < level_data.egg_allele_min - EPSILON or factor > level_data.egg_allele_max + EPSILON:
+					alleles_ok = false
+	check(alleles_ok, "the prize egg uses the allele range of the level")
+	check(monster.level == NATIONAL and result["level_up"], "the champion at its level goes up 1 level")
+
+	game.enter_tournament(monster.id, 12, REGIONAL, Battle.Strategy.BALANCED)
+	advance_to(game, 12)
+	money = game.money
+	eggs = game.eggs.size()
+	result = game.advance_week()["tournaments"][0]
+	check(result["place"] == 0 and game.money == money + prize, "the champion below its level gets the money")
+	check(game.eggs.size() == eggs and result["egg"] == 0, "the champion below its level gets no egg")
+	check(monster.level == NATIONAL and not result["level_up"], "the champion below its level does not go up")
+	return true
+
+
+func test_runner_up_gets_the_runner_up_prize() -> bool:
+	var prize: int = load_rules().tournament_levels[REGIONAL].runner_up_prize
+	var found := false
+	for game_seed in range(40, 80):
+		var game := game_with_monster(game_seed)
+		var monster: Monster = game.monsters[0]
+		set_all_stats(monster, 75)
+		game.enter_tournament(monster.id, 8, REGIONAL, Battle.Strategy.BALANCED)
+		advance_to(game, 8)
+		var money := game.money
+		var eggs := game.eggs.size()
+		var result: Dictionary = game.advance_week()["tournaments"][0]
+		if result["place"] == 1:
+			found = true
+			check(game.money == money + prize and game.eggs.size() == eggs and monster.level == REGIONAL,
+				"the runner-up gets the runner-up prize, no egg and no level")
+			break
+		if result["place"] > 1:
+			check(game.money == money, "3rd and 4th places get no prize")
+	check(found, "some seed gives a runner-up")
+	return true
+
+
+func test_tie_break_uses_life_then_seed() -> bool:
+	check(Game.standings([2, 1, 2, 1], [120.0, 90.0, 150.0, 30.0], 7) == [2, 0, 1, 3],
+		"more points first, then more life left")
+	var orders := {}
+	for tie_seed in 20:
+		var order := Game.standings([1, 1, 2, 2], [50.0, 50.0, 80.0, 80.0], tie_seed)
+		check(order == Game.standings([1, 1, 2, 2], [50.0, 50.0, 80.0, 80.0], tie_seed), "the same seed gives the same order")
+		check(order.slice(0, 2).has(2) and order.slice(0, 2).has(3), "the tie on points and life stays inside the same places")
+		orders[order] = true
+	check(orders.size() > 1, "with equal points and life, the seed decides")
+	return true
+
+
+func test_obedience_follows_the_formula_with_its_parts() -> bool:
+	var game := game_with_monster(37)
+	var monster: Monster = game.monsters[0]
+	monster.stats[Monster.Stat.INTELLIGENCE] = 50
+	monster.age = 10
+	monster.aspects = aspect_list(["leal"])
+	monster.stress = 40
+	monster.fatigue = 80
+	# 40 + 50 ÷ 5 − 10 (young) + 15 (Leal) − 40 ÷ 4 − (80 − 60) ÷ 2 = 35 (vault/Atributos de estado.md).
+	check(game.obedience(monster) == 35, "obedience follows the formula of the vault")
+	var texts := game.obedience_parts(monster).map(func(part: Dictionary) -> String: return part["text"])
+	check(texts == ["Base", "Inteligência", "Fase jovem", "Leal", "Estresse", "Fadiga"], "the sheet gets each part of the sum")
+	monster.stats[Monster.Stat.INTELLIGENCE] = 900
+	monster.age = 50
+	monster.aspects.clear()
+	monster.stress = 0
+	monster.fatigue = 0
+	check(game.obedience(monster) == 80, "Intelligence adds at most 40")
+	return true
+
+
+func test_grid_shows_tournaments_with_entry() -> bool:
+	var game := game_with_monster(38)
+	var monster: Monster = game.monsters[0]
+	game.set_routine(monster.id, [Monster.Stat.POWER, Monster.Stat.SPEED], [])
+	game.enter_tournament(monster.id, 8, REGIONAL, Battle.Strategy.BALANCED)
+	var grid := game.monster_grid(monster.id)
+	var week_8: Dictionary = grid.filter(func(entry: Dictionary) -> bool: return entry["week"] == 8)[0]
+	check(week_8["tournament"] == REGIONAL, "the grid shows the tournament with entry")
+	check(grid.filter(func(entry: Dictionary) -> bool: return entry["tournament"] != -1).size() == 1,
+		"the other weeks have no tournament")
+	var plan := grid.filter(func(entry: Dictionary) -> bool: return entry["tournament"] == -1) \
+		.map(func(entry: Dictionary) -> int: return entry["routine"])
+	check(plan.slice(0, 4) == [Monster.Stat.POWER, Monster.Stat.SPEED, Monster.Stat.POWER, Monster.Stat.SPEED],
+		"the list does not move in the tournament week")
 	return true

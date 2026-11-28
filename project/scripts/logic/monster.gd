@@ -80,10 +80,15 @@ func rest() -> void:
 ## Adds a stress change from any source. The aspects multiply the size of the change:
 ## stress_up for a rise, stress_down for a fall. The size is rounded (0.5 goes up).
 func change_stress(change: int) -> void:
+	stress = clampi(stress + stress_change(change), 0, MAX_STRESS)
+
+
+## The size of a stress change after the aspects, with no limit applied.
+func stress_change(change: int) -> int:
 	var factor := 1.0
 	for aspect in aspects:
 		factor += aspect.stress_up if change > 0 else aspect.stress_down
-	stress = clampi(stress + signi(change) * roundi(absi(change) * factor), 0, MAX_STRESS)
+	return signi(change) * roundi(absi(change) * factor)
 
 
 ## Letter shown to the player for a growth rate (vault/Stats.md).
