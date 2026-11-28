@@ -888,7 +888,8 @@ func fake_migrations() -> Array[Callable]:
 func test_old_save_migrates_to_current_version() -> bool:
 	var old_save := {
 		"save_version": 1,
-		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4},
+		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4,
+			"shop": [], "shop_refresh_week": 9, "eggs": []},
 		"report": {"week": 6},
 	}
 	var result := SaveFormat.parse(JSON.stringify(old_save), 3, fake_migrations())
@@ -935,6 +936,21 @@ func test_invalid_save_is_detected() -> bool:
 	var bad_seed: Dictionary = good["game"].duplicate()
 	bad_seed["game_seed"] = "abc"
 	bad_texts["seed that is not a number"] = JSON.stringify({"save_version": 1, "game": bad_seed, "report": {}})
+	var no_shop_week: Dictionary = good["game"].duplicate()
+	no_shop_week.erase("shop_refresh_week")
+	bad_texts["game with no shop refresh week"] = JSON.stringify({"save_version": 1, "game": no_shop_week, "report": {}})
+	var no_shop: Dictionary = good["game"].duplicate()
+	no_shop.erase("shop")
+	bad_texts["game with no shop"] = JSON.stringify({"save_version": 1, "game": no_shop, "report": {}})
+	var eggs_not_list: Dictionary = good["game"].duplicate()
+	eggs_not_list["eggs"] = "nenhum"
+	bad_texts["eggs that are not a list"] = JSON.stringify({"save_version": 1, "game": eggs_not_list, "report": {}})
+	var broken_egg: Dictionary = good["game"].duplicate(true)
+	broken_egg["shop"][0].erase("mother")
+	bad_texts["shop egg with no mother"] = JSON.stringify({"save_version": 1, "game": broken_egg, "report": {}})
+	var egg_not_object: Dictionary = good["game"].duplicate(true)
+	egg_not_object["eggs"] = [7]
+	bad_texts["egg that is not an object"] = JSON.stringify({"save_version": 1, "game": egg_not_object, "report": {}})
 
 	for label: String in bad_texts:
 		var result := SaveFormat.parse(bad_texts[label])
@@ -1017,7 +1033,8 @@ func test_store_copies_the_original_before_migration() -> bool:
 	var store := empty_store(3, fake_migrations())
 	var old_text := JSON.stringify({
 		"save_version": 1,
-		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4},
+		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4,
+			"shop": [], "shop_refresh_week": 9, "eggs": []},
 		"report": {},
 	})
 	var main := FileAccess.open(TEST_SAVE_DIR + SaveStore.MAIN_FILE, FileAccess.WRITE)
