@@ -69,6 +69,7 @@ A regra sempre tem saída: em todos os 27.360 casos possíveis, a mãe tem pelo 
 - A incubação dura **4 semanas**.
 - O jogador pode fazer **1 ajuste por semana**. Se não ajustar, o ovo mantém os valores, e a semana passa normalmente.
 - **Só os valores da última semana decidem o aspecto.** As semanas 1 a 3 servem como testes, sem custo.
+- A semana em que o jogador lança a palavra já é a semana 1: ele pode fazer o ajuste dela antes de passar a semana (ticket DAN-32). O ovo choca quando a 4ª semana passa.
 - O ovo começa com temperatura e umidade no meio da escala. A seed do ovo sorteia a música inicial.
 
 *Decisão do Daniel:* só a última semana conta. A alternativa era somar pontos a cada semana.
@@ -89,6 +90,7 @@ A regra sempre tem saída: em todos os 27.360 casos possíveis, a mãe tem pelo 
 - As 2 zonas têm a mesma regra de tamanho e não se sobrepõem. Nenhum aspecto do par é mais raro por regra.
 - **Fora das zonas**, o ovo fica **Indefinido**. Se a última semana terminar assim, a seed do ovo sorteia 1 aspecto do par da música.
 - O filho **não herda** o perfil dos pais. O perfil não depende da origem do ovo.
+- **Leitura da regra na versão 3** (ticket DAN-32, sem nota anterior): "vizinhas diretas" são as 4 casas acima, abaixo, à esquerda e à direita. As zonas não se sobrepõem quando os 2 centros estão a 3 ou mais casas de distância (contando só passos retos). A seed do ovo sorteia o 1º centro, depois o 2º entre as casas permitidas, e por fim uma moeda decide qual aspecto do par fica com cada zona. **Por quê a moeda:** o 2º centro tem uma restrição que o 1º não tem, e a moeda garante que nenhum lado do par fica mais raro.
 
 **Por quê:** uma zona pequena para só um aspecto deixaria o outro com o resto da grade, e o Daniel não quer aspecto raro. Se valesse a zona mais próxima, qualquer teste já mostraria um aspecto e o acerto seria muito fácil. Se o perfil fosse herdado, uma linhagem levaria a resposta pronta.
 
