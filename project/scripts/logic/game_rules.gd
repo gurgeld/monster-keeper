@@ -1,6 +1,49 @@
-## General design numbers for a play session (vault/Economia.md, vault/Progressão.md).
+## General design numbers for a play session (vault/Economia.md, vault/Ovo.md, vault/Progressão.md).
 class_name GameRules
 extends Resource
 
 @export var starting_money: int = 1000
 @export var starting_slots: int = 3
+@export var breeds: Array[Breed] = []
+@export var aspects: Array[Aspect] = []
+
+@export_group("Shop")
+@export var shop_size: int = 5
+@export var shop_refresh_weeks: int = 4
+## Fictitious parent alleles: breed base × (1 + a factor in this range).
+@export var shop_allele_min: float = -0.1
+@export var shop_allele_max: float = 0.1
+@export var free_egg_allele_min: float = -0.1
+@export var free_egg_allele_max: float = 0.0
+
+@export_group("Egg price")
+## Price = base + (quality − 6.0) × per_quality, rounded to tens, then limited.
+@export var egg_base_price: int = 650
+@export var egg_price_per_quality: float = 1250.0
+@export var egg_min_price: int = 400
+@export var egg_max_price: int = 900
+## A stored egg sells for this share of its shop price.
+@export var egg_sale_share: float = 0.2
+
+
+func egg_price(quality: float) -> int:
+	var raw := roundi(egg_base_price + (quality - 6.0) * egg_price_per_quality)
+	return clampi(roundi(raw / 10.0) * 10, egg_min_price, egg_max_price)
+
+
+func egg_sale_price(shop_price: int) -> int:
+	return roundi(shop_price * egg_sale_share)
+
+
+func breed_by_id(breed_id: String) -> Breed:
+	for breed in breeds:
+		if breed.id == breed_id:
+			return breed
+	return null
+
+
+func aspect_by_id(aspect_id: String) -> Aspect:
+	for aspect in aspects:
+		if aspect.id == aspect_id:
+			return aspect
+	return null

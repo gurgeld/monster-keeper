@@ -11,6 +11,12 @@ var money: int
 var slots: int
 ## The next fixed ID for a monster or an egg.
 var next_entity_id := 1
+## Eggs the player can buy. A bought egg leaves this list (vault/Economia.md).
+var shop: Array[Egg] = []
+## The week in which the shop changes its eggs.
+var shop_refresh_week: int
+## Stored eggs: no limit, no time limit, no slot (vault/Ovo.md).
+var eggs: Array[Egg] = []
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -18,6 +24,7 @@ func _init(game_rules: GameRules, new_game_seed: int) -> void:
 	game_seed = new_game_seed
 	money = rules.starting_money
 	slots = rules.starting_slots
+	_refresh_shop()
 
 
 ## The seed of one roll. Each roll makes its own RandomNumberGenerator with it,
@@ -42,6 +49,12 @@ func advance_week() -> Dictionary:
 	# 5. Incubation. (These steps come with monsters and eggs.)
 	# 6. World:
 	week += 1
+	report["shop_refreshed"] = week >= shop_refresh_week
+	if report["shop_refreshed"]:
+		_refresh_shop()
+	report["free_egg"] = _free_egg_is_due()
+	if report["free_egg"]:
+		_give_free_egg()
 	# 7. Report (the save comes with the save store).
 	return report
 
@@ -49,8 +62,76 @@ func advance_week() -> Dictionary:
 ## Decisions the player can make now. None of them blocks the week (vault/Fluxo de telas.md).
 ## screen is the ID of the screen the button opens.
 func pending() -> Array[Dictionary]:
-	# "No monster and no egg" is always true until the shop and eggs exist.
-	return [{"text": "Compre um ovo na loja", "screen": "shop"}]
+	var items: Array[Dictionary] = []
+	# Monsters come with the hatch, so "no monster" is always true for now.
+	if eggs.is_empty():
+		items.append({"text": "Compre um ovo na loja", "screen": "shop"})
+	return items
+
+
+## Buys the egg at this position in the shop. Returns "" on success, or the reason for the refusal.
+func buy_egg(shop_index: int) -> String:
+	if shop_index < 0 or shop_index >= shop.size():
+		return "Este ovo não está mais na loja."
+	var egg := shop[shop_index]
+	if money < egg.price:
+		return "Dinheiro insuficiente: o ovo custa %d e você tem %d." % [egg.price, money]
+	money -= egg.price
+	egg.id = new_entity_id()
+	shop.remove_at(shop_index)
+	eggs.append(egg)
+	return ""
+
+
+## Sells a stored egg for a share of its shop price. Returns "" on success, or the reason for the refusal.
+func sell_egg(egg_id: int) -> String:
+	var index := eggs.find_custom(func(egg: Egg) -> bool: return egg.id == egg_id)
+	if index == -1:
+		return "Este ovo não está guardado."
+	# Monsters come with the hatch, so the last egg is always the last thing the player has.
+	if eggs.size() == 1:
+		return "Você não pode vender o último ovo quando não tem monstro."
+	money += rules.egg_sale_price(eggs[index].price)
+	eggs.remove_at(index)
+	return ""
+
+
+## Rolls an egg of a random breed with fictitious parents.
+func _roll_egg(egg_seed: int, allele_min: float, allele_max: float) -> Egg:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = egg_seed
+	var breed := rules.breeds[rng.randi_range(0, rules.breeds.size() - 1)]
+	var egg := Egg.from_random_parents(breed, rng, allele_min, allele_max, rules.aspects)
+	egg.price = rules.egg_price(egg.expected_quality())
+	return egg
+
+
+## Replaces every egg in the shop. Each position has its own seed.
+func _refresh_shop() -> void:
+	shop.clear()
+	for position in rules.shop_size:
+		var egg_seed := event_seed(game_seed, week, position, "shop")
+		shop.append(_roll_egg(egg_seed, rules.shop_allele_min, rules.shop_allele_max))
+	shop_refresh_week = week + rules.shop_refresh_weeks
+
+
+## No monster, no egg, and less money than the cheapest egg in the shop (vault/Economia.md).
+## Monsters come with the hatch, so "no monster" is always true for now.
+func _free_egg_is_due() -> bool:
+	if not eggs.is_empty():
+		return false
+	for egg in shop:
+		if money >= egg.price:
+			return false
+	return true
+
+
+func _give_free_egg() -> void:
+	var egg_id := new_entity_id()
+	var egg := _roll_egg(event_seed(game_seed, week, egg_id, "free_egg"),
+		rules.free_egg_allele_min, rules.free_egg_allele_max)
+	egg.id = egg_id
+	eggs.append(egg)
 
 
 ## A copy of the state with no design data. The seed is text, because JSON numbers
@@ -62,6 +143,9 @@ func to_dict() -> Dictionary:
 		"money": money,
 		"slots": slots,
 		"next_entity_id": next_entity_id,
+		"shop": shop.map(func(egg: Egg) -> Dictionary: return egg.to_dict()),
+		"shop_refresh_week": shop_refresh_week,
+		"eggs": eggs.map(func(egg: Egg) -> Dictionary: return egg.to_dict()),
 	}
 
 
@@ -71,4 +155,7 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	game.money = int(data["money"])
 	game.slots = int(data["slots"])
 	game.next_entity_id = int(data["next_entity_id"])
+	game.shop.assign(data["shop"].map(func(egg: Dictionary) -> Egg: return Egg.from_dict(egg, game_rules)))
+	game.shop_refresh_week = int(data["shop_refresh_week"])
+	game.eggs.assign(data["eggs"].map(func(egg: Dictionary) -> Egg: return Egg.from_dict(egg, game_rules)))
 	return game

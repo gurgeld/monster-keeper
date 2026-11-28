@@ -49,6 +49,17 @@ func _initialize() -> void:
 		"test_event_seed",
 		"test_same_seed_and_commands_give_same_state",
 		"test_save_round_trip",
+		"test_aspect_data",
+		"test_fictitious_parent_aspects_never_repeat_or_oppose",
+		"test_shop_has_5_eggs_and_refreshes_every_4_weeks",
+		"test_same_seed_gives_same_shop",
+		"test_shop_eggs_use_shop_allele_range",
+		"test_buy_egg",
+		"test_buy_egg_refused_without_money",
+		"test_sell_egg_gives_20_percent",
+		"test_sell_last_egg_without_monster_is_refused",
+		"test_pending_buy_egg_turns_off_with_an_egg",
+		"test_free_egg_only_in_design_condition",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -71,6 +82,18 @@ func load_breeds() -> Array[Breed]:
 	for path: String in BREED_PATHS:
 		breeds.append(load(path) as Breed)
 	return breeds
+
+
+func load_rules() -> GameRules:
+	return load(RULES_PATH) as GameRules
+
+
+## An egg with shop parents. The same breed and seed always give the same egg.
+func make_egg(breed: Breed, egg_seed: int) -> Egg:
+	var rules := load_rules()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = egg_seed
+	return Egg.from_random_parents(breed, rng, rules.shop_allele_min, rules.shop_allele_max, rules.aspects)
 
 
 func is_within(value: float, base: float, variation: float) -> bool:
@@ -100,7 +123,7 @@ func test_parents_alleles_vary_within_10_percent() -> bool:
 	for breed: Breed in load_breeds():
 		var all_ok := true
 		for seed_value in SEEDS_TO_CHECK:
-			var egg := Egg.from_random_parents(breed, seed_value)
+			var egg := make_egg(breed, seed_value)
 			for parent: Monster in [egg.father, egg.mother]:
 				for i in Monster.STAT_COUNT:
 					var base: float = breed.growth_rates[i]
@@ -117,17 +140,18 @@ func test_parents_alleles_vary_within_10_percent() -> bool:
 func test_same_egg_seed_gives_same_egg_and_monster() -> bool:
 	var breed: Breed = load_breeds()[0]
 	var effect := WordEffect.from_word("fogo", 99)
-	var egg_a := Egg.from_random_parents(breed, 12345)
-	var egg_b := Egg.from_random_parents(breed, 12345)
+	var egg_a := make_egg(breed, 12345)
+	var egg_b := make_egg(breed, 12345)
 	check(egg_a.father.alleles_a == egg_b.father.alleles_a, "same seed, same father")
-	check(egg_a.price == egg_b.price, "same seed, same price")
-	var child_a := egg_a.hatch(effect)
-	var child_b := egg_b.hatch(effect)
+	check(egg_a.sex == egg_b.sex, "same seed, same sex")
+	check(egg_a.father.aspects == egg_b.father.aspects, "same seed, same father aspects")
+	var child_a := egg_a.hatch(effect, 7)
+	var child_b := egg_b.hatch(effect, 7)
 	check(child_a.breed == breed, "child keeps the egg breed")
 	check(child_a.growth_rates == child_b.growth_rates, "same seed, same child growth rates")
 	check(child_a.stats == child_b.stats, "same seed, same child stats")
-	check(Egg.from_random_parents(breed, 1).father.alleles_a
-		!= Egg.from_random_parents(breed, 2).father.alleles_a, "different seeds, different parents")
+	check(make_egg(breed, 1).father.alleles_a
+		!= make_egg(breed, 2).father.alleles_a, "different seeds, different parents")
 	return true
 
 
@@ -136,8 +160,8 @@ func test_child_gets_one_allele_from_each_parent() -> bool:
 	var effect := WordEffect.from_word("vento", 7)
 	var all_ok := true
 	for seed_value in SEEDS_TO_CHECK:
-		var egg := Egg.from_random_parents(breed, seed_value)
-		var child := egg.hatch(effect)
+		var egg := make_egg(breed, seed_value)
+		var child := egg.hatch(effect, seed_value)
 		for i in Monster.STAT_COUNT:
 			var from_father: Array[float] = [egg.father.alleles_a[i], egg.father.alleles_b[i]]
 			var from_mother: Array[float] = [egg.mother.alleles_a[i], egg.mother.alleles_b[i]]
@@ -155,7 +179,7 @@ func test_initial_stats_vary_within_10_percent() -> bool:
 	for breed: Breed in load_breeds():
 		var all_ok := true
 		for seed_value in SEEDS_TO_CHECK:
-			var monster := Egg.from_random_parents(breed, seed_value).hatch(effect)
+			var monster := make_egg(breed, seed_value).hatch(effect, seed_value)
 			for i in Monster.STAT_COUNT:
 				var base: int = breed.initial_stats[i]
 				var stat: int = monster.stats[i]
@@ -166,13 +190,14 @@ func test_initial_stats_vary_within_10_percent() -> bool:
 
 
 func test_egg_price_follows_quality() -> bool:
-	check(Egg.price_for_quality(6.0) == 650, "quality 6.0 costs 650")
-	check(Egg.price_for_quality(6.1) == 780, "quality 6.1 costs 780 (775 rounded to tens)")
-	check(Egg.price_for_quality(5.8) == 400, "quality 5.8 costs 400")
-	check(Egg.price_for_quality(5.0) == 400, "price never goes below 400")
-	check(Egg.price_for_quality(7.0) == 900, "price never goes above 900")
-	var egg := Egg.from_random_parents(load_breeds()[2], 5)
-	check(egg.price == Egg.price_for_quality(egg.expected_quality()), "egg price uses its quality")
+	var rules := load_rules()
+	check(rules.egg_price(6.0) == 650, "quality 6.0 costs 650")
+	check(rules.egg_price(6.1) == 780, "quality 6.1 costs 780 (775 rounded to tens)")
+	check(rules.egg_price(5.8) == 400, "quality 5.8 costs 400")
+	check(rules.egg_price(5.0) == 400, "price never goes below 400")
+	check(rules.egg_price(7.0) == 900, "price never goes above 900")
+	for egg: Egg in new_game(5).shop:
+		check(egg.price == rules.egg_price(egg.expected_quality()), "shop egg price uses its quality")
 	return true
 
 
@@ -303,12 +328,21 @@ func test_stats_cap_at_999() -> bool:
 
 
 func test_grade_letters() -> bool:
+	check(Monster.grade(0.39) == "F", "0.39 is F")
+	check(Monster.grade(0.499) == "F", "just below 0.5 is F")
 	check(Monster.grade(0.5) == "E", "0.5 is E")
+	check(Monster.grade(0.699) == "E", "just below 0.7 is E")
 	check(Monster.grade(0.7) == "D", "0.7 is D")
+	check(Monster.grade(0.899) == "D", "just below 0.9 is D")
+	check(Monster.grade(0.9) == "C", "0.9 is C")
 	check(Monster.grade(1.0) == "C", "1.0 is C")
+	check(Monster.grade(1.099) == "C", "just below 1.1 is C")
 	check(Monster.grade(1.1) == "B", "1.1 is B")
+	check(Monster.grade(1.299) == "B", "just below 1.3 is B")
 	check(Monster.grade(1.3) == "A", "1.3 is A")
-	check(Monster.grade(1.54) == "A", "above 1.5 shows A for now")
+	check(Monster.grade(1.499) == "A", "just below 1.5 is A")
+	check(Monster.grade(1.5) == "S", "1.5 is S")
+	check(Monster.grade(1.82) == "S", "1.82 is S")
 	return true
 
 
@@ -528,7 +562,7 @@ func test_most_fights_last_9_to_30_actions() -> bool:
 # --- Game, version 3 (vault/Protótipo jogável.md, vault/Treino semanal.md) ---
 
 func new_game(game_seed: int) -> Game:
-	return Game.new(load(RULES_PATH) as GameRules, game_seed)
+	return Game.new(load_rules(), game_seed)
 
 
 func test_new_game_starts_at_week_1() -> bool:
@@ -579,11 +613,17 @@ func test_event_seed() -> bool:
 	return true
 
 
-## Runs the same commands on a game: some weeks, with new entities on the way.
+## Runs the same commands on a game: some weeks, with new entities, purchases and sales on the way.
 func play_weeks(game: Game, weeks: int) -> void:
 	for i in weeks:
 		if i % 3 == 0:
 			game.new_entity_id()
+		if i % 4 == 1:
+			game.money += 2000
+			game.buy_egg(0)
+			game.buy_egg(0)
+		if i % 4 == 2:
+			game.sell_egg(game.eggs[0].id)
 		game.advance_week()
 
 
@@ -601,12 +641,220 @@ func test_save_round_trip() -> bool:
 	var big_seed := 9007199254740993
 	var original := new_game(big_seed)
 	play_weeks(original, 5)
-	var json := JSON.stringify(original.to_dict())
-	var loaded := Game.from_dict(JSON.parse_string(json), load(RULES_PATH) as GameRules)
+	check(not original.eggs.is_empty(), "the saved game has eggs")
+	# full_precision keeps every digit of the alleles.
+	var json := JSON.stringify(original.to_dict(), "", true, true)
+	var loaded := Game.from_dict(JSON.parse_string(json), load_rules())
 	check(loaded.game_seed == big_seed, "the game seed survives the JSON as text")
 	check(loaded.to_dict() == original.to_dict(), "to_dict -> JSON -> from_dict gives the same state")
 	play_weeks(original, 5)
 	play_weeks(loaded, 5)
 	check(loaded.to_dict() == original.to_dict(), "the weeks after loading give the same result")
 	check(loaded.new_entity_id() == original.new_entity_id(), "the ID counter survives the save")
+	return true
+
+
+# --- Aspects (vault/Personalidade.md) ---
+
+func test_aspect_data() -> bool:
+	var aspects := load_rules().aspects
+	check(aspects.size() == 8, "there are 8 aspects")
+	var ids := {}
+	for aspect: Aspect in aspects:
+		ids[aspect.id] = aspect
+	check(ids.size() == 8, "aspect IDs are unique")
+	for aspect: Aspect in aspects:
+		if aspect.opposite_id != "":
+			var opposite: Aspect = ids.get(aspect.opposite_id)
+			check(opposite != null and opposite.opposite_id == aspect.id,
+				"%s and its opposite point to each other" % aspect.name)
+	check(ids["esforcado"].opposite_id == "preguicoso", "Esforçado is the opposite of Preguiçoso")
+	check(ids["robusto"].opposite_id == "" and ids["sensivel"].opposite_id == "", "Robusto and Sensível have no opposite")
+	check(ids["esforcado"].training_gain == 0.1 and ids["esforcado"].training_fatigue_added == 5,
+		"Esforçado: training +10%, +5 fatigue")
+	check(ids["leal"].obedience == 15 and ids["rebelde"].obedience == -15, "Leal +15, Rebelde -15 obedience")
+	return true
+
+
+func test_fictitious_parent_aspects_never_repeat_or_oppose() -> bool:
+	var all_ok := true
+	var seen := {}
+	for breed: Breed in load_breeds():
+		for seed_value in SEEDS_TO_CHECK:
+			var egg := make_egg(breed, seed_value)
+			for parent: Monster in [egg.father, egg.mother]:
+				if parent.aspects.size() != 3:
+					all_ok = false
+				for aspect: Aspect in parent.aspects:
+					seen[aspect.id] = true
+					for other: Aspect in parent.aspects:
+						if other != aspect and (other.id == aspect.id or other.id == aspect.opposite_id):
+							all_ok = false
+	check(all_ok, "every fictitious parent has 3 aspects, none repeated, none opposite")
+	check(seen.size() == 8, "all 8 aspects appear in parents")
+	return true
+
+
+# --- Shop and eggs (vault/Ovo.md, vault/Economia.md) ---
+
+func shop_dicts(game: Game) -> Array:
+	return game.shop.map(func(egg: Egg) -> Dictionary: return egg.to_dict())
+
+
+func test_shop_has_5_eggs_and_refreshes_every_4_weeks() -> bool:
+	var game := new_game(3)
+	check(game.shop.size() == 5, "the shop shows 5 eggs")
+	check(game.shop_refresh_week == 5, "the first refresh is in week 5")
+	var first := shop_dicts(game)
+	var refreshed: Array[bool] = []
+	for i in 3:
+		refreshed.append(game.advance_week()["shop_refreshed"])
+	check(shop_dicts(game) == first, "the shop keeps its eggs in weeks 2 to 4")
+	check(refreshed == [false, false, false], "the report has no refresh in weeks 2 to 4")
+	check(game.advance_week()["shop_refreshed"], "the report tells the shop refreshed in week 5")
+	check(game.shop.size() == 5 and shop_dicts(game) != first, "week 5 has 5 new eggs")
+	check(game.shop_refresh_week == 9, "the next refresh is in week 9")
+	return true
+
+
+func test_same_seed_gives_same_shop() -> bool:
+	var a := new_game(77)
+	var b := new_game(77)
+	check(shop_dicts(a) == shop_dicts(b), "same seed gives the same shop")
+	check(shop_dicts(a) != shop_dicts(new_game(78)), "another seed gives another shop")
+	for i in 8:
+		a.advance_week()
+		b.advance_week()
+	check(shop_dicts(a) == shop_dicts(b), "same seed gives the same shop after refreshes")
+	var breeds := {}
+	var sexes := {}
+	for game_seed in 40:
+		for egg: Egg in new_game(game_seed).shop:
+			breeds[egg.breed.id] = true
+			sexes[egg.sex] = true
+	check(breeds.size() == 3, "the shop rolls every breed")
+	check(sexes.size() == 2, "the shop rolls both sexes")
+	return true
+
+
+func test_shop_eggs_use_shop_allele_range() -> bool:
+	var all_ok := true
+	for game_seed in 40:
+		for egg: Egg in new_game(game_seed).shop:
+			for parent: Monster in [egg.father, egg.mother]:
+				for i in Monster.STAT_COUNT:
+					var base: float = egg.breed.growth_rates[i]
+					if not is_within(parent.alleles_a[i], base, 0.1) or not is_within(parent.alleles_b[i], base, 0.1):
+						all_ok = false
+			if egg.father.sex != Monster.Sex.MALE or egg.mother.sex != Monster.Sex.FEMALE:
+				all_ok = false
+	check(all_ok, "shop parents have alleles within base ±10%, a male father and a female mother")
+	return true
+
+
+func test_buy_egg() -> bool:
+	var game := new_game(4)
+	var egg: Egg = game.shop[2]
+	var price := egg.price
+	check(game.buy_egg(2) == "", "buying with enough money succeeds")
+	check(game.money == 1000 - price, "buying takes the price")
+	check(game.eggs == [egg], "the bought egg is stored")
+	check(egg.id > 0, "the bought egg gets an ID")
+	check(game.shop.size() == 4 and not egg in game.shop, "the bought egg leaves the shop")
+	check(game.buy_egg(9) != "", "buying an egg that is not in the shop is refused")
+	return true
+
+
+func test_buy_egg_refused_without_money() -> bool:
+	var game := new_game(4)
+	game.money = game.shop[0].price - 1
+	var reason := game.buy_egg(0)
+	check(reason != "", "buying without enough money is refused with a reason")
+	check(game.money == game.shop[0].price - 1 and game.eggs.is_empty() and game.shop.size() == 5,
+		"a refused purchase changes nothing")
+	return true
+
+
+func test_sell_egg_gives_20_percent() -> bool:
+	var game := new_game(4)
+	game.money = 5000
+	game.buy_egg(0)
+	game.buy_egg(0)
+	var egg: Egg = game.eggs[0]
+	var money_before := game.money
+	check(game.sell_egg(egg.id) == "", "selling a stored egg succeeds")
+	check(game.money == money_before + roundi(egg.price * 0.2), "selling gives 20% of the shop price")
+	check(game.eggs.size() == 1 and not egg in game.eggs, "the sold egg leaves the stored eggs")
+	check(game.sell_egg(egg.id) != "", "selling an egg that is not stored is refused")
+	check(load_rules().egg_sale_price(400) == 80 and load_rules().egg_sale_price(900) == 180, "sale prices go from 80 to 180")
+	return true
+
+
+func test_sell_last_egg_without_monster_is_refused() -> bool:
+	var game := new_game(4)
+	game.buy_egg(0)
+	var money_before := game.money
+	check(game.sell_egg(game.eggs[0].id) != "", "selling the last egg with no monster is refused")
+	check(game.eggs.size() == 1 and game.money == money_before, "a refused sale changes nothing")
+	return true
+
+
+func test_pending_buy_egg_turns_off_with_an_egg() -> bool:
+	var game := new_game(4)
+	game.buy_egg(0)
+	check(game.pending().all(func(item: Dictionary) -> bool: return item["screen"] != "shop"),
+		"with an egg, there is no buy-an-egg pending item")
+	return true
+
+
+func cheapest_price(game: Game) -> int:
+	var cheapest := 100000
+	for egg: Egg in game.shop:
+		cheapest = mini(cheapest, egg.price)
+	return cheapest
+
+
+func test_free_egg_only_in_design_condition() -> bool:
+	var rules := load_rules()
+	# No monster, no egg, money below the cheapest egg: 1 free egg.
+	var poor := new_game(6)
+	poor.money = 0
+	var report := poor.advance_week()
+	check(poor.eggs.size() == 1 and report["free_egg"], "a player with nothing gets 1 free egg")
+	var free_egg: Egg = poor.eggs[0]
+	check(free_egg.id > 0, "the free egg gets an ID")
+	var all_low := true
+	for parent: Monster in [free_egg.father, free_egg.mother]:
+		for i in Monster.STAT_COUNT:
+			var base: float = free_egg.breed.growth_rates[i]
+			for allele: float in [parent.alleles_a[i], parent.alleles_b[i]]:
+				if allele < base * (1.0 + rules.free_egg_allele_min) - EPSILON or allele > base + EPSILON:
+					all_low = false
+	check(all_low, "free egg alleles are base -10% to 0%")
+	check(poor.advance_week()["free_egg"] == false and poor.eggs.size() == 1, "with the free egg, no second free egg")
+
+	# Money equal to the cheapest egg: no free egg.
+	var exact := new_game(6)
+	exact.money = cheapest_price(exact)
+	check(exact.advance_week()["free_egg"] == false and exact.eggs.is_empty(), "money for the cheapest egg: no free egg")
+
+	# Money just below the cheapest egg: free egg.
+	var almost := new_game(6)
+	almost.money = cheapest_price(almost) - 1
+	check(almost.advance_week()["free_egg"] and almost.eggs.size() == 1, "1 less than the cheapest egg: free egg")
+
+	# A stored egg and no money: no free egg.
+	var with_egg := new_game(6)
+	with_egg.buy_egg(0)
+	with_egg.money = 0
+	check(with_egg.advance_week()["free_egg"] == false and with_egg.eggs.size() == 1, "with a stored egg: no free egg")
+
+	# A new game has money: no free egg.
+	check(new_game(6).advance_week()["free_egg"] == false, "a new game gets no free egg")
+
+	# The same seed gives the same free egg.
+	var again := new_game(6)
+	again.money = 0
+	again.advance_week()
+	check(again.eggs[0].to_dict() == free_egg.to_dict(), "the same seed gives the same free egg")
 	return true

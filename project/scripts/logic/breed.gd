@@ -3,6 +3,8 @@
 class_name Breed
 extends Resource
 
+## Fixed ID for the save, for example "tatuco".
+@export var id: String = ""
 @export var name: String = ""
 @export var growth_rates: Array[float] = []
 @export var initial_stats: Array[int] = []

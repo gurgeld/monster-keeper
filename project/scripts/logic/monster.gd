@@ -3,6 +3,7 @@ class_name Monster
 extends Resource
 
 enum Stat { LIFE, POWER, INTELLIGENCE, SKILL, SPEED, DEFENSE }
+enum Sex { MALE, FEMALE }
 const STAT_COUNT := 6
 ## Training rules (vault/Treino semanal.md).
 const TRAINING_BASE_GAIN := 10.0
@@ -12,6 +13,7 @@ const MAX_FATIGUE := 100
 const MAX_STAT := 999
 
 @export var breed: Breed
+@export var sex: Sex = Sex.MALE
 ## Two alleles per stat (vault/Procriação.md). Hidden from the player.
 @export var alleles_a: Array[float] = []
 @export var alleles_b: Array[float] = []
@@ -19,6 +21,8 @@ const MAX_STAT := 999
 @export var growth_rates: Array[float] = []
 @export var stats: Array[int] = []
 @export var fatigue: int = 0
+## 3 different aspects, none opposite to another (vault/Personalidade.md).
+@export var aspects: Array[Aspect] = []
 
 
 ## Trains one stat and returns how much it went up.
@@ -37,6 +41,8 @@ func rest() -> void:
 
 ## Letter shown to the player for a growth rate (vault/Stats.md).
 static func grade(rate: float) -> String:
+	if rate < 0.5:
+		return "F"
 	if rate < 0.7:
 		return "E"
 	if rate < 0.9:
@@ -45,4 +51,55 @@ static func grade(rate: float) -> String:
 		return "C"
 	if rate < 1.3:
 		return "B"
-	return "A"
+	if rate < 1.5:
+		return "A"
+	return "S"
+
+
+## A copy of the monster for the save. Breed and aspects go as IDs (vault/Save.md).
+func to_dict() -> Dictionary:
+	return {
+		"breed": breed.id,
+		"sex": sex,
+		"alleles_a": _floats_to_text(alleles_a),
+		"alleles_b": _floats_to_text(alleles_b),
+		"growth_rates": _floats_to_text(growth_rates),
+		"stats": stats.duplicate(),
+		"fatigue": fatigue,
+		"aspects": aspects.map(func(aspect: Aspect) -> String: return aspect.id),
+	}
+
+
+static func from_dict(data: Dictionary, rules: GameRules) -> Monster:
+	var monster := Monster.new()
+	monster.breed = rules.breed_by_id(data["breed"])
+	monster.sex = int(data["sex"]) as Sex
+	monster.alleles_a = _text_to_floats(data["alleles_a"])
+	monster.alleles_b = _text_to_floats(data["alleles_b"])
+	monster.growth_rates = _text_to_floats(data["growth_rates"])
+	monster.stats.assign(data["stats"].map(func(value: Variant) -> int: return int(value)))
+	monster.fatigue = int(data["fatigue"])
+	monster.aspects.assign(data["aspects"].map(func(aspect_id: String) -> Aspect: return rules.aspect_by_id(aspect_id)))
+	return monster
+
+
+## Godot's JSON keeps only 16 digits of a float, so a float can change after a load.
+## The save keeps the 64 bits of each float as text instead (vault/Save.md).
+static func _floats_to_text(values: Array[float]) -> Array[String]:
+	var bytes := PackedByteArray()
+	bytes.resize(8)
+	var texts: Array[String] = []
+	for value in values:
+		bytes.encode_double(0, value)
+		texts.append(str(bytes.decode_s64(0)))
+	return texts
+
+
+static func _text_to_floats(texts: Array) -> Array[float]:
+	var bytes := PackedByteArray()
+	bytes.resize(8)
+	var values: Array[float] = []
+	for text: String in texts:
+		bytes.encode_s64(0, text.to_int())
+		values.append(bytes.decode_double(0))
+	return values

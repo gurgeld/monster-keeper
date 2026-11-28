@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Aspect" format=3]
+
+[ext_resource type="Script" path="res://scripts/logic/aspect.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ansioso"
+name = "Ansioso"
+opposite_id = "calmo"
+color = Color(0.95, 0.85, 0.1, 1)
+training_gain = 0.1
+training_fatigue_added = 0
+rest_fatigue_removed = 0
+stress_up = 0.5
+stress_down = 0.0
+obedience = 0
