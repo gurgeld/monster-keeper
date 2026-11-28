@@ -35,6 +35,7 @@ func _initialize() -> void:
 		"test_breed_battle_data_follows_rules",
 		"test_same_fight_seed_gives_same_result_and_log",
 		"test_battle_life_is_stat_plus_90",
+		"test_fight_log_names_the_skill_used",
 		"test_type_multipliers",
 		"test_guard_cancels_weakness",
 		"test_skipped_action_counts_for_cooldown",
@@ -497,6 +498,26 @@ func fighter_with_stats(breed: Breed, stats: Array[int],
 	for i in breed.skills.size():
 		all_skills.append(i)
 	return Fighter.create(breed, stats, all_skills, obedience, strategy)
+
+
+## The fight log on the Week screen shows event["skill"] as the skill name.
+func test_fight_log_names_the_skill_used() -> bool:
+	var breeds := load_breeds()
+	var fighters: Array[Fighter] = [make_fighter(breeds[0], 150), make_fighter(breeds[2], 150)]
+	var result := Battle.fight(fighters[0], fighters[1], 777, battle_rules())
+	var names_ok := true
+	var used := {}
+	for event: Dictionary in result.events:
+		if event["kind"] != "hit" and event["kind"] != "miss":
+			continue
+		var fighter := fighters[event["actor"]]
+		var unlocked := fighter.unlocked_skills.map(func(index: int) -> String: return fighter.breed.skills[index].name)
+		if not (event["skill"] is String and event["skill"] in unlocked):
+			names_ok = false
+		used[event["skill"]] = true
+	check(names_ok, "each hit and miss names an unlocked skill of the actor")
+	check(used.size() > 2, "the log names more than the first skill of each breed")
+	return true
 
 
 func test_battle_life_is_stat_plus_90() -> bool:

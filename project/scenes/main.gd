@@ -260,11 +260,11 @@ func add_tournament_card(result: Dictionary) -> void:
 			else "Oponente %d (%s)" % [int(row["fighter"]), game.rules.breed_by_id(row["breed"]).name]
 		add_label("%dº %s — pontos: %d — soma da Vida restante: %d%%" % [i + 1, who, int(row["points"]), roundi(row["life"])], 16, box)
 	for fight: Dictionary in result["fights"]:
-		add_fight_log(fight, monster_name, game.rules.breed_by_id(result["breed"]), box)
+		add_fight_log(fight, monster_name, box)
 
 
 ## The log of 1 fight in a closed section the player can open.
-func add_fight_log(fight: Dictionary, monster_name: String, monster_breed: Breed, parent: Node) -> void:
+func add_fight_log(fight: Dictionary, monster_name: String, parent: Node) -> void:
 	var opponent := "Oponente %d (%s)" % [int(fight["opponent"]), game.rules.breed_by_id(fight["breed"]).name]
 	var lines := VBoxContainer.new()
 	lines.visible = false
@@ -274,7 +274,6 @@ func add_fight_log(fight: Dictionary, monster_name: String, monster_breed: Breed
 	parent.add_child(toggle)
 	parent.add_child(lines)
 	var names: Array[String] = [monster_name, opponent]
-	var breeds: Array[Breed] = [monster_breed, game.rules.breed_by_id(fight["breed"])]
 	for event: Dictionary in fight["events"]:
 		var actor := int(event["actor"])
 		var text := ""
@@ -284,9 +283,9 @@ func add_fight_log(fight: Dictionary, monster_name: String, monster_breed: Breed
 			"skip":
 				text = "%s ignora a ordem e não faz nada." % names[actor]
 			"miss":
-				text = "%s usa %s e erra." % [names[actor], breeds[actor].skills[int(event["skill"])].name]
+				text = "%s usa %s e erra." % [names[actor], event["skill"]]
 			"hit":
-				text = "%s usa %s: %d de dano." % [names[actor], breeds[actor].skills[int(event["skill"])].name, int(event["damage"])]
+				text = "%s usa %s: %d de dano." % [names[actor], event["skill"], int(event["damage"])]
 		add_label(text, 14, lines)
 	add_label("Vida restante: %d%% x %d%%" % [roundi(fight["life_percent"][0]), roundi(fight["life_percent"][1])], 14, lines)
 
