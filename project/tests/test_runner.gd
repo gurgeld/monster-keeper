@@ -133,6 +133,14 @@ func _initialize() -> void:
 		"test_pending_pair_ready_to_breed_turns_on_and_off",
 		"test_pending_buttons_of_shop_eggs_and_incubation",
 		"test_week_passes_with_every_pending_item_open",
+		"test_advance_until_alert_stops_at_hatch_and_incubation_week",
+		"test_advance_until_alert_stops_when_the_egg_leaves_the_gestation",
+		"test_advance_until_alert_stops_before_a_tournament_with_no_entry",
+		"test_advance_until_alert_stops_at_tournament_result_and_level_up",
+		"test_advance_until_alert_stops_at_phase_change_life_warning_and_death",
+		"test_advance_until_alert_stops_at_fatigue_80_and_stress_70",
+		"test_advance_until_alert_stops_at_60_weeks",
+		"test_advance_until_alert_stops_when_the_ranch_is_empty",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -2666,4 +2674,132 @@ func test_week_passes_with_every_pending_item_open() -> bool:
 		check(button in buttons, "the pending item %s is open" % button)
 	game.advance_week()
 	check(game.week == 4, "the week passes with the pending items open")
+	return true
+
+
+func alert_kinds(report: Dictionary) -> Array:
+	return report.get("alerts", []).map(func(alert: Dictionary) -> String: return alert["kind"])
+
+
+## Clicks "Avançar até um aviso" until an alert of this kind. Each click must stop at an alert.
+## Returns the report of the click with the alert, or {}.
+func advance_until_kind(game: Game, kind: String) -> Dictionary:
+	for i in 30:
+		var report := game.advance_until_alert()
+		if report["stop"] != "alert":
+			check(false, "a click stopped with no alert (%s) before the alert %s" % [report["stop"], kind])
+			return {}
+		if kind in alert_kinds(report):
+			return report
+	return {}
+
+
+func test_advance_until_alert_stops_at_hatch_and_incubation_week() -> bool:
+	var game := game_with_eggs(70, 1)
+	game.start_incubation(game.eggs[0].id, "fogo")
+	var report := game.advance_until_alert()
+	check(report["stop"] == "alert" and report["weeks"] == 1 and "incubation_week" in alert_kinds(report),
+		"in the incubation, each week stops with the alert of the adjustment")
+	report = advance_until_kind(game, "hatch")
+	check(report.get("last_week") == 4 and report["births"].size() == 1, "the click stops in week 4, when the egg hatches")
+	check(not "incubation_week" in alert_kinds(report), "after the hatch, no incubation week alert")
+	return true
+
+
+func test_advance_until_alert_stops_when_the_egg_leaves_the_gestation() -> bool:
+	var game := game_with_pair(71)
+	game.mark_conception(mother_of(game).id, father_of(game).id)
+	var report := advance_until_kind(game, "gestation_egg")
+	check(report.get("last_week") == 9 and report["gestation_eggs"].size() == 1, "the click stops in week 9, with the egg")
+	return true
+
+
+func test_advance_until_alert_stops_before_a_tournament_with_no_entry() -> bool:
+	var game := game_with_pair(72)
+	var report := game.advance_until_alert()
+	check(report["stop"] == "alert" and report["last_week"] == 2 and "tournament_next_week" in alert_kinds(report),
+		"the click stops after week 2: the Regional of week 4 is next week and has no entry")
+	game.enter_tournament(father_of(game).id, 4, 0, Battle.Strategy.BALANCED)
+	game.enter_tournament(mother_of(game).id, 8, 0, Battle.Strategy.BALANCED)
+	report = game.advance_until_alert()
+	check(report["last_week"] == 4 and "tournament_result" in alert_kinds(report)
+		and not "tournament_next_week" in alert_kinds(report), "with the entries, the next stop is the tournament result")
+	return true
+
+
+func test_advance_until_alert_stops_at_tournament_result_and_level_up() -> bool:
+	var game := game_with_monster(73)
+	var monster: Monster = game.monsters[0]
+	set_all_stats(monster, 999)
+	monster.unlock_skills()
+	game.enter_tournament(monster.id, 8, 0, Battle.Strategy.BALANCED)
+	var report := game.advance_until_alert()
+	check(report["last_week"] == 8 and "tournament_result" in alert_kinds(report) and "level_up" in alert_kinds(report),
+		"the click stops in week 8 with the result and the level change")
+	return true
+
+
+func test_advance_until_alert_stops_at_phase_change_life_warning_and_death() -> bool:
+	var game := game_with_pair(74)
+	father_of(game).age = 108
+	var report := advance_until_kind(game, "phase_change")
+	check(report.get("last_week") == 3, "the click stops in week 3, when the monster gets to week 111 of life")
+	game = game_with_pair(74)
+	father_of(game).age = 145
+	report = advance_until_kind(game, "life_warning")
+	check(report.get("last_week") == 3, "the click stops in week 3, when 8 weeks of life are left")
+	game = game_with_pair(74)
+	mother_of(game).age = 154
+	report = advance_until_kind(game, "death")
+	check(report.get("last_week") == 3 and report["deaths"].size() == 1, "the click stops in week 3, when the monster dies")
+	return true
+
+
+func test_advance_until_alert_stops_at_fatigue_80_and_stress_70() -> bool:
+	var game := game_with_monster(75)
+	var monster: Monster = game.monsters[0]
+	var first_week := game.week
+	game.set_routine(monster.id, [Monster.Stat.POWER], [])
+	monster.fatigue = 70
+	var report := game.advance_until_alert()
+	check(report["last_week"] == first_week and "fatigue" in alert_kinds(report), "the click stops when the fatigue gets to 80")
+	check(not "stress" in alert_kinds(report), "the stress did not get to 70")
+	game = game_with_monster(75)
+	monster = game.monsters[0]
+	game.set_routine(monster.id, [Monster.Stat.POWER], [])
+	monster.fatigue = 100
+	monster.stress = 65
+	report = game.advance_until_alert()
+	check(report["last_week"] == first_week and "stress" in alert_kinds(report), "the click stops when the stress gets to 70")
+	check(not "fatigue" in alert_kinds(report), "a fatigue that was already 80 or more is not a new alert")
+	return true
+
+
+func test_advance_until_alert_stops_at_60_weeks() -> bool:
+	# With the data of the game, a monster always has a tournament alert in 12 weeks or less.
+	# These rules have no edition in 60 weeks, so no alert comes.
+	var rules := load_rules().duplicate(true) as GameRules
+	for level: TournamentLevel in rules.tournament_levels:
+		level.interval_weeks = 1000
+	var game := Game.new(rules, 76)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 76
+	var egg := Egg.from_random_parents(rules.breeds[0], rng, -0.1, 0.1, rules.aspects)
+	var monster := egg.father
+	monster.id = game.new_entity_id()
+	monster.stats.assign(rules.breeds[0].initial_stats)
+	monster.age = 45
+	game.monsters.append(monster)
+	var report := game.advance_until_alert()
+	check(report["stop"] == "limit" and report["weeks"] == 60 and report["week"] == 1 and report["last_week"] == 60
+		and game.week == 61, "with no alert, the click stops after 60 weeks")
+	check(report["actions"].size() == 60, "the report has the actions of the 60 weeks")
+	return true
+
+
+func test_advance_until_alert_stops_when_the_ranch_is_empty() -> bool:
+	var game := game_with_eggs(77, 1)
+	var report := game.advance_until_alert()
+	check(report["stop"] == "empty_ranch" and report["weeks"] == 1 and alert_kinds(report).is_empty(),
+		"with no monster and no egg in incubation, the click stops after 1 week")
 	return true

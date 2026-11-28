@@ -107,6 +107,77 @@ func advance_week() -> Dictionary:
 	return report
 
 
+## Plays weeks until an alert of the fixed list, the limit of weeks, or a ranch with no monster and
+## no egg in incubation (vault/Fluxo de telas.md, Avançar até um aviso). It plays at least 1 week.
+## Returns the reports of the weeks in one report: lists are joined, and "week" is the first week.
+## It also has "last_week", "weeks", "alerts" (see week_alerts) and "stop": "alert", "limit" or "empty_ranch".
+func advance_until_alert() -> Dictionary:
+	var total := {}
+	for i in rules.advance_until_alert_weeks:
+		var start := {}
+		for monster in monsters:
+			start[monster.id] = [monster.fatigue, monster.stress]
+		var report := advance_week()
+		_add_to_report(total, report)
+		total["last_week"] = report["week"]
+		total["weeks"] = i + 1
+		total["alerts"] = week_alerts(report, start)
+		if not total["alerts"].is_empty():
+			total["stop"] = "alert"
+			return total
+		if monsters.is_empty() and incubations.is_empty():
+			total["stop"] = "empty_ranch"
+			return total
+	total["stop"] = "limit"
+	return total
+
+
+static func _add_to_report(total: Dictionary, report: Dictionary) -> void:
+	for key: String in report:
+		if not total.has(key):
+			total[key] = report[key].duplicate() if report[key] is Array else report[key]
+		elif report[key] is Array:
+			total[key].append_array(report[key])
+		elif report[key] is bool:
+			total[key] = total[key] or report[key]
+
+
+## The alerts of the fixed list after a week (vault/Fluxo de telas.md, Avançar até um aviso).
+## start has the [fatigue, stress] of each monster ID at the start of the week: the fatigue and
+## stress alerts come only in the week the value gets to the limit. Each alert: {"kind", "text"}.
+## Computed now, never saved.
+func week_alerts(report: Dictionary, start: Dictionary) -> Array[Dictionary]:
+	var alerts: Array[Dictionary] = []
+	for monster_id: int in report["births"]:
+		alerts.append({"kind": "hatch", "text": "Um ovo chocou: %s." % monster_of(monster_id).name})
+	for egg_id: int in report["gestation_eggs"]:
+		alerts.append({"kind": "gestation_egg", "text": "Um ovo saiu da gestação (ovo %d)." % egg_id})
+	for result: Dictionary in report["tournaments"]:
+		var level_name := rules.tournament_levels[result["level"]].name
+		alerts.append({"kind": "tournament_result", "text": "Resultado do torneio %s: %dº lugar." % [level_name, result["place"] + 1]})
+		if result["level_up"]:
+			alerts.append({"kind": "level_up", "text": "Um monstro subiu de nível no %s." % level_name})
+	for change: Dictionary in report["phase_changes"]:
+		alerts.append({"kind": "phase_change", "text": "%s mudou de fase de idade." % monster_of(change["monster"]).name})
+	for monster_id: int in report["life_warnings"]:
+		alerts.append({"kind": "life_warning",
+			"text": "%s tem só %d semanas de vida." % [monster_of(monster_id).name, rules.life_warning_weeks]})
+	for record: Dictionary in report["deaths"]:
+		alerts.append({"kind": "death", "text": "%s morreu." % record["name"]})
+	for monster in monsters:
+		var before: Array = start.get(monster.id, [0, 0])
+		if monster.fatigue >= rules.alert_fatigue and before[0] < rules.alert_fatigue:
+			alerts.append({"kind": "fatigue", "text": "%s tem fadiga %d." % [monster.name, monster.fatigue]})
+		if monster.stress >= rules.alert_stress and before[1] < rules.alert_stress:
+			alerts.append({"kind": "stress", "text": "%s tem estresse %d." % [monster.name, monster.stress]})
+		for edition in _open_editions_of(monster, week + 1, week + 1):
+			alerts.append({"kind": "tournament_next_week", "text": "%s na próxima semana sem inscrição de %s." % [
+				rules.tournament_levels[edition["level"]].name, monster.name]})
+	if not incubations.is_empty():
+		alerts.append({"kind": "incubation_week", "text": "Semana de incubação: você pode ajustar."})
+	return alerts
+
+
 ## Decisions the player can make now. None of them blocks the week (vault/Fluxo de telas.md).
 ## Each item: "text", "button" (the text of the button), "screen" (the ID of the screen the button
 ## opens) and "highlight" (an item that matters more). A routine item also has "monster" (ID).
