@@ -153,6 +153,39 @@ func start_incubation(egg_id: int, word: String) -> String:
 	return ""
 
 
+## The effect of a word in the notebook, with its current strength: wear ^ (uses).
+## Returns null for a word out of the notebook (its effect is not known).
+func notebook_effect(word: String) -> WordEffect:
+	var normalized := WordEffect.normalize(word)
+	if not notebook.has(normalized):
+		return null
+	var effect := WordEffect.from_word(normalized, game_seed)
+	effect.strength = pow(rules.word_wear, notebook[normalized])
+	return effect
+
+
+## Returns "" if the player can study this word now, or the reason for the refusal.
+func study_refusal(word: String) -> String:
+	if not WordEffect.is_valid(word):
+		return "Palavra inválida: use de 3 a 7 letras, sem espaço e sem número."
+	if notebook.has(WordEffect.normalize(word)):
+		return "Esta palavra já está no caderno."
+	if money < rules.word_study_price:
+		return "Dinheiro insuficiente: o estudo custa %d e você tem %d." % [rules.word_study_price, money]
+	return ""
+
+
+## Pays to learn the effect of a word. The study is not a use, and the week does not pass
+## (vault/Palavra.md, Estudo de palavras). Returns "" on success, or the reason for the refusal.
+func study_word(word: String) -> String:
+	var refusal := study_refusal(word)
+	if refusal != "":
+		return refusal
+	money -= rules.word_study_price
+	notebook[WordEffect.normalize(word)] = 0
+	return ""
+
+
 ## Makes the 1 adjustment of the week. music goes from 0 to 3; temperature and humidity
 ## from 0 to 4. Returns "" on success, or the reason for the refusal.
 func adjust_incubation(egg_id: int, music: int, temperature: int, humidity: int) -> String:
@@ -444,7 +477,7 @@ static func dict_error(data: Dictionary) -> String:
 		if not (routine is Dictionary and routine.get("steps") is Array and not routine["steps"].is_empty()
 				and routine.get("rules") is Array and _is_whole_number(routine.get("next_step"))):
 			return "Um monstro não tem uma rotina completa."
-	if not data.get("notebook") is Dictionary:
+	if not data.get("notebook") is Dictionary or not data["notebook"].values().all(_is_whole_number):
 		return "O campo \"notebook\" não é um caderno."
 	return ""
 

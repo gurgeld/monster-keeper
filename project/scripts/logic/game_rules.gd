@@ -30,6 +30,8 @@ extends Resource
 @export var incubation_weeks: int = 4
 ## Each use of a word multiplies its strength for the next eggs by this number (vault/Palavra.md).
 @export var word_wear: float = 0.75
+## The price to learn the effect of a word without an egg (vault/Palavra.md, Estudo de palavras).
+@export var word_study_price: int = 100
 ## Aspect IDs of the 4 pairs of the scale, 2 by 2. The game seed links each music to 1 pair
 ## (vault/Personalidade.md, Balança).
 @export var incubation_pairs: Array[String] = []

@@ -69,6 +69,10 @@ func _initialize() -> void:
 		"test_only_week_4_decides_incubation_aspect",
 		"test_music_pair_is_fixed_per_game",
 		"test_word_wear_reduces_strength_by_25_percent",
+		"test_study_word_costs_100_and_adds_it_to_the_notebook",
+		"test_study_word_refused_with_invalid_word_or_low_money",
+		"test_study_known_word_is_refused_without_cost",
+		"test_notebook_strength_follows_wear",
 		"test_hatched_aspects_never_repeat_or_oppose",
 		"test_rename_and_name_roll",
 		"test_pending_incubate_and_adjust",
@@ -657,6 +661,8 @@ func play_weeks(game: Game, weeks: int) -> void:
 				game.buy_egg(0)
 		if i % 4 == 2:
 			game.sell_egg(game.eggs[0].id)
+		if i == 0:
+			game.study_word("nevo")
 		if i % 2 == 1 and not game.eggs.is_empty():
 			game.start_incubation(game.eggs[0].id, "lumo")
 		for incubation: Incubation in game.incubations:
@@ -687,6 +693,7 @@ func test_save_round_trip() -> bool:
 		"the saved game has an egg in incubation")
 	check(not original.monsters.is_empty(), "the saved game has a monster")
 	check(original.notebook.get("lumo", 0) >= 2, "the saved game has word uses in the notebook")
+	check(original.notebook.get("nevo", -1) == 0, "the saved game has a studied word with 0 uses")
 	check(original.monsters[0].word_strength == 1.0 and original.incubations[0].word_strength == 0.75,
 		"the saved game has word strengths")
 	var monster: Monster = original.monsters[0]
@@ -1166,6 +1173,79 @@ func test_no_free_egg_with_incubation_or_monster() -> bool:
 	return true
 
 
+# --- Word notebook and study (vault/Palavra.md) ---
+
+func test_study_word_costs_100_and_adds_it_to_the_notebook() -> bool:
+	var game := new_game(21)
+	check(game.eggs.is_empty() and game.monsters.is_empty(), "the game has no egg and no monster")
+	check(game.notebook_effect("fogo") == null, "a word out of the notebook has no known effect")
+	check(game.study_word(" Fogo ") == "", "the player studies a word with no egg and no monster")
+	check(game.money == 900, "the study costs 100")
+	check(game.week == 1, "the study does not pass the week")
+	check(game.notebook.get("fogo", -1) == 0, "the studied word is in the notebook with 0 uses")
+	var effect := game.notebook_effect("FOGO")
+	var expected := WordEffect.from_word("fogo", game.game_seed)
+	check(effect != null and effect.plus_stat == expected.plus_stat and effect.minus_stat == expected.minus_stat
+		and effect.plus_points == expected.plus_points and effect.minus_points == expected.minus_points,
+		"the notebook shows the effect of the studied word")
+	check(effect != null and effect.strength == 1.0, "a studied word has full strength")
+	return true
+
+
+func test_study_word_refused_with_invalid_word_or_low_money() -> bool:
+	var game := new_game(22)
+	var before := game.to_dict()
+	for word: String in ["ab", "abcdefgh", "fo go", "abc1", ""]:
+		check(game.study_refusal(word) != "", "the study of \"%s\" is refused" % word)
+		check(game.study_word(word) != "", "study_word refuses \"%s\"" % word)
+	check(game.to_dict() == before, "a refused study with an invalid word does not change the state")
+	game.money = 99
+	before = game.to_dict()
+	check(game.study_refusal("fogo") != "", "the study is refused with less than 100")
+	check(game.study_word("fogo") != "", "study_word refuses with less than 100")
+	check(game.to_dict() == before, "a refused study with less than 100 does not change the state")
+	game.money = 100
+	check(game.study_refusal("fogo") == "" and game.study_word("fogo") == "", "the study works with exactly 100")
+	check(game.money == 0, "the money never goes below 0")
+	return true
+
+
+func test_study_known_word_is_refused_without_cost() -> bool:
+	var game := game_with_eggs(23, 1)
+	game.money = 1000
+	check(game.study_word("fogo") == "", "the first study works")
+	var before := game.to_dict()
+	check(game.study_word("FOGO") != "", "a word already in the notebook is not studied again")
+	check(game.to_dict() == before, "the second study costs nothing and changes nothing")
+	game.start_incubation(game.eggs[0].id, "lumo")
+	before = game.to_dict()
+	check(game.study_refusal("lumo") != "" and game.study_word("lumo") != "", "a used word is not studied")
+	check(game.to_dict() == before, "the refused study of a used word changes nothing")
+	return true
+
+
+func test_notebook_strength_follows_wear() -> bool:
+	var game := game_with_eggs(24, 3)
+	game.slots = 6
+	game.money = 1000
+	check(game.study_word("lumo") == "", "the player studies the word before the first use")
+	check(game.notebook_effect("lumo").strength == 1.0, "the study does not count as a use")
+	var week_values := [[0, 2, 2], [0, 2, 2], [0, 2, 2], [0, 2, 2]]
+	var expected := [0.75, 0.5625, 0.421875]
+	var shown_ok := true
+	for i in 3:
+		var monster := incubate_and_hatch(game, "lumo", week_values)
+		if i == 0 and monster.word_strength != 1.0:
+			shown_ok = false
+		if not is_equal_approx(game.notebook_effect("lumo").strength, expected[i]):
+			shown_ok = false
+	check(shown_ok, "the notebook strength goes down by 25% after each use")
+	check(game.notebook["lumo"] == 3, "the notebook counts the 3 uses")
+	var effect := game.notebook_effect("lumo")
+	check(is_equal_approx(effect.modifier(effect.plus_stat), effect.plus_points * 0.05 * 0.421875),
+		"the effect in the notebook uses the current strength")
+	return true
+
 # --- Save format (vault/Save.md) ---
 
 ## Two fake migrations: version 1 had no slots, version 2 called money "cash".
@@ -1236,6 +1316,9 @@ func test_invalid_save_is_detected() -> bool:
 	var no_shop_week: Dictionary = good["game"].duplicate()
 	no_shop_week.erase("shop_refresh_week")
 	bad_texts["game with no shop refresh week"] = JSON.stringify({"save_version": 1, "game": no_shop_week, "report": {}})
+	var bad_notebook: Dictionary = good["game"].duplicate()
+	bad_notebook["notebook"] = {"fogo": "muitos"}
+	bad_texts["notebook with uses as text"] = JSON.stringify({"save_version": 1, "game": bad_notebook, "report": {}})
 	var no_shop: Dictionary = good["game"].duplicate()
 	no_shop.erase("shop")
 	bad_texts["game with no shop"] = JSON.stringify({"save_version": 1, "game": no_shop, "report": {}})
