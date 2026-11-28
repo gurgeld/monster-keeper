@@ -29,6 +29,7 @@ Decidido no mapa de design (ticket "Rancho"). Os números são iniciais, para aj
 - A venda é imediata e não gasta ação nem semana. O monstro vendido some e não entra no memorial.
 - **O jogo bloqueia a venda que deixa o jogador sem monstro e sem ovo.** O ovo em incubação conta como ovo.
 - O preço de venda de um ovo é menor que o preço de compra na loja. Os preços ficam em [[Economia]].
+- *Leitura da regra na versão 3* (ticket DAN-38): o preço do monstro usa o nível e a fase da semana da venda. Vender um monstro inscrito cancela as inscrições dele e devolve as taxas, como na morte. A tela pede confirmação antes da venda, porque a venda não volta.
 
 **Por quê 3 vagas no início:** é o menor número que permite 2 pais e 1 filho ao mesmo tempo.
 
