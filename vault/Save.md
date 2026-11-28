@@ -54,7 +54,7 @@ As listas de monstro e ovo crescem com as decisões seguintes. A obediência nã
 
 **Por quê:** o save fica preso ao navegador e pode se perder. Exportar é a única forma de backup.
 
-**Resultado do teste do envio de arquivo (Godot 4.7.1 web, DAN-31):** funciona. O Godot não tem seletor de arquivo próprio na web, então o jogo cria um `<input type="file">` pela ponte JavaScript (`JavaScriptBridge`) e recebe o texto do arquivo por um callback. Testado no Chromium do app Claude com a escolha de arquivo simulada: o texto chegou, a validação rodou e a confirmação apareceu. A janela real de escolha de arquivo do sistema fica para o teste à mão.
+**Envio de arquivo na web (DAN-31): a testar à mão.** O Godot não tem seletor de arquivo próprio na web. Por isso, o jogo cria um `<input type="file">` pela ponte JavaScript (`JavaScriptBridge`) e recebe o texto do arquivo por um callback. O teste no navegador real (Godot 4.7.1 web) ainda não foi feito. Quando for feito, registre aqui se funcionou e em qual navegador.
 
 O campo para colar o texto do save também ficou no jogo. **Por quê:** é a reserva se o envio de arquivo falhar em algum navegador, e é o único jeito de importar no desktop. No desktop, Exportar copia o texto para a área de transferência.
 
