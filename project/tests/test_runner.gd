@@ -124,6 +124,9 @@ func _initialize() -> void:
 		"test_sale_price_follows_the_level_and_is_half_when_old",
 		"test_sale_that_leaves_no_monster_and_no_egg_is_refused",
 		"test_selling_an_entered_monster_cancels_the_entry_and_gives_the_fee_back",
+		"test_selling_a_pregnant_mother_warns_and_loses_the_egg",
+		"test_egg_comes_out_after_the_father_is_sold_in_the_gestation",
+		"test_selling_a_parent_removes_the_marked_conception",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -2509,4 +2512,47 @@ func test_selling_an_entered_monster_cancels_the_entry_and_gives_the_fee_back() 
 	check(game.sell_monster(monster.id) == "", "the entered monster is sold")
 	check(game.entries.is_empty(), "the sale cancels the entry")
 	check(game.money == money + fee + 300, "the sale gives the fee back and the Nacional price")
+	return true
+
+
+func test_selling_a_pregnant_mother_warns_and_loses_the_egg() -> bool:
+	var game := game_with_pair(7)
+	var mother := mother_of(game)
+	var father := father_of(game)
+	check(game.sale_warning(mother.id) == "", "a mother that is not pregnant has no warning")
+	game.mark_conception(mother.id, father.id)
+	game.advance_week()
+	check(game.sale_warning(mother.id) == "Mãe está grávida: o ovo se perde com a venda.",
+		"selling a pregnant mother warns that the egg is lost")
+	check(game.sale_warning(father.id) == "", "selling the father has no warning")
+	check(game.sell_monster(mother.id) == "", "the pregnant mother is sold")
+	for i in 8:
+		game.advance_week()
+	check(game.eggs.is_empty(), "the egg of the sold mother never comes out")
+	return true
+
+
+func test_egg_comes_out_after_the_father_is_sold_in_the_gestation() -> bool:
+	var game := game_with_pair(8)
+	var mother := mother_of(game)
+	var father := father_of(game)
+	var father_alleles := father.alleles_b.duplicate()
+	game.mark_conception(mother.id, father.id)
+	game.advance_week()
+	check(game.sell_monster(father.id) == "", "the father is sold in the gestation")
+	for i in 8:
+		game.advance_week()
+	check(game.eggs.size() == 1 and game.eggs[0].father.alleles_b == father_alleles,
+		"the egg comes out with the copy of the sold father")
+	return true
+
+
+func test_selling_a_parent_removes_the_marked_conception() -> bool:
+	var game := game_with_pair(9)
+	var mother := mother_of(game)
+	var father := father_of(game)
+	game.mark_conception(mother.id, father.id)
+	check(game.sell_monster(father.id) == "", "a parent with a marked conception is sold")
+	check(game.conceptions.is_empty() and game.next_action(mother) == Routine.REST,
+		"the mark goes away, and the other parent follows the routine")
 	return true

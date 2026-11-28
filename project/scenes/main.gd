@@ -1049,6 +1049,9 @@ func on_sell_monster(monster_id: int, then: Callable) -> void:
 		game.monster_sale_price(monster)]
 	if game.entries.any(func(entry: Dictionary) -> bool: return entry["monster"] == monster_id):
 		text += " As inscrições dele são canceladas, e as taxas voltam."
+	var warning := game.sale_warning(monster_id)
+	if warning != "":
+		text += " Atenção: " + warning
 	confirm(text, func() -> void:
 		refusal = game.sell_monster(monster_id)
 		if refusal == "":
@@ -1088,13 +1091,11 @@ func show_screen(screen: String) -> void:
 	if screen == "memorial":
 		show_memorial()
 		return
-<<<<<<< HEAD
 	if screen == "breeding":
 		show_breeding()
-=======
+		return
 	if screen == "slots":
 		show_slots()
->>>>>>> dgurgel92/dan-27-v3-integration
 		return
 	clear_content()
 	add_label(SCREENS[screen], 28)

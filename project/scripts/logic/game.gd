@@ -195,6 +195,17 @@ func sell_monster(monster_id: int) -> String:
 	money += monster_sale_price(monster)
 	monsters.erase(monster)
 	cancel_entries_of(monster_id)
+	# A marked conception needs both parents. An egg already conceived keeps its copy of the
+	# father; the egg of a sold mother is lost with her (vault/Procriação.md).
+	conceptions.erase(_conception_of(monster_id))
+	return ""
+
+
+## A warning the sale screen shows before the player confirms, or "".
+func sale_warning(monster_id: int) -> String:
+	var monster := monster_of(monster_id)
+	if monster != null and monster.gestation_left > 0:
+		return "%s está grávida: o ovo se perde com a venda." % monster.name
 	return ""
 
 
