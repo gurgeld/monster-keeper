@@ -10,7 +10,7 @@ const TOURNAMENT := -2
 ## The action of the 2 parents in the week of a marked conception.
 const CONCEPTION := -3
 ## The 6 fights of a tournament: everyone against everyone. Fighter 0 is the monster of the player.
-const ROUND_ROBIN := [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]
+const ROUND_ROBIN: Array[Array] = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]
 
 var rules: GameRules
 ## Every roll gets its own seed from this one (vault/Aleatoriedade determinística.md).
@@ -31,7 +31,7 @@ var incubations: Array[Incubation] = []
 ## Living monsters. Each one uses a slot.
 var monsters: Array[Monster] = []
 ## Word notebook: normalized word -> number of uses (vault/Palavra.md, vault/Save.md).
-var notebook := {}
+var notebook: Dictionary[String, int] = {}
 ## The next tournament editions, in order of week and level. Only the weeks the Calendar shows
 ## (vault/Save.md). Each edition: {"week", "level", "breed": predominant breed ID, "third_breed"}.
 var calendar: Array[Dictionary] = []
