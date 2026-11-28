@@ -2,10 +2,6 @@
 class_name Incubation
 extends RefCounted
 
-## Temperature and humidity go from 0 to GRID_SIZE - 1. They start in the middle.
-const GRID_SIZE := 5
-const MUSIC_COUNT := 4
-
 var egg: Egg
 ## Normalized word, cast at the start. It cannot change (vault/Palavra.md).
 var word: String
@@ -14,8 +10,9 @@ var word_strength: float
 ## Weeks that passed in incubation.
 var weeks_done := 0
 var music: int
-var temperature := 2
-var humidity := 2
+## From 0 to GameRules.incubation_grid_size - 1.
+var temperature: int
+var humidity: int
 ## The player can make 1 adjustment per week.
 var adjusted := false
 ## Aspect ID of the values of the last week that passed. "" = Indefinido.

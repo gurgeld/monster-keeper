@@ -1090,6 +1090,10 @@ func test_adjust_incubation_once_per_week() -> bool:
 	var egg_id: int = game.eggs[0].id
 	game.start_incubation(egg_id, "fogo")
 	var incubation: Incubation = game.incubations[0]
+	check(game.rules.incubation_grid_size == 5 and game.rules.incubation_music_count() == 4,
+		"the scale has 5 values and 4 musics in the data")
+	check(game.rules.incubation_start_temperature == 2 and game.rules.incubation_start_humidity == 2,
+		"the start values are in the data")
 	check(incubation.temperature == 2 and incubation.humidity == 2, "temperature and humidity start in the middle")
 	check(game.adjust_incubation(egg_id, 1, 0, 4) == "", "the first adjustment of the week is accepted")
 	check(incubation.music == 1 and incubation.temperature == 0 and incubation.humidity == 4, "the adjustment changes the values")
@@ -1163,7 +1167,7 @@ func test_music_pair_is_fixed_per_game() -> bool:
 	var game := game_with_eggs(12, 1)
 	var pairs := []
 	var aspect_ids := {}
-	for music in Incubation.MUSIC_COUNT:
+	for music in game.rules.incubation_music_count():
 		var pair := game.music_pair(music)
 		pairs.append(pair)
 		for aspect: Aspect in pair:
@@ -1172,7 +1176,7 @@ func test_music_pair_is_fixed_per_game() -> bool:
 	for i in 10:
 		game.advance_week()
 	var same := true
-	for music in Incubation.MUSIC_COUNT:
+	for music in game.rules.incubation_music_count():
 		if game.music_pair(music) != pairs[music]:
 			same = false
 	check(same, "the link music -> pair does not change during the game")

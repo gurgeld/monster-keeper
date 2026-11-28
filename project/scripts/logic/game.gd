@@ -335,6 +335,8 @@ func start_incubation(egg_id: int, word: String) -> String:
 	var incubation := Incubation.new()
 	incubation.egg = eggs[index]
 	incubation.word = WordEffect.normalize(word)
+	incubation.temperature = rules.incubation_start_temperature
+	incubation.humidity = rules.incubation_start_humidity
 	# Each use multiplies the strength for the next eggs by the wear (vault/Palavra.md, Desgaste).
 	var uses: int = notebook.get(incubation.word, 0)
 	incubation.word_strength = pow(rules.word_wear, uses)
@@ -342,7 +344,7 @@ func start_incubation(egg_id: int, word: String) -> String:
 	# The egg seed rolls the first music (vault/Personalidade.md, Tempo e ajustes).
 	var rng := RandomNumberGenerator.new()
 	rng.seed = event_seed(game_seed, 0, egg_id, "incubation_music")
-	incubation.music = rng.randi_range(0, Incubation.MUSIC_COUNT - 1)
+	incubation.music = rng.randi_range(0, rules.incubation_music_count() - 1)
 	eggs.remove_at(index)
 	incubations.append(incubation)
 	return ""
@@ -389,9 +391,9 @@ func adjust_incubation(egg_id: int, music: int, temperature: int, humidity: int)
 		return "Este ovo não está em incubação."
 	if incubation.adjusted:
 		return "Você já fez o ajuste desta semana."
-	if music < 0 or music >= Incubation.MUSIC_COUNT \
-			or temperature < 0 or temperature >= Incubation.GRID_SIZE \
-			or humidity < 0 or humidity >= Incubation.GRID_SIZE:
+	if music < 0 or music >= rules.incubation_music_count() \
+			or temperature < 0 or temperature >= rules.incubation_grid_size \
+			or humidity < 0 or humidity >= rules.incubation_grid_size:
 		return "Valor fora da escala."
 	incubation.music = music
 	incubation.temperature = temperature
@@ -912,7 +914,7 @@ func word_effect_of(monster: Monster) -> WordEffect:
 ## The player does not see it (vault/Personalidade.md, Balança): only for tests and logic.
 func music_pair(music: int) -> Array[Aspect]:
 	var order: Array[int] = []
-	for i in Incubation.MUSIC_COUNT:
+	for i in rules.incubation_music_count():
 		order.append(i)
 	# A shuffle with our own generator: Array.shuffle() uses the global one.
 	var rng := RandomNumberGenerator.new()
@@ -965,7 +967,7 @@ func _incubation_result(incubation: Incubation) -> String:
 func _egg_profile(egg_id: int) -> Array[Vector2i]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = event_seed(game_seed, 0, egg_id, "incubation_profile")
-	var size := Incubation.GRID_SIZE
+	var size := rules.incubation_grid_size
 	var first := Vector2i(rng.randi_range(0, size - 1), rng.randi_range(0, size - 1))
 	var options: Array[Vector2i] = []
 	for x in size:

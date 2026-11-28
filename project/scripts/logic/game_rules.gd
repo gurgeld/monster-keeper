@@ -40,6 +40,10 @@ extends Resource
 ## Aspect IDs of the 4 pairs of the scale, 2 by 2. The game seed links each music to 1 pair
 ## (vault/Personalidade.md, Balança).
 @export var incubation_pairs: Array[String] = []
+## Temperature and humidity go from 0 to grid size − 1. They start in the middle.
+@export var incubation_grid_size: int = 5
+@export var incubation_start_temperature: int = 2
+@export var incubation_start_humidity: int = 2
 ## Names for the roll at the hatch (vault/Fluxo de telas.md, Nascimento).
 @export var monster_names: Array[String] = []
 
@@ -122,6 +126,12 @@ func phase_of(age: int) -> int:
 		if age <= phase_last_weeks[phase]:
 			return phase
 	return phase_last_weeks.size()
+
+
+## Each music links to 1 pair of incubation_pairs.
+func incubation_music_count() -> int:
+	@warning_ignore("integer_division")
+	return incubation_pairs.size() / 2
 
 
 func phase_training_factor(age: int) -> float:
