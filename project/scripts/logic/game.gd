@@ -671,9 +671,9 @@ func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 		if decided[i] == TOURNAMENT or decided[i] == CONCEPTION:
 			pass # These run after the other actions, with no stat gain. The conception adds no fatigue.
 		elif decided[i] == Routine.REST:
-			monster.rest()
+			monster.rest(rules)
 		else:
-			gain = monster.train(decided[i] as Monster.Stat, rules.phase_training_factor(monster.age))
+			gain = monster.train(decided[i] as Monster.Stat, rules, rules.phase_training_factor(monster.age))
 		monster.unlock_skills()
 		actions.append({"monster": monster.id, "action": decided[i], "gain": gain})
 	return actions

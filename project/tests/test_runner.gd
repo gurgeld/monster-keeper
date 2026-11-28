@@ -372,7 +372,7 @@ func make_test_monster() -> Monster:
 
 func test_training_gain_uses_growth_rate() -> bool:
 	var monster := make_test_monster()
-	check(monster.train(Monster.Stat.POWER) == 15, "gain = 10 × 1.5 with no fatigue")
+	check(monster.train(Monster.Stat.POWER, load_rules()) == 15, "gain = 10 × 1.5 with no fatigue")
 	check(monster.stats[Monster.Stat.POWER] == 115, "POWER goes from 100 to 115")
 	check(monster.stats[Monster.Stat.LIFE] == 100, "training POWER does not change LIFE")
 	return true
@@ -380,12 +380,12 @@ func test_training_gain_uses_growth_rate() -> bool:
 
 func test_fatigue_reduces_gain() -> bool:
 	var monster := make_test_monster()
-	monster.train(Monster.Stat.LIFE)
+	monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.fatigue == 20, "one training adds 20 fatigue")
-	check(monster.train(Monster.Stat.LIFE) == 9, "fatigue 20 gives gain 10 × 0.9")
+	check(monster.train(Monster.Stat.LIFE, load_rules()) == 9, "fatigue 20 gives gain 10 × 0.9")
 	monster.fatigue = 100
-	check(monster.train(Monster.Stat.LIFE) == 5, "fatigue 100 gives gain 10 × 0.5")
-	monster.rest()
+	check(monster.train(Monster.Stat.LIFE, load_rules()) == 5, "fatigue 100 gives gain 10 × 0.5")
+	monster.rest(load_rules())
 	check(monster.fatigue == 60, "rest removes 40 fatigue")
 	return true
 
@@ -393,10 +393,10 @@ func test_fatigue_reduces_gain() -> bool:
 func test_fatigue_stays_between_0_and_100() -> bool:
 	var monster := make_test_monster()
 	for i in 10:
-		monster.train(Monster.Stat.LIFE)
+		monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.fatigue == 100, "fatigue stops at 100")
 	for i in 5:
-		monster.rest()
+		monster.rest(load_rules())
 	check(monster.fatigue == 0, "fatigue stops at 0")
 	return true
 
@@ -404,7 +404,7 @@ func test_fatigue_stays_between_0_and_100() -> bool:
 func test_stats_cap_at_999() -> bool:
 	var monster := make_test_monster()
 	monster.stats[Monster.Stat.LIFE] = 995
-	monster.train(Monster.Stat.LIFE)
+	monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.stats[Monster.Stat.LIFE] == 999, "stat stops at 999")
 	return true
 
@@ -1717,14 +1717,14 @@ func test_training_gain_follows_rate_fatigue_aspects_and_phase() -> bool:
 	var monster := make_test_monster()
 	monster.aspects = aspect_list(["esforcado", "rebelde"])
 	# 10 × 1.0 × 1.0 × (1 + 0.1 + 0.1) × 1.25 = 15
-	check(monster.train(Monster.Stat.LIFE, 1.25) == 15, "gain = 10 × rate × fatigue × (1 + aspects) × phase")
+	check(monster.train(Monster.Stat.LIFE, load_rules(), 1.25) == 15, "gain = 10 × rate × fatigue × (1 + aspects) × phase")
 	monster.fatigue = 40
 	# 10 × 1.0 × 0.8 × 1.2 × 0.5 = 4.8
-	check(monster.train(Monster.Stat.LIFE, 0.5) == 5, "the fatigue factor and the old phase reduce the gain")
+	check(monster.train(Monster.Stat.LIFE, load_rules(), 0.5) == 5, "the fatigue factor and the old phase reduce the gain")
 	monster.aspects = aspect_list(["leal", "calmo"])
 	monster.fatigue = 0
 	# 10 × 1.0 × 1.0 × (1 − 0.05 − 0.05) × 1.25 = 11.25 → 11
-	check(monster.train(Monster.Stat.LIFE, 1.25) == 11, "aspects with a cost reduce the gain")
+	check(monster.train(Monster.Stat.LIFE, load_rules(), 1.25) == 11, "aspects with a cost reduce the gain")
 	return true
 
 
@@ -1758,47 +1758,50 @@ func test_routine_training_uses_the_formula() -> bool:
 
 
 func test_fatigue_and_stress_follow_aspects_and_limits() -> bool:
+	var rules := load_rules()
+	check(rules.stress_fatigue_limit == 60 and rules.stress_from_hard_training == 10
+		and rules.stress_removed_by_rest == 10, "the stress rules are in the data")
 	var monster := make_test_monster()
 	monster.fatigue = 59
-	monster.train(Monster.Stat.LIFE)
+	monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.stress == 0, "training with fatigue below 60 adds no stress")
-	monster.train(Monster.Stat.LIFE)
+	monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.stress == 10, "training with fatigue 60 or more before the training adds 10 stress")
-	monster.rest()
+	monster.rest(load_rules())
 	check(monster.stress == 0, "rest removes 10 stress")
 	for i in 3:
-		monster.rest()
+		monster.rest(load_rules())
 	check(monster.stress == 0 and monster.fatigue == 0, "stress and fatigue stop at 0")
 
 	monster.aspects = aspect_list(["calmo"])
 	monster.fatigue = 60
-	monster.train(Monster.Stat.LIFE)
+	monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.stress == 5, "Calmo: stress goes up 50% slower")
 	monster.aspects = aspect_list(["sensivel"])
 	monster.fatigue = 60
-	monster.train(Monster.Stat.LIFE)
+	monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.stress == 20, "Sensível: stress goes up 50% faster")
-	monster.rest()
+	monster.rest(load_rules())
 	check(monster.stress == 5, "Sensível: stress goes down 50% faster")
 	monster.aspects = aspect_list(["calmo"])
 	monster.change_stress(15)
 	check(monster.stress == 13, "Calmo: +15 becomes +8 (0.5 rounds up)")
 	for i in 20:
 		monster.fatigue = 100
-		monster.train(Monster.Stat.LIFE)
+		monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.stress == 100, "stress stops at 100")
 
 	monster.aspects = aspect_list(["preguicoso"])
 	monster.fatigue = 60
-	monster.rest()
+	monster.rest(load_rules())
 	check(monster.fatigue == 5, "Preguiçoso: rest removes 15 fatigue more")
 	monster.aspects = aspect_list(["robusto"])
 	monster.fatigue = 60
-	monster.rest()
+	monster.rest(load_rules())
 	check(monster.fatigue == 30, "Robusto: rest removes 10 fatigue less")
 	monster.aspects = aspect_list(["esforcado"])
 	monster.fatigue = 90
-	monster.train(Monster.Stat.LIFE)
+	monster.train(Monster.Stat.LIFE, load_rules())
 	check(monster.fatigue == 100, "Esforçado: training adds 25, and fatigue stops at 100")
 	return true
 

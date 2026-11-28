@@ -60,6 +60,13 @@ extends Resource
 @export var decline_interval_weeks: int = 4
 @export var decline_share: float = 0.02
 
+@export_group("Stress")
+## Training with this fatigue or more, before the training, adds stress
+## (vault/Atributos de estado.md, Estresse).
+@export var stress_fatigue_limit: int = 60
+@export var stress_from_hard_training: int = 10
+@export var stress_removed_by_rest: int = 10
+
 @export_group("Pending items and alerts")
 ## Pending item "fadiga 80 ou mais sem regra de fadiga" (vault/Fluxo de telas.md, Pendências).
 @export var pending_fatigue: int = 80
