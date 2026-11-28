@@ -64,3 +64,5 @@ life_warning_weeks = 8
 decline_first_week = 114
 decline_interval_weeks = 4
 decline_share = 0.02
+gestation_weeks = 9
+recovery_weeks = 3
