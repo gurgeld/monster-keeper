@@ -175,6 +175,13 @@ func rename(monster_id: int, new_name: String) -> String:
 	return ""
 
 
+## The word effect of a monster, with the strength it got at the cast.
+func word_effect_of(monster: Monster) -> WordEffect:
+	var effect := WordEffect.from_word(monster.word, game_seed)
+	effect.strength = monster.word_strength
+	return effect
+
+
 ## The 2 aspects that a music leads to. The game seed rolls this link once per game.
 ## The player does not see it (vault/Personalidade.md, Balança): only for tests and logic.
 func music_pair(music: int) -> Array[Aspect]:
