@@ -27,6 +27,15 @@ Decidido no mapa de design (ticket "Rancho"). Os limites são iniciais, para aju
 - Se o jogador muda a lista, ela recomeça do passo 1.
 - Um monstro novo começa com a rotina "descansar".
 
+**Leitura da regra na versão 3** (ticket DAN-34, sem nota anterior):
+
+- A lista recomeça do passo 1 só quando a **lista** muda. Se o jogador muda só as regras, a lista continua no mesmo passo.
+- A lista precisa de pelo menos 1 passo. O N de uma regra vai de 0 a 100, como a fadiga e o estresse.
+- A grade de 12 semanas da [[Fluxo de telas|ficha]] mostra só a lista, a partir do passo atual. As regras dependem da fadiga e do estresse de cada semana, então a grade não as mostra.
+- O monstro recém-nascido está na semana 1 de vida (fase jovem).
+
+**Por quê:** a regra diz "se o jogador muda a lista". Recomeçar a lista quando só uma regra muda seria uma surpresa para o jogador.
+
 **Exemplo:** a lista é Força, Velocidade. A regra é "se a fadiga for 60 ou mais, descansar". Depois de Força, a fadiga é 60. O monstro descansa nesta semana. Na semana seguinte, a fadiga é menor, e o monstro treina Velocidade.
 
 **Por quê relógio único:** o prazo de 156 semanas só cria pressão para procriar se ninguém puder parar o tempo.
@@ -112,6 +121,12 @@ Decidido no mapa de design (ticket "Tempo de vida"). Substitui o limite fixo de 
 
 **Por quê:** a morte cria o prazo que faz o jogador procriar. A fase jovem curta e o auge longo dão tempo para competir. O número exato de cada fase e o tamanho do bônus ou da perda são números iniciais, para ajustar no balanceamento.
 
+**Contagem das semanas** (decidido no ticket DAN-35, com a leitura mais simples do vault):
+
+- A idade sobe na etapa "Idade" da semana (ver "Ordem dentro da semana"). Na semana 156 de vida, o monstro faz a ação e morre nessa mesma etapa. A idade não passa de 156.
+- O aviso "faltam 8 semanas de vida" aparece 1 vez, no relatório da semana em que o monstro chega à semana **148** de vida (156 − 148 = 8). É a mesma conta da [[Procriação]]: na semana 147, a mãe ainda tem 9 semanas de vida.
+- A grade de 12 semanas da ficha termina na semana da morte.
+
 **Fora de escopo:** duração diferente por raça ou genética; bônus ou item depois da morte.
 
 ### Números das fases
@@ -130,7 +145,7 @@ Decidido no mapa de design (ticket "Números das fases de idade"). São valores 
   - O stat continua a ser um número inteiro.
   - Um stat alto perde mais pontos que um stat baixo. Um stat muito baixo pode não cair (20 × 2% = 0,4, que arredonda para 0).
   - O stat nunca chega a zero, então não há valor mínimo.
-  - Habilidades liberadas não se perdem (ver [[Raças]]).
+  - Habilidades liberadas não se perdem (ver [[Raças]]). Por isso, o monstro guarda a lista das habilidades liberadas, e o jogo não a calcula de novo pelos stats atuais. O jogo verifica a liberação depois da ação da semana e no nascimento, antes da queda.
 - A fase não muda a fadiga nem o estresse. Na obediência, a fase jovem tira 10 (ver [[Atributos de estado]]).
 
 Medido com o modelo da batalha (ver [[Batalha]], seção "Torneio"), com os scripts `age.js` e `age2.js` da branch `prototype/battle-balance`. O monstro luta só em edições com raça favorável ou espelho, e o treino é dividido por igual. O modelo não tem estresse, aspectos nem genética melhor.

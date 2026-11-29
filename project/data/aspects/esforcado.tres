@@ -14,3 +14,5 @@ rest_fatigue_removed = 0
 stress_up = 0.0
 stress_down = 0.0
 obedience = 0
+benefit = "Treino rende +10%"
+cost = "Treino soma +5 de fadiga"

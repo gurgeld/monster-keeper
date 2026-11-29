@@ -24,6 +24,7 @@ O save é uma **foto do estado atual**, em JSON. O jogo não guarda a lista de a
 Os números decimais (alelos e taxas de ganho) vão como **texto com os 64 bits do número**. **Por quê:** o JSON do Godot escreve só 16 dígitos e lê o texto com erro, e cerca de 15% dos números voltam diferentes no último bit. Um bit diferente pode mudar um arredondamento depois de carregar o save. O custo é que esses campos ficam ilegíveis no arquivo. *Decisão do Daniel* (ticket DAN-30). As alternativas foram o decimal legível, com o risco do último bit, e o ponto fixo, que muda as contas do modelo.
 
 O calendário guardado tem só as **próximas edições** que a tela mostra. O jogo gera as edições seguintes, pela seed por evento, quando a semana chega perto. Decidido na spec da versão 3 do [[Protótipo jogável]]. **Por quê:** a partida não tem fim, então um calendário inteiro não cabe no save.
+As próximas edições são as das **12 semanas** a partir da semana que o jogador vai passar (o mesmo tamanho da grade da Ficha). Com 12 semanas, a tela sempre mostra pelo menos 1 edição de cada nível. Decidido no ticket "V3 08: Torneios" (DAN-36).
 
 As listas de monstro e ovo crescem com as decisões seguintes. A obediência não entra, porque é um valor calculado. O monstro guarda a última estratégia usada, e a inscrição guarda a estratégia da edição.
 
@@ -54,7 +55,11 @@ As listas de monstro e ovo crescem com as decisões seguintes. A obediência nã
 
 **Por quê:** o save fica preso ao navegador e pode se perder. Exportar é a única forma de backup.
 
-**A testar na implementação:** o envio de arquivo no Godot 4.7 web ainda não foi testado. Se falhar, a alternativa é copiar e colar o texto do save.
+**Envio de arquivo na web (DAN-31): a testar à mão.** O Godot não tem seletor de arquivo próprio na web. Por isso, o jogo cria um `<input type="file">` pela ponte JavaScript (`JavaScriptBridge`) e recebe o texto do arquivo por um callback. O teste no navegador real (Godot 4.7.1 web) ainda não foi feito. Quando for feito, registre aqui se funcionou e em qual navegador.
+
+O campo para colar o texto do save também ficou no jogo. **Por quê:** é a reserva se o envio de arquivo falhar em algum navegador, e é o único jeito de importar no desktop. No desktop, Exportar copia o texto para a área de transferência.
+
+**Exportar com a partida aberta** baixa o estado atual. Com o save bloqueado (versão mais nova ou inválido), baixa o arquivo como está, sem mudança. **Por quê:** se o jogo abriu a cópia, o arquivo principal tem defeito e não serve de backup.
 
 ## Mudança de versão
 

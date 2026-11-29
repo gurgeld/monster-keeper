@@ -8,21 +8,30 @@ const MAX_MINUS_POINTS := 3
 const MAX_PLUS_POINTS := 4
 ## Chance (in %) of each sum: index = sum (plus − minus).
 const SUM_CHANCES: Array[int] = [80, 15, 4, 1]
+const MIN_LETTERS := 3
+const MAX_LETTERS := 7
 
 var plus_stat: int
 var plus_points: int
 var minus_stat: int
 var minus_points: int
+## Multiplies both sides of the effect: wear ^ (previous uses) (vault/Palavra.md, Desgaste).
+var strength := 1.0
 
 
 static func normalize(word: String) -> String:
 	return word.strip_edges().to_lower()
 
 
-## 3 to 7 letters (accents allowed), nothing else.
+## MIN_LETTERS to MAX_LETTERS letters (accents allowed), nothing else.
 static func is_valid(word: String) -> bool:
-	var regex := RegEx.create_from_string("^\\p{L}{3,7}$")
+	var regex := RegEx.create_from_string("^\\p{L}{%d,%d}$" % [MIN_LETTERS, MAX_LETTERS])
 	return regex.search(normalize(word)) != null
+
+
+## The refusal for a word that is not valid.
+static func refusal_text() -> String:
+	return "Palavra inválida: use de %d a %d letras, sem espaço e sem número." % [MIN_LETTERS, MAX_LETTERS]
 
 
 ## The same word and save seed always give the same effect.
@@ -41,9 +50,9 @@ static func from_word(word: String, save_seed: int) -> WordEffect:
 ## Change to the growth rate of one stat.
 func modifier(stat: int) -> float:
 	if stat == plus_stat:
-		return plus_points * POINT
+		return plus_points * POINT * strength
 	if stat == minus_stat:
-		return -minus_points * POINT
+		return -minus_points * POINT * strength
 	return 0.0
 
 

@@ -66,6 +66,19 @@ Não são avisos: habilidade liberada, mãe pode procriar de novo, loja trocou o
 
 **Por quê lista fixa:** com uma lista configurável, o jogador pode desligar "torneio sem inscrição" e perder o calendário sem notar. A lista fixa também é uma tela a menos.
 
+**Leitura das pendências e dos avisos na versão 3** (ticket DAN-39, sem nota anterior):
+
+- "Nesta semana" é a semana que o jogador vai passar (a semana que a tela mostra). "Próxima semana" é a semana depois dela.
+- **Torneio sem inscrição:** uma edição do nível do monstro, sem monstro inscrito, em uma semana em que o monstro não tem inscrição. Uma edição com outro monstro inscrito não conta, porque cada edição aceita só 1 monstro.
+- **Monstro só descansa:** todos os passos da lista são "descansar" e a rotina não tem regras.
+- **Par pronto para procriar:** um par sem motivo de bloqueio e sem concepção marcada. O jogo mostra 1 pendência para todos os pares prontos, com o número de pares.
+- Um clique passa **pelo menos 1 semana**. O jogo verifica os avisos e o rancho vazio no fim de cada semana.
+- **Fadiga 80 e estresse 70:** o aviso vem só na semana em que o valor chega ao limite (no início da semana, o valor era menor).
+
+**Por quê:** com um aviso pelo valor atual, um monstro com fadiga 100 pararia o "Avançar até um aviso" toda semana, e o botão faria o mesmo que "Passar 1 semana". A pendência "fadiga 80 ou mais sem regra de fadiga" continua a mostrar o problema.
+
+**Efeito medido:** com os dados atuais, o limite de 60 semanas não acontece quando o rancho tem um monstro. O aviso "torneio na próxima semana sem inscrição" vem a cada 4 semanas (Regional) ou 12 semanas (Mundial) no máximo. Os testes usam dados com torneios raros para verificar o limite. Em teste headless, 60 semanas com 6 monstros e 27 torneios levam cerca de 50 ms.
+
 ## Ficha do monstro
 
 A rotina fica na mesma tela da ficha. De cima para baixo:
