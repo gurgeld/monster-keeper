@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "awesome-gamedev-agent-skills": {
+      "source": { "source": "github", "repo": "gamedev-skills/awesome-gamedev-agent-skills" }
+    },
+    "claude-plugins-official": {
+      "source": { "source": "github", "repo": "anthropics/claude-plugins-official" }
+    }
+  },
+  "enabledPlugins": {
+    "godot@awesome-gamedev-agent-skills": true,
+    "mattpocock-skills@claude-plugins-official": true
+  }
+}
