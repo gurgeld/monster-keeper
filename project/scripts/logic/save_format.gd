@@ -7,13 +7,17 @@ extends RefCounted
 ## INVALID is a broken file: the store tries the backup.
 enum Status { OK, NEWER, INVALID, CANNOT_MIGRATE }
 
-const CURRENT_VERSION := 1
+const CURRENT_VERSION := 2
+## Version 1 is the old design (monsters with breeds). It cannot become a dragon save
+## (vault/llm/Save.md, Migração impossível).
+const OLD_DESIGN_TEXT := "Este save é do design antigo (monstros com raças) e não abre nesta versão do jogo."
 
 
-## migrations()[i] takes a save from version i + 1 to version i + 2.
+## migrations()[i] takes a save from version i + 1 to version i + 2. A step that cannot
+## migrate returns a String with the reason (or null).
 ## Add one function here each time CURRENT_VERSION goes up.
 static func migrations() -> Array[Callable]:
-	return []
+	return [func(_data: Dictionary) -> Variant: return OLD_DESIGN_TEXT]
 
 
 ## The save of a game: the state and the week report the player did not see yet.
@@ -40,8 +44,8 @@ static func parse(text: String, current_version := CURRENT_VERSION,
 	for v: int in range(from_version, current_version):
 		data = steps[v - 1].call(data)
 		if not data is Dictionary:
-			return _result(Status.CANNOT_MIGRATE, {}, from_version,
-				"Não foi possível levar o save da versão %d para a %d." % [v, v + 1])
+			return _result(Status.CANNOT_MIGRATE, {}, from_version, data if data is String
+				else "Não foi possível levar o save da versão %d para a %d." % [v, v + 1])
 	data["save_version"] = current_version
 	var error := ""
 	if not data.get("game") is Dictionary or not data.get("report") is Dictionary:

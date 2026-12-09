@@ -80,6 +80,7 @@ func _initialize() -> void:
 		"test_no_free_egg_with_incubation_or_monster",
 		"test_old_save_migrates_to_current_version",
 		"test_newer_save_is_refused",
+		"test_save_of_the_old_design_cannot_migrate",
 		"test_invalid_save_is_detected",
 		"test_store_with_no_save",
 		"test_store_keeps_the_previous_save_as_backup",
@@ -1435,6 +1436,15 @@ func test_old_save_migrates_to_current_version() -> bool:
 	return true
 
 
+func test_save_of_the_old_design_cannot_migrate() -> bool:
+	var old_design := {"save_version": 1, "game": {"game_seed": "42", "monsters": []}, "report": {}}
+	var result := SaveFormat.parse(JSON.stringify(old_design))
+	check(result["status"] == SaveFormat.Status.CANNOT_MIGRATE, "a save of the old design cannot migrate")
+	check(result["data"].is_empty(), "a save that cannot migrate gives no data to load")
+	check("design antigo" in result["error"], "the reason tells that the save is of the old design")
+	return true
+
+
 func test_newer_save_is_refused() -> bool:
 	var newer := {"save_version": 4, "game": {"game_seed": "42"}}
 	var result := SaveFormat.parse(JSON.stringify(newer), 3, fake_migrations())
@@ -1446,7 +1456,7 @@ func test_newer_save_is_refused() -> bool:
 
 func test_invalid_save_is_detected() -> bool:
 	var good := {
-		"save_version": 1,
+		"save_version": SaveFormat.CURRENT_VERSION,
 		"game": new_game(42).to_dict(),
 		"report": {},
 	}
@@ -1457,74 +1467,74 @@ func test_invalid_save_is_detected() -> bool:
 		"JSON that is not an object": "[1, 2, 3]",
 		"no version": JSON.stringify({"game": good["game"], "report": {}}),
 		"version 0": JSON.stringify({"save_version": 0, "game": good["game"], "report": {}}),
-		"no game": JSON.stringify({"save_version": 1, "report": {}}),
-		"no report": JSON.stringify({"save_version": 1, "game": good["game"]}),
+		"no game": JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "report": {}}),
+		"no report": JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": good["game"]}),
 	}
 	var no_week: Dictionary = good["game"].duplicate()
 	no_week.erase("week")
-	bad_texts["game with no week"] = JSON.stringify({"save_version": 1, "game": no_week, "report": {}})
+	bad_texts["game with no week"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": no_week, "report": {}})
 	var text_money: Dictionary = good["game"].duplicate()
 	text_money["money"] = "muito"
-	bad_texts["money as text"] = JSON.stringify({"save_version": 1, "game": text_money, "report": {}})
+	bad_texts["money as text"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": text_money, "report": {}})
 	var bad_seed: Dictionary = good["game"].duplicate()
 	bad_seed["game_seed"] = "abc"
-	bad_texts["seed that is not a number"] = JSON.stringify({"save_version": 1, "game": bad_seed, "report": {}})
+	bad_texts["seed that is not a number"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": bad_seed, "report": {}})
 	var no_shop_week: Dictionary = good["game"].duplicate()
 	no_shop_week.erase("shop_refresh_week")
-	bad_texts["game with no shop refresh week"] = JSON.stringify({"save_version": 1, "game": no_shop_week, "report": {}})
+	bad_texts["game with no shop refresh week"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": no_shop_week, "report": {}})
 	var bad_notebook: Dictionary = good["game"].duplicate()
 	bad_notebook["notebook"] = {"fogo": "muitos"}
-	bad_texts["notebook with uses as text"] = JSON.stringify({"save_version": 1, "game": bad_notebook, "report": {}})
+	bad_texts["notebook with uses as text"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": bad_notebook, "report": {}})
 	var no_shop: Dictionary = good["game"].duplicate()
 	no_shop.erase("shop")
-	bad_texts["game with no shop"] = JSON.stringify({"save_version": 1, "game": no_shop, "report": {}})
+	bad_texts["game with no shop"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": no_shop, "report": {}})
 	var eggs_not_list: Dictionary = good["game"].duplicate()
 	eggs_not_list["eggs"] = "nenhum"
-	bad_texts["eggs that are not a list"] = JSON.stringify({"save_version": 1, "game": eggs_not_list, "report": {}})
+	bad_texts["eggs that are not a list"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": eggs_not_list, "report": {}})
 	var broken_egg: Dictionary = good["game"].duplicate(true)
 	broken_egg["shop"][0].erase("mother")
-	bad_texts["shop egg with no mother"] = JSON.stringify({"save_version": 1, "game": broken_egg, "report": {}})
+	bad_texts["shop egg with no mother"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": broken_egg, "report": {}})
 	var egg_not_object: Dictionary = good["game"].duplicate(true)
 	egg_not_object["eggs"] = [7]
-	bad_texts["egg that is not an object"] = JSON.stringify({"save_version": 1, "game": egg_not_object, "report": {}})
+	bad_texts["egg that is not an object"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": egg_not_object, "report": {}})
 	var with_monster := game_with_monster(42).to_dict()
 	check(Game.dict_error(with_monster) == "", "a game with a monster is valid")
 	var no_routine: Dictionary = with_monster.duplicate(true)
 	no_routine["monsters"][0].erase("routine")
-	bad_texts["monster with no routine"] = JSON.stringify({"save_version": 1, "game": no_routine, "report": {}})
+	bad_texts["monster with no routine"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": no_routine, "report": {}})
 	var text_stress: Dictionary = with_monster.duplicate(true)
 	text_stress["monsters"][0]["stress"] = "alto"
-	bad_texts["stress as text"] = JSON.stringify({"save_version": 1, "game": text_stress, "report": {}})
+	bad_texts["stress as text"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": text_stress, "report": {}})
 	var no_level: Dictionary = with_monster.duplicate(true)
 	no_level["monsters"][0].erase("level")
-	bad_texts["monster with no level"] = JSON.stringify({"save_version": 1, "game": no_level, "report": {}})
+	bad_texts["monster with no level"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": no_level, "report": {}})
 	var no_calendar: Dictionary = with_monster.duplicate(true)
 	no_calendar.erase("calendar")
-	bad_texts["game with no calendar"] = JSON.stringify({"save_version": 1, "game": no_calendar, "report": {}})
+	bad_texts["game with no calendar"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": no_calendar, "report": {}})
 	var bad_edition: Dictionary = with_monster.duplicate(true)
 	bad_edition["calendar"][0]["breed"] = 3
-	bad_texts["edition with a breed that is not an ID"] = JSON.stringify({"save_version": 1, "game": bad_edition, "report": {}})
+	bad_texts["edition with a breed that is not an ID"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": bad_edition, "report": {}})
 	var bad_entry: Dictionary = with_monster.duplicate(true)
 	bad_entry["entries"] = [{"week": 8, "level": 0, "monster": "Bolota", "strategy": 0, "fee": 0}]
-	bad_texts["entry with a monster that is not an ID"] = JSON.stringify({"save_version": 1, "game": bad_entry, "report": {}})
+	bad_texts["entry with a monster that is not an ID"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": bad_entry, "report": {}})
 	var bad_memorial: Dictionary = good["game"].duplicate()
 	bad_memorial["memorial"] = [{"id": 3, "name": "Bolota", "breed": "tatuco", "stats": ["alto"], "wins": 0, "titles": 0}]
-	bad_texts["memorial record with stats as text"] = JSON.stringify({"save_version": 1, "game": bad_memorial, "report": {}})
+	bad_texts["memorial record with stats as text"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": bad_memorial, "report": {}})
 	var no_memorial: Dictionary = good["game"].duplicate()
 	no_memorial.erase("memorial")
-	bad_texts["game with no memorial"] = JSON.stringify({"save_version": 1, "game": no_memorial, "report": {}})
+	bad_texts["game with no memorial"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": no_memorial, "report": {}})
 	var no_skills: Dictionary = with_monster.duplicate(true)
 	no_skills["monsters"][0].erase("unlocked_skills")
-	bad_texts["monster with no unlocked skills"] = JSON.stringify({"save_version": 1, "game": no_skills, "report": {}})
+	bad_texts["monster with no unlocked skills"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": no_skills, "report": {}})
 	var no_gestation: Dictionary = with_monster.duplicate(true)
 	no_gestation["monsters"][0].erase("gestation_left")
-	bad_texts["monster with no gestation"] = JSON.stringify({"save_version": 1, "game": no_gestation, "report": {}})
+	bad_texts["monster with no gestation"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": no_gestation, "report": {}})
 	var broken_gestation_egg: Dictionary = with_monster.duplicate(true)
 	broken_gestation_egg["monsters"][0]["gestation_egg"] = {"id": 9}
-	bad_texts["gestation egg with no parents"] = JSON.stringify({"save_version": 1, "game": broken_gestation_egg, "report": {}})
+	bad_texts["gestation egg with no parents"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": broken_gestation_egg, "report": {}})
 	var bad_conception: Dictionary = good["game"].duplicate()
 	bad_conception["conceptions"] = [{"mother": "Bolota", "father": 2}]
-	bad_texts["conception with a mother that is not an ID"] = JSON.stringify({"save_version": 1, "game": bad_conception, "report": {}})
+	bad_texts["conception with a mother that is not an ID"] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": bad_conception, "report": {}})
 
 	var good_report := report_with_tournament()
 	check(good_report["tournaments"].size() == 1, "the test report has the tournament")
@@ -1549,7 +1559,7 @@ func test_invalid_save_is_detected() -> bool:
 	bad_event["tournaments"][0]["fights"][0]["events"] = [{"kind": "hit", "actor": 0}]
 	bad_reports["fight event with no skill"] = bad_event
 	for label: String in bad_reports:
-		bad_texts[label] = JSON.stringify({"save_version": 1, "game": good["game"], "report": bad_reports[label]})
+		bad_texts[label] = JSON.stringify({"save_version": SaveFormat.CURRENT_VERSION, "game": good["game"], "report": bad_reports[label]})
 
 	for label: String in bad_texts:
 		var result := SaveFormat.parse(bad_texts[label])
@@ -1672,7 +1682,9 @@ func test_store_blocks_a_save_that_cannot_migrate() -> bool:
 	var good_backup := save_of_week(2)
 	good_backup["save_version"] = 2
 	store.write(good_backup)
-	var old_text := JSON.stringify(save_of_week(5))  # Version 1: needs the broken step.
+	var old_save := save_of_week(5)
+	old_save["save_version"] = 1  # Needs the broken step.
+	var old_text := JSON.stringify(old_save)
 	var main := FileAccess.open(TEST_SAVE_DIR + SaveStore.MAIN_FILE, FileAccess.WRITE)
 	main.store_string(old_text)
 	main.close()
