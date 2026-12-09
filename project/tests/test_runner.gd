@@ -56,6 +56,9 @@ func _initialize() -> void:
 		"test_routine_rule_on_fatigue_decides_the_week",
 		"test_routine_list_starts_again_only_when_the_list_changes",
 		"test_invalid_routine_is_refused",
+		"test_hunger_walks_10_points_to_the_diet_target",
+		"test_diet_costs_money_every_week",
+		"test_diet_falls_to_low_without_money",
 		"test_event_seed",
 		"test_old_save_migrates_to_current_version",
 		"test_save_of_the_old_design_cannot_migrate",
@@ -1507,6 +1510,69 @@ func test_invalid_routine_is_refused() -> bool:
 		check(result != "", "invalid routine is refused: %s" % label)
 	check(dragon.routine.steps == eight and dragon.routine.rules.size() == 3, "a refused routine changes nothing")
 	check(game.set_routine(999, eight, none) != "", "a dragon not in the ranch is refused")
+	return true
+
+
+func test_hunger_walks_10_points_to_the_diet_target() -> bool:
+	var game := game_with_example_dragon(88)
+	game.money += 100000
+	var dragon: Dragon = game.dragons[0]
+	check(dragon.diet == Dragon.Diet.NORMAL, "a new dragon has the normal diet")
+	check(game.set_diet(dragon.id, Dragon.Diet.HIGH) == "", "the diet changes with no week")
+	game.set_routine(dragon.id, [GOLPE_TRAINING], [])
+	var first := game.advance_week()
+	check(first["actions"][0]["gains"][TrainingRules.Stat.GOLPE] == 28, "the gain uses the Fome of the start of the week")
+	var seen: Array = [dragon.hunger]
+	for i in 6:
+		game.advance_week()
+		seen.append(dragon.hunger)
+	check(seen == [-10, -20, -30, -40, -50, -50, -50], "farta: the Fome goes to −50 by 10 a week (got %s)" % [seen])
+	game.set_diet(dragon.id, Dragon.Diet.LOW)
+	for i in 10:
+		game.advance_week()
+	check(dragon.hunger == 50, "pouca: the Fome goes to +50")
+	game.set_diet(dragon.id, Dragon.Diet.NORMAL)
+	for i in 4:
+		game.advance_week()
+	check(dragon.hunger == 10, "normal: the Fome goes to 0 by 10 a week")
+	check(game.set_diet(dragon.id, 3) != "" and game.set_diet(999, Dragon.Diet.LOW) != "",
+		"an unknown diet or dragon is refused")
+	return true
+
+
+func test_diet_costs_money_every_week() -> bool:
+	var game := game_with_dragon(89)
+	var dragon: Dragon = game.dragons[0]
+	var costs := game.rules.diet_costs
+	check(costs.size() == 3 and costs[0] < costs[1] and costs[1] < costs[2], "pouca < normal < farta")
+	for diet: int in [Dragon.Diet.LOW, Dragon.Diet.NORMAL, Dragon.Diet.HIGH]:
+		game.set_diet(dragon.id, diet)
+		var money := game.money
+		var report := game.advance_week()
+		check(game.money == money - costs[diet] and report["diet_falls"].is_empty(), "diet %d costs %d a week" % [diet, costs[diet]])
+	return true
+
+
+func test_diet_falls_to_low_without_money() -> bool:
+	var game := game_with_dragon(90)
+	game.money += 2000
+	game.buy_egg(0)
+	hatch_first_egg(game)
+	var first: Dragon = game.dragons[0]
+	var second: Dragon = game.dragons[1]
+	var costs := game.rules.diet_costs
+	game.set_diet(first.id, Dragon.Diet.HIGH)
+	game.set_diet(second.id, Dragon.Diet.HIGH)
+	game.money = costs[Dragon.Diet.HIGH] + costs[Dragon.Diet.LOW]
+	var report := game.advance_week()
+	check(first.diet == Dragon.Diet.HIGH and second.diet == Dragon.Diet.LOW and game.money == 0,
+		"the first dragon pays farta; the second falls to pouca and pays it")
+	check(report["diet_falls"] == [second.id], "the report tells which diet fell")
+	check(first.hunger == -10 and second.hunger == -10, "the Fome of the week used the diet of the week")
+	report = game.advance_week()
+	check(game.money == 0 and first.diet == Dragon.Diet.LOW and second.diet == Dragon.Diet.LOW,
+		"with no money, every diet falls to pouca and the money never goes below 0")
+	check(report["diet_falls"] == [first.id, second.id], "the report tells every unpaid diet")
 	return true
 
 

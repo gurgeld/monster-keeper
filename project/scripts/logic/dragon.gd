@@ -4,6 +4,8 @@ class_name Dragon
 extends RefCounted
 
 enum Sex { MALE, FEMALE }
+## A setting of the sheet, not an action (vault/llm/Atributos de estado.md, Fome).
+enum Diet { LOW, NORMAL, HIGH }
 ## Ranges of the state attributes (vault/llm/Atributos de estado.md).
 const MAX_FATIGUE := 100
 const MAX_TENSION := 100
@@ -32,6 +34,7 @@ var motivation := 0
 var hunger := 0
 ## Weeks of rest in a row. Any other action sets it to 0.
 var rests_in_a_row := 0
+var diet := Diet.NORMAL
 ## Index in GameRules.tournament_levels. Every dragon starts in the Regional (vault/llm/Progressão.md, Níveis).
 var level := 0
 var wins := 0

@@ -49,6 +49,11 @@ extends Resource
 ## Removed by the 1st, 2nd, 3rd (and each later) rest in a row.
 @export var rest_fatigue: Array[int] = [10, 20, 30]
 @export var rest_tension: Array[int] = [0, 5, 10]
+## Index = Dragon.Diet: pouca, normal, farta. Each week the Fome walks hunger_step points to the target.
+@export var diet_hunger_targets: Array[int] = [50, 0, -50]
+@export var hunger_step: int = 10
+## Provisional weekly cost of each diet (spec #65): pouca < normal < farta.
+@export var diet_costs: Array[int] = [2, 5, 10]
 
 @export_group("Age")
 ## Last week of life of each phase but the last: Filhote, Auge (vault/llm/Vida do dragão.md).

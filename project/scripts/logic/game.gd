@@ -49,7 +49,8 @@ func new_entity_id() -> int:
 
 
 ## Plays the whole week in the fixed order of vault/Treino semanal.md and returns the report:
-## {"week", "actions": [{"dragon", "action", "gains"}], "births": [dragon ID], "shop_refreshed", "free_egg"}.
+## {"week", "actions": [{"dragon", "action", "gains"}], "births": [dragon ID], "diet_falls": [dragon ID],
+## "shop_refreshed", "free_egg"}.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
 	# 1. Decide each dragon's action, with the values of the start of the week.
@@ -64,6 +65,7 @@ func advance_week() -> Dictionary:
 	# 5. Incubation:
 	report["births"] = _advance_incubations()
 	# 6. World:
+	report["diet_falls"] = _feed_dragons()
 	week += 1
 	report["shop_refreshed"] = week >= shop_refresh_week
 	if report["shop_refreshed"]:
@@ -246,6 +248,18 @@ func set_routine(dragon_id: int, steps: Array[int], routine_rules: Array[Diction
 	return ""
 
 
+## Changes the diet of a dragon (a Dragon.Diet). It costs no action. Returns "" on success, or the
+## reason for the refusal.
+func set_diet(dragon_id: int, diet: int) -> String:
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	if not diet in Dragon.Diet.values():
+		return "Esta dieta não existe."
+	dragon.diet = diet as Dragon.Diet
+	return ""
+
+
 func dragon_of(dragon_id: int) -> Dragon:
 	for dragon in dragons:
 		if dragon.id == dragon_id:
@@ -290,6 +304,23 @@ func _change_state_after(dragon: Dragon, action: int) -> void:
 	if dragon.fatigue >= rules.high_fatigue:
 		dragon.tension = mini(dragon.tension + rules.tension_from_high_fatigue, Dragon.MAX_TENSION)
 	dragon.fatigue = mini(dragon.fatigue + rules.training_fatigue, Dragon.MAX_FATIGUE)
+
+
+## The Fome walks to the target of the diet, then each dragon pays its diet, in the order of dragons.
+## Provisional rule (spec #65): a diet the money cannot pay falls to pouca, which pays what it can;
+## the money never goes below 0. Returns the IDs of the dragons whose diet was not paid.
+func _feed_dragons() -> Array[int]:
+	var falls: Array[int] = []
+	for dragon in dragons:
+		var target := rules.diet_hunger_targets[dragon.diet]
+		dragon.hunger = clampi(target, dragon.hunger - rules.hunger_step, dragon.hunger + rules.hunger_step)
+		var cost := rules.diet_costs[dragon.diet]
+		if money < cost:
+			falls.append(dragon.id)
+			dragon.diet = Dragon.Diet.LOW
+			cost = mini(rules.diet_costs[Dragon.Diet.LOW], money)
+		money -= cost
+	return falls
 
 
 ## Moves each incubation 1 week. After the last week, the egg hatches and the dragon keeps
