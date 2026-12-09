@@ -59,6 +59,18 @@ func _initialize() -> void:
 		"test_store_copies_the_original_before_migration",
 		"test_store_blocks_a_save_that_cannot_migrate",
 		"test_store_does_not_back_up_an_invalid_main_file",
+		"test_fight_hit_chance_stays_between_36_and_98_percent",
+		"test_fight_damage_and_chances_follow_the_spreadsheet",
+		"test_fight_tie_on_the_highest_damage_gives_both_the_highest_chance",
+		"test_age_factor_follows_the_curve_points",
+		"test_vitality_is_the_mean_of_6_stats_times_age_factor",
+		"test_rounds_to_die_follows_the_spreadsheet_and_the_order_of_size",
+		"test_fight_result_draws_inside_the_5_percent_band",
+		"test_fight_margin",
+		"test_tournament_plays_15_fights_and_gives_2_1_0_points",
+		"test_tournament_tie_break_1_head_to_head",
+		"test_tournament_tie_break_2_margin_sum",
+		"test_tournament_tie_break_3_edition_seed",
 		"test_genome_text_is_canonical_and_has_no_repeated_gene",
 		"test_genome_alpha_and_beta_halves",
 		"test_genetic_bonus_of_trainable_stats_and_resistances",
@@ -75,6 +87,18 @@ func _initialize() -> void:
 		"test_training_general_factor",
 		"test_training_gain_never_negative",
 		"test_training_gain_stops_at_999",
+		"test_enchantment_word_normalization",
+		"test_enchantment_hash_follows_the_spreadsheet",
+		"test_enchantment_key_comes_from_the_game_seed",
+		"test_enchantment_base_table",
+		"test_enchantment_base_grades_follow_the_weights",
+		"test_enchantment_exact_gene_enters",
+		"test_enchantment_exact_gene_already_present_uses_its_group",
+		"test_enchantment_group_base",
+		"test_enchantment_gen_base",
+		"test_enchantment_full_group_uses_any_free_letter",
+		"test_enchantment_full_grade_changes_nothing",
+		"test_same_enchantment_seed_gives_same_gene",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -962,6 +986,187 @@ func test_store_does_not_back_up_an_invalid_main_file() -> bool:
 	return true
 
 
+# --- Fight and tournament rules (vault/llm/Batalha.md) ---
+
+func test_fight_hit_chance_stays_between_36_and_98_percent() -> bool:
+	check(is_equal_approx(FightRules.hit_chance(300, 300), 0.594), "Precision = Speed gives 59.4%")
+	check(is_equal_approx(FightRules.hit_chance(598, 366), 0.594 + 0.386 * 232.0 / 366.0), "spreadsheet example: about 83.9%")
+	check(is_equal_approx(FightRules.hit_chance(600, 300), 0.98), "Precision = 2 × Speed gives the cap 98%")
+	check(is_equal_approx(FightRules.hit_chance(900, 300), 0.98), "Precision above 2 × Speed stays at 98%")
+	check(is_equal_approx(FightRules.hit_chance(400, 500), 0.594 - 0.468 * 0.2), "Precision below Speed lowers the chance")
+	check(is_equal_approx(FightRules.hit_chance(150, 300), 0.36), "Precision = Speed / 2 gives the floor 36%")
+	check(is_equal_approx(FightRules.hit_chance(10, 300), 0.36), "Precision far below Speed stays at 36%")
+	return true
+
+
+## The 2 dragons of the spreadsheet tab Batalha (age 100).
+func spreadsheet_duelists() -> Array[Duelist]:
+	var x := Duelist.new([508, 508, 598, 281, 598, 598], [0.75, 1.0, 0.5], 100)
+	var y := Duelist.new([796, 366, 938, 366, 508, 508], [0.5, 0.75, 1.0], 100)
+	return [x, y]
+
+
+func test_fight_damage_and_chances_follow_the_spreadsheet() -> bool:
+	var pair := spreadsheet_duelists()
+	check(FightRules.attack_damages(pair[0], pair[1]) == [25, 38, 60], "X damages: ROUND(attack × resistance / 10)")
+	check(FightRules.attack_damages(pair[1], pair[0]) == [60, 37, 47], "Y damages: ROUND(attack × resistance / 10)")
+	var chances := FightRules.attack_chances([25, 38, 60], 598)
+	check(is_equal_approx(chances[2], 0.732) and is_equal_approx(chances[0], 0.134) and is_equal_approx(chances[1], 0.134),
+		"Intelligence 598: highest damage 73.2%, others 13.4%")
+	check(FightRules.attack_chances([10, 20, 30], 1000) == [0.0, 0.0, 1.0], "Intelligence 1000 always uses the best attack")
+	check(absf(FightRules.average_damage(pair[0], pair[1]) - 43.9148) < 0.001, "X average damage ≈ 43.915")
+	check(absf(FightRules.average_damage(pair[1], pair[0]) - 49.0014) < 0.001, "Y average damage ≈ 49.001")
+	return true
+
+
+func test_fight_tie_on_the_highest_damage_gives_both_the_highest_chance() -> bool:
+	check(FightRules.attack_chances([30, 30, 10], 500) == [2.0 / 3.0, 2.0 / 3.0, 1.0 / 6.0],
+		"2 attacks with the highest damage both get the highest chance")
+	# Precision 2 × Speed: hit 98%. Weighted mean divides by the sum of chances:
+	# (30 × 2/3 + 30 × 2/3 + 10 × 1/6) / (3/2) = 27.78.
+	var attacker := Duelist.new([300, 300, 100, 100, 200, 500], [1.0, 1.0, 1.0], 100)
+	var defender := Duelist.new([100, 100, 100, 100, 100, 100], [1.0, 1.0, 1.0], 100)
+	check(absf(FightRules.average_damage(attacker, defender) - 27.7778 * 0.98) < 0.001,
+		"average damage stays a weighted mean with the tie")
+	return true
+
+
+func test_age_factor_follows_the_curve_points() -> bool:
+	var points := {0: 0.0, 25: 0.75, 50: 1.0, 75: 1.0, 100: 1.0, 150: 0.95, 200: 0.85, 250: 0.65, 300: 0.0, 301: 0.0, 400: 0.0}
+	for week: int in points:
+		check(is_equal_approx(FightRules.age_factor(week), points[week]), "age factor of week %d is %s" % [week, points[week]])
+	check(is_equal_approx(FightRules.age_factor(1), 1.0 - pow(49.0 / 50.0, 2)), "week 1 is about 0.04")
+	check(is_equal_approx(FightRules.age_factor(125), 1.0 - 0.05 * 0.25), "week 125: 1 − 0.05u² with u = 0.5")
+	check(is_equal_approx(FightRules.age_factor(275), 0.65 - 0.125 - 0.1), "week 275: 0.65 − 0.25u − 0.4u² with u = 0.5")
+	return true
+
+
+func test_vitality_is_the_mean_of_6_stats_times_age_factor() -> bool:
+	var pair := spreadsheet_duelists()
+	check(is_equal_approx(FightRules.vitality(pair[0]), 3091.0 / 6.0), "spreadsheet X: mean 515.17 × 1")
+	var young := Duelist.new([100, 200, 300, 400, 500, 600], [0.1, 0.1, 0.1], 25)
+	check(is_equal_approx(FightRules.vitality(young), 350.0 * 0.75), "resistances do not count; week 25 gives × 0.75")
+	return true
+
+
+func test_rounds_to_die_follows_the_spreadsheet_and_the_order_of_size() -> bool:
+	var pair := spreadsheet_duelists()
+	check(absf(FightRules.rounds_to_die(pair[0], pair[1]) - 10.5133) < 0.001, "spreadsheet X: 515.17 ÷ 49.00 ≈ 10.51")
+	check(absf(FightRules.rounds_to_die(pair[1], pair[0]) - 13.2150) < 0.001, "spreadsheet Y: 580.33 ÷ 43.91 ≈ 13.21")
+	# Batalha.md "Ordem de grandeza": 6 equal stats, age factor 1.
+	for stat: int in [100, 500, 900]:
+		var stats: Array[int] = [stat, stat, stat, stat, stat, stat]
+		var full := Duelist.new(stats, [1.0, 1.0, 1.0], 75)
+		var lowest := Duelist.new(stats, [1.0 / 1.7, 1.0 / 1.7, 1.0 / 1.7], 75)
+		var r_full := FightRules.rounds_to_die(full, full)
+		var r_lowest := FightRules.rounds_to_die(lowest, lowest)
+		check(r_full > 16.0 and r_full < 18.0, "stats %d, resistance 100%%: Rounds2die ≈ 17 (%.2f)" % [stat, r_full])
+		check(r_lowest > 27.0 and r_lowest < 30.0, "stats %d, resistance ≈ 59%%: Rounds2die ≈ 28 (%.2f)" % [stat, r_lowest])
+	return true
+
+
+func test_fight_result_draws_inside_the_5_percent_band() -> bool:
+	var band := (load("res://data/fight_balance.tres") as FightBalance).draw_band
+	check(is_equal_approx(band, 0.05), "the draw band in the data starts at 5%")
+	check(FightRules.result(13.2, 10.5, band) == FightRules.X_WINS, "the highest Rounds2die wins")
+	check(FightRules.result(10.5, 13.2, band) == FightRules.Y_WINS, "the highest Rounds2die wins (Y)")
+	# Mean 10: the band is 0.5.
+	check(FightRules.result(10.24, 9.76, band) == FightRules.DRAW, "difference 0.48 < 5% of the mean 10: draw")
+	check(FightRules.result(10.26, 9.74, band) == FightRules.X_WINS, "difference 0.52 ≥ 5% of the mean 10: win")
+	check(FightRules.result(0.0, 0.0, band) == FightRules.DRAW, "0 and 0 is a draw")
+	check(FightRules.result(7.0, 7.0, 0.0) == FightRules.DRAW, "equal values are a draw, also with band 0")
+	var pair := spreadsheet_duelists()
+	check(FightRules.fight(pair[0], pair[1], band) == FightRules.Y_WINS, "spreadsheet: Y lasts 13.2 rounds, X 10.5: Y wins")
+	return true
+
+
+func test_fight_margin() -> bool:
+	check(is_equal_approx(FightRules.margin(12.0, 8.0), 0.4), "(12 − 8) ÷ 10 = 0.4")
+	check(is_equal_approx(FightRules.margin(8.0, 12.0), -0.4), "the loser gets the negative margin")
+	check(FightRules.margin(5.0, 5.0) == 0.0, "equal values give margin 0")
+	check(FightRules.margin(0.0, 0.0) == 0.0, "0 and 0 give margin 0")
+	return true
+
+
+## The 15 bouts of a table of 6. Every pair draws with 10 and 10, except the
+## pairs in "changes" ("a-b": [r_a, r_b]).
+func make_bouts(changes: Dictionary) -> Array[Dictionary]:
+	var bouts: Array[Dictionary] = []
+	for a in 6:
+		for b in range(a + 1, 6):
+			var r: Array = changes.get("%d-%d" % [a, b], [10.0, 10.0])
+			bouts.append({"a": a, "b": b, "r_a": r[0], "r_b": r[1]})
+	return bouts
+
+
+func test_tournament_plays_15_fights_and_gives_2_1_0_points() -> bool:
+	# Dragon i beats every dragon after it, except 4 and 5, which draw.
+	var changes := {}
+	for a in 6:
+		for b in range(a + 1, 6):
+			changes["%d-%d" % [a, b]] = [20.0, 10.0]
+	changes["4-5"] = [10.0, 10.0]
+	var table := TournamentTable.standings(make_bouts(changes), 1, 0.05)
+	check(table["points"] == [10, 8, 6, 4, 1, 1], "win 2, draw 1, loss 0")
+	check(table["ranking"].slice(0, 4) == [0, 1, 2, 3], "more points go first")
+
+	var duelists: Array[Duelist] = []
+	for stat: int in [100, 300, 500, 700, 900, 200]:
+		duelists.append(Duelist.new([stat, stat, stat, stat, stat, stat], [1.0, 1.0, 1.0], 75))
+	var played := TournamentTable.play(duelists, 1, 0.05)
+	check(played["bouts"].size() == 15, "6 dragons play 15 fights")
+	for i in 6:
+		var fights: int = played["bouts"].filter(func(bout: Dictionary) -> bool: return bout["a"] == i or bout["b"] == i).size()
+		check(fights == 5, "dragon %d fights 5 times" % i)
+	var total := 0
+	for points: int in played["points"]:
+		total += points
+	check(total == 30, "15 fights give 30 points")
+	check(played["ranking"] == [4, 3, 2, 1, 5, 0], "the strongest dragon goes first")
+	return true
+
+
+func test_tournament_tie_break_1_head_to_head() -> bool:
+	# 0 beats 1 by a small margin and loses to 4; 1 beats 3 by a large margin.
+	# 0 and 1 end with 5 points; the margin sum of 1 is larger, but 0 beat 1.
+	var changes := {"0-1": [11.0, 10.0], "0-4": [10.0, 11.0], "1-3": [100.0, 10.0]}
+	var table := TournamentTable.standings(make_bouts(changes), 1, 0.05)
+	check(table["points"][0] == 5 and table["points"][1] == 5, "0 and 1 have the same points")
+	check(table["margin_sums"][1] > table["margin_sums"][0], "1 has the larger margin sum")
+	check(table["ranking"][0] == 4, "4 has the most points")
+	check(table["ranking"].find(0) < table["ranking"].find(1), "head to head puts 0 before 1")
+	return true
+
+
+func test_tournament_tie_break_2_margin_sum() -> bool:
+	# 0 and 1 draw (1 is a bit better, inside the band). 0 beats 2 by a large
+	# margin; 1 beats 3 by a small margin. Same points, same head to head.
+	var changes := {"0-1": [10.0, 10.4], "0-2": [100.0, 10.0], "1-3": [11.0, 10.0]}
+	var table := TournamentTable.standings(make_bouts(changes), 1, 0.05)
+	check(table["points"][0] == 6 and table["points"][1] == 6, "0 and 1 have the same points")
+	var expected_0 := FightRules.margin(10.0, 10.4) + 90.0 / 55.0
+	check(is_equal_approx(table["margin_sums"][0], expected_0), "the margin sum counts every fight, draws too")
+	check(table["ranking"].slice(0, 2) == [0, 1], "the larger margin sum puts 0 before 1")
+	return true
+
+
+func test_tournament_tie_break_3_edition_seed() -> bool:
+	# Every fight is a draw with equal values: points, head to head and margins are equal.
+	var bouts := make_bouts({})
+	var orders := {}
+	for edition_seed in [1, 2, 3, 4, 5]:
+		var ranking: Array = TournamentTable.standings(bouts, edition_seed, 0.05)["ranking"]
+		var numbers := ranking.map(func(i: int) -> int: return TournamentTable.seed_number(edition_seed, i))
+		var sorted_numbers := numbers.duplicate()
+		sorted_numbers.sort()
+		sorted_numbers.reverse()
+		check(numbers == sorted_numbers, "seed %d: the largest number goes first" % edition_seed)
+		check(ranking == TournamentTable.standings(bouts, edition_seed, 0.05)["ranking"], "the same seed gives the same order")
+		orders[ranking] = true
+	check(orders.size() > 1, "other seeds give other orders")
+	return true
+
+
 # --- Genome, breeding and egg generator (vault/llm/Genoma.md, vault/llm/Procriação.md, vault/llm/Ovo.md) ---
 
 func test_genome_text_is_canonical_and_has_no_repeated_gene() -> bool:
@@ -1205,4 +1410,162 @@ func test_training_gain_stops_at_999() -> bool:
 	points[TrainingRules.Stat.GOLPE] = 999
 	gains = rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0)
 	check(gains[TrainingRules.Stat.GOLPE] == 0, "999 pts gains nothing")
+	return true
+
+
+# --- Enchantment (vault/llm/Encantamento.md) ---
+
+const ENCHANTMENT_RULES_PATH := "res://data/enchantment_rules.tres"
+
+
+func enchantment_rules() -> EnchantmentRules:
+	return load(ENCHANTMENT_RULES_PATH) as EnchantmentRules
+
+
+func test_enchantment_word_normalization() -> bool:
+	check(EnchantmentRules.normalize_word("maçãs") == "MACAS", "maçãs = MACAS")
+	check(EnchantmentRules.normalize_word("Filha") == "FILHA", "lower case becomes upper case")
+	check(EnchantmentRules.normalize_word("ÉÀÔÜÍ") == "EAOUI", "accents are removed")
+	for word: String in ["FILH4", "FI HA", "FIL-A", "FILH", "FILHAS", "", " FILHA", "ÆBCDE"]:
+		check(EnchantmentRules.normalize_word(word) == "", "'%s' is refused" % word)
+	return true
+
+
+func test_enchantment_hash_follows_the_spreadsheet() -> bool:
+	# Word + key pairs of the research (etc/research/planilha.md, Encantamento K4).
+	check(absf(EnchantmentRules.word_hash("FILHA", 771446360) - 0.12768159) < 1e-7, "FILHA + 771446360 = 12.77%")
+	check(absf(EnchantmentRules.word_hash("XFEWA", 746434082) - 0.01973576) < 1e-7, "XFEWA + 746434082 = 1.97%")
+	var values := {}
+	var all_in_range := true
+	for first in 26:
+		for second in 26:
+			for third in 26:
+				var word := String.chr(65 + first) + String.chr(65 + second) + String.chr(65 + third) + "AA"
+				var value := EnchantmentRules.word_hash(word, 771446360)
+				values[value] = true
+				if value < 0.0 or value >= 1.0:
+					all_in_range = false
+	check(values.size() == 26 * 26 * 26, "different words give different numbers (permutation)")
+	check(all_in_range, "the number is in [0, 1)")
+	return true
+
+
+func test_enchantment_key_comes_from_the_game_seed() -> bool:
+	var keys := {}
+	var all_ok := true
+	for game_seed in 200:
+		var key := EnchantmentRules.key(game_seed)
+		if key < 100000000 or key > 999999999 or key != EnchantmentRules.key(game_seed):
+			all_ok = false
+		keys[key] = true
+	check(all_ok, "the key has 9 digits and the same game seed gives the same key")
+	check(keys.size() > 190, "other game seeds give other keys")
+	return true
+
+
+func test_enchantment_base_table() -> bool:
+	var rules := enchantment_rules()
+	check(rules.bases.size() == 39 and rules.weights.size() == 39, "the table has 39 bases")
+	var total := 0
+	for weight in rules.weights:
+		total += weight
+	check(total == 351, "the weights sum 351 (got %d)" % total)
+	check(rules.base(0.12768159) == "0gen", "the spreadsheet example: 12.77% gives 0gen")
+	check(rules.base(0.0) == "0gen", "0 gives the first base")
+	check(rules.base(81.5 / 351.0) == "0res", "just after 81/351 comes 0res")
+	check(rules.base(0.9999) == "2i", "near 1 gives the last base")
+	return true
+
+
+func test_enchantment_base_grades_follow_the_weights() -> bool:
+	var rules := enchantment_rules()
+	var counts: Array[int] = [0, 0, 0]
+	var words := 20000
+	for i in words:
+		var word := ""
+		var n := i * 593
+		for position in 5:
+			word += String.chr(65 + n % 26)
+			n /= 26
+		counts[int(rules.base(EnchantmentRules.word_hash(word, EnchantmentRules.key(7)))[0])] += 1
+	# Weights per grade: 81 + 3×27 + 9×9 = 243, 27 + 3×9 + 9×3 = 81, 9 + 3×3 + 9×1 = 27.
+	# Note: Encantamento.md says 66.7/25.6/7.7%, but the weights give 69.2/23.1/7.7%.
+	var expected: Array[float] = [243.0 / 351.0, 81.0 / 351.0, 27.0 / 351.0]
+	for grade in 3:
+		var share := counts[grade] / float(words)
+		check(absf(share - expected[grade]) < 0.01, "grade %d comes out near %s (got %s)" % [grade, expected[grade], share])
+	return true
+
+
+## The genes that the base adds to the genome with seeds 0 to 99 (1 text per different result).
+func enchantment_added_genes(genome_text: String, base: String) -> Dictionary:
+	var genome := Genome.parse(genome_text)
+	var added := {}
+	for seed_value in 100:
+		var result := EnchantmentRules.apply(genome, base, seed_value)
+		var text := result.to_text()
+		for i in range(0, text.length(), 2):
+			if not genome_text.contains(text.substr(i, 2)):
+				added[text.substr(i, 2)] = true
+		if result.size() != genome.size() + 1:
+			added["size %d" % result.size()] = true
+	return added
+
+
+func test_enchantment_exact_gene_enters() -> bool:
+	var result := EnchantmentRules.apply(Genome.parse("0f0i1a1d1f2c2h"), "0c", 1)
+	check(result.to_text() == "0c0f0i1a1d1f2c2h", "the spreadsheet example: + 0c in canonical order (got %s)" % result.to_text())
+	return true
+
+
+func test_enchantment_exact_gene_already_present_uses_its_group() -> bool:
+	var added := enchantment_added_genes("1a", "1a")
+	check(added.keys().all(func(gene: String) -> bool: return gene in ["1b", "1c"]) and added.size() == 2,
+		"1a on a genome with 1a adds 1b or 1c (got %s)" % [added.keys()])
+	return true
+
+
+func test_enchantment_group_base() -> bool:
+	var added := enchantment_added_genes("0f0i1a1d2c2h", "1atq")
+	check(added.keys().all(func(gene: String) -> bool: return gene in ["1e", "1f"]) and added.size() == 2,
+		"1atq adds a free letter of d, e, f in grade 1 (got %s)" % [added.keys()])
+	return true
+
+
+func test_enchantment_gen_base() -> bool:
+	var added := enchantment_added_genes("0f0i1a1d2c2h", "1gen")
+	var free := ["1b", "1c", "1e", "1f", "1g", "1h", "1i"]
+	check(added.keys().all(func(gene: String) -> bool: return gene in free) and added.size() > 4,
+		"1gen adds any free letter of grade 1 (got %s)" % [added.keys()])
+	check(added.has("1f"), "1gen can give the spreadsheet example 0f0i1a1d1f2c2h")
+	return true
+
+
+func test_enchantment_full_group_uses_any_free_letter() -> bool:
+	var free := ["1d", "1e", "1f", "1g", "1h", "1i"]
+	var by_group := enchantment_added_genes("1a1b1c", "1res")
+	check(by_group.keys().all(func(gene: String) -> bool: return gene in free) and by_group.size() > 3,
+		"1res with a full group adds any free letter of grade 1 (got %s)" % [by_group.keys()])
+	var by_letter := enchantment_added_genes("1a1b1c", "1b")
+	check(by_letter.keys().all(func(gene: String) -> bool: return gene in free) and by_letter.size() > 3,
+		"1b with a full group adds any free letter of grade 1 (got %s)" % [by_letter.keys()])
+	return true
+
+
+func test_enchantment_full_grade_changes_nothing() -> bool:
+	var text := "0a0b0c0d0e0f0g0h0i1a"
+	for base: String in ["0gen", "0atq", "0e"]:
+		check(EnchantmentRules.apply(Genome.parse(text), base, 3).to_text() == text,
+			"%s on a full grade 0 changes nothing" % base)
+	return true
+
+
+func test_same_enchantment_seed_gives_same_gene() -> bool:
+	var genome := Genome.parse("0f0i1a1d2c2h")
+	var all_ok := true
+	for seed_value in 50:
+		if EnchantmentRules.apply(genome, "0gen", seed_value).to_text() != EnchantmentRules.apply(genome, "0gen", seed_value).to_text():
+			all_ok = false
+	check(all_ok, "the same seed gives the same gene")
+	check(genome.to_text() == "0f0i1a1d2c2h", "apply does not change the given genome")
 	return true
