@@ -5,13 +5,27 @@ Termos do domínio do jogo, com um significado só. Ver [[Visão geral]].
 **Raça**: tipo de monstro (ex.: Tatuço). Define taxas base, stats iniciais e habilidades. Ver [[Raças]].
 _Evitar_: espécie, tipo.
 
-**Stat**: um dos 6 atributos do monstro: Vida, Força, Inteligência, Precisão, Velocidade, Defesa. Vai de 0 a 999. Ver [[Stats]].
-_Evitar_: atributo (reservado para coisas que não são os 6 stats, como fadiga).
+**Dragão**: o ser que o jogador cria. Só há uma espécie. Ver [[Visão geral]].
+_Evitar_: monstro, criatura.
 
-**Taxa de ganho**: o quanto o treino aumenta um stat. Número interno (ex.: 1,2), mostrado como letra (E a A). É a "facilidade de progresso" que a procriação herda.
-_Evitar_: crescimento, potencial, facilidade (usar só "taxa de ganho").
+**Stat**: um dos 9 valores do dragão: 6 treináveis (Golpe, Mordida, Fogo, Velocidade, Precisão, Inteligência, de 0 a 999) e 3 resistências (Res. Golpe, Res. Mordida, Res. Fogo). Ver [[Stats]].
+_Evitar_: atributo (reservado para coisas que não são stats, como fadiga).
 
-**Alelo**: uma das duas cópias genéticas de uma taxa de ganho. A taxa genética é a média dos 2 alelos. Escondido do jogador. Ver [[Procriação]].
+**Resistência**: stat que multiplica o dano recebido de um tipo de ataque. O genoma fixa o valor, e o treino não muda nada. Ver [[Genoma]].
+
+**Gene**: par grau + letra (ex.: `1h`). Dá uma intensidade a um stat. Ver [[Genoma]].
+
+**Grau (do gene)**: 0, 1 ou 2. Dá a intensidade do gene: 10%, 20% ou 40%. Ver [[Genoma]].
+_Evitar_: nível (é do torneio), tier.
+
+**Genoma**: o conjunto dos genes de um dragão, sem repetição, na ordem canônica (grau, depois letra). No máximo 27 genes. Ver [[Genoma]].
+
+**Metade α / Metade β**: as 2 partes do genoma que a procriação usa. α tem os primeiros genes da ordem canônica, β tem o resto. Ver [[Genoma]].
+
+**Bônus genético**: o valor de um stat que vem do genoma. Nos stats treináveis, multiplica o ganho do treino. Nas resistências, é o próprio valor. Ver [[Genoma]].
+_Evitar_: taxa de ganho, facilidade.
+
+**Poder**: indicador da qualidade do genoma, de 0% a 100%. Ver [[Genoma]].
 
 **Ovo**: origem de todo monstro. Tem raça, pai e mãe. Ver [[Ovo]].
 
