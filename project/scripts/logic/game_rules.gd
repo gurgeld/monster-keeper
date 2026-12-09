@@ -80,6 +80,8 @@ extends Resource
 @export var advance_until_alert_weeks: int = 60
 
 @export_group("Tournament")
+## The Calendário shows the editions of this many weeks, from the week to play (vault/llm/Save.md).
+@export var calendar_weeks: int = 12
 ## Index = level of a dragon: Regional, Nacional, Mundial (vault/llm/Progressão.md, Níveis).
 @export var tournament_levels: Array[TournamentLevel] = []
 

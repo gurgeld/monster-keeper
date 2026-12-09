@@ -25,6 +25,9 @@ var dragons: Array[Dragon] = []
 ## Caderno de palavras: normalized word -> {"base", "uses"}. A studied word has 0 uses
 ## (vault/llm/Encantamento.md).
 var notebook := {}
+## Tournament entries: {"week", "level", "dragon": ID, "fee": money paid}. 1 dragon per edition,
+## and 1 edition per dragon per week (vault/llm/Batalha.md, Inscrição).
+var entries: Array[Dictionary] = []
 ## Records of the dead dragons: {"id", "name", "stats", "wins", "titles"}. A sold dragon does not
 ## enter (vault/llm/Progressão.md, Venda). The memorial has no effect on the game.
 var memorial: Array[Dictionary] = []
@@ -332,6 +335,58 @@ func set_diet(dragon_id: int, diet: int) -> String:
 	if not diet in Dragon.Diet.values():
 		return "Esta dieta não existe."
 	dragon.diet = diet as Dragon.Diet
+	return ""
+
+
+## The next tournament editions: {"week", "level"}, in order of week and level. An edition happens
+## in each week that is a multiple of the level interval (vault/llm/Batalha.md, Níveis e calendário).
+## The calendar is fixed, so it comes from the week and does not go in the save.
+func calendar() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for edition_week in range(week, week + rules.calendar_weeks):
+		for level in rules.tournament_levels.size():
+			if edition_week % rules.tournament_levels[level].interval_weeks == 0:
+				list.append({"week": edition_week, "level": level})
+	return list
+
+
+## The entry of this edition, or {} when no dragon is in it.
+func entry_of(edition_week: int, level: int) -> Dictionary:
+	for entry in entries:
+		if entry["week"] == edition_week and entry["level"] == level:
+			return entry
+	return {}
+
+
+## Enters a dragon in an edition of the calendar, at its level or below, and pays the fee.
+## Returns "" on success, or the reason for the refusal.
+func enter_tournament(dragon_id: int, edition_week: int, level: int) -> String:
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	if not calendar().has({"week": edition_week, "level": level}):
+		return "Esta edição não está no calendário."
+	if level > dragon.level:
+		return "Nível acima do dragão: %s está no %s." % [dragon.name, rules.tournament_levels[dragon.level].name]
+	if not entry_of(edition_week, level).is_empty():
+		return "Esta edição já tem um dragão inscrito."
+	if entries.any(func(entry: Dictionary) -> bool: return entry["week"] == edition_week and entry["dragon"] == dragon_id):
+		return "Este dragão já está inscrito em um torneio nesta semana."
+	var fee := rules.tournament_levels[level].entry_fee
+	if money < fee:
+		return "Dinheiro insuficiente: a taxa é %d e você tem %d." % [fee, money]
+	money -= fee
+	entries.append({"week": edition_week, "level": level, "dragon": dragon_id, "fee": fee})
+	return ""
+
+
+## Cancels an entry and gives the fee back. Returns "" on success, or the reason for the refusal.
+func cancel_entry(edition_week: int, level: int) -> String:
+	var entry := entry_of(edition_week, level)
+	if entry.is_empty():
+		return "Esta edição não tem dragão inscrito."
+	money += entry["fee"]
+	entries.erase(entry)
 	return ""
 
 

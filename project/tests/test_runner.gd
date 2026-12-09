@@ -124,6 +124,9 @@ func _initialize() -> void:
 		"test_word_has_no_use_limit",
 		"test_enchanted_gene_shows_at_hatch_and_letter_comes_from_the_egg",
 		"test_save_keeps_notebook_and_enchantment_but_not_the_key",
+		"test_calendar_shows_the_editions_of_the_next_12_weeks",
+		"test_entry_takes_1_dragon_per_edition_at_its_level_or_below",
+		"test_entry_fee_is_paid_and_given_back_on_cancel",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -2112,3 +2115,70 @@ func _genes_of(genome: Genome) -> Array[String]:
 	for i in range(0, text.length(), 2):
 		genes.append(text.substr(i, 2))
 	return genes
+
+
+# --- Tournament in the game (vault/llm/Batalha.md, Torneio) ---
+
+func editions(game: Game) -> Array:
+	return game.calendar().map(func(edition: Dictionary) -> Array: return [edition["week"], edition["level"]])
+
+
+func test_calendar_shows_the_editions_of_the_next_12_weeks() -> bool:
+	var game := new_game(300)
+	check(editions(game) == [[4, REGIONAL], [8, REGIONAL], [8, NATIONAL], [12, REGIONAL], [12, WORLD]],
+		"week 1: Regional every 4 weeks, Nacional every 8, Mundial every 12, up to week 12 (got %s)" % [editions(game)])
+	for i in 4:
+		game.advance_week()
+	check(editions(game) == [[8, REGIONAL], [8, NATIONAL], [12, REGIONAL], [12, WORLD], [16, REGIONAL], [16, NATIONAL]],
+		"week 5: the editions of weeks 5 to 16 (got %s)" % [editions(game)])
+	return true
+
+
+## A game in week 5 with 2 hatched dragons in the Regional and 1000 money: the next editions are
+## in weeks 8 and 12.
+func game_with_2_dragons(game_seed: int) -> Game:
+	var game := game_with_eggs(game_seed, 2)
+	game.start_incubation(game.eggs[0].id)
+	game.start_incubation(game.eggs[0].id)
+	for i in 4:
+		game.advance_week()
+	game.money = 1000
+	return game
+
+
+func test_entry_takes_1_dragon_per_edition_at_its_level_or_below() -> bool:
+	var game := game_with_2_dragons(301)
+	var first: Dragon = game.dragons[0]
+	var second: Dragon = game.dragons[1]
+	check(game.enter_tournament(first.id, 8, NATIONAL) != "", "a Regional dragon cannot enter the Nacional")
+	check(game.enter_tournament(first.id, 9, REGIONAL) != "", "a week with no edition is refused")
+	check(game.enter_tournament(999, 8, REGIONAL) != "", "a dragon not in the ranch is refused")
+	check(game.enter_tournament(first.id, 8, REGIONAL) == "", "a Regional dragon enters the Regional")
+	check(game.enter_tournament(second.id, 8, REGIONAL) != "", "the edition takes only 1 dragon")
+	first.level = NATIONAL
+	check(game.enter_tournament(first.id, 8, NATIONAL) != "", "a dragon has 1 tournament per week")
+	check(game.enter_tournament(first.id, 12, REGIONAL) == "", "a Nacional dragon can enter a level below")
+	second.level = NATIONAL
+	check(game.enter_tournament(second.id, 8, NATIONAL) == "", "another dragon enters the other level of the week")
+	check(game.entry_of(8, REGIONAL)["dragon"] == first.id and game.entry_of(8, NATIONAL)["dragon"] == second.id,
+		"each edition has its dragon")
+	check(game.entry_of(16, REGIONAL).is_empty(), "an edition with no entry has no dragon")
+	return true
+
+
+func test_entry_fee_is_paid_and_given_back_on_cancel() -> bool:
+	var game := game_with_2_dragons(302)
+	var dragon: Dragon = game.dragons[0]
+	dragon.level = WORLD
+	var money := game.money
+	check(game.enter_tournament(dragon.id, 8, REGIONAL) == "" and game.money == money, "the Regional is free")
+	check(game.cancel_entry(8, REGIONAL) == "" and game.money == money and game.entry_of(8, REGIONAL).is_empty(),
+		"the cancel removes the entry")
+	check(game.enter_tournament(dragon.id, 8, NATIONAL) == "" and game.money == money - 150, "the Nacional costs 150")
+	check(game.enter_tournament(dragon.id, 12, WORLD) == "" and game.money == money - 550, "the Mundial costs 400")
+	check(game.cancel_entry(8, NATIONAL) == "" and game.money == money - 400, "the cancel gives the fee back")
+	check(game.cancel_entry(8, NATIONAL) != "", "the cancel of an edition with no entry is refused")
+	game.cancel_entry(12, WORLD)
+	game.money = 399
+	check(game.enter_tournament(dragon.id, 12, WORLD) != "" and game.money == 399, "an entry with too little money is refused")
+	return true
