@@ -127,6 +127,7 @@ func _initialize() -> void:
 		"test_calendar_shows_the_editions_of_the_next_12_weeks",
 		"test_entry_takes_1_dragon_per_edition_at_its_level_or_below",
 		"test_entry_fee_is_paid_and_given_back_on_cancel",
+		"test_entered_dragon_plays_a_table_of_6_in_the_edition_week",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -2181,4 +2182,43 @@ func test_entry_fee_is_paid_and_given_back_on_cancel() -> bool:
 	game.cancel_entry(12, WORLD)
 	game.money = 399
 	check(game.enter_tournament(dragon.id, 12, WORLD) != "" and game.money == 399, "an entry with too little money is refused")
+	return true
+
+
+## Plays weeks until the week before edition_week.
+func advance_to(game: Game, edition_week: int) -> void:
+	while game.week < edition_week:
+		game.advance_week()
+
+
+func test_entered_dragon_plays_a_table_of_6_in_the_edition_week() -> bool:
+	var game := game_with_2_dragons(303)
+	var dragon: Dragon = game.dragons[0]
+	var other: Dragon = game.dragons[1]
+	game.set_routine(dragon.id, [GOLPE_TRAINING, Routine.REST], [])
+	game.enter_tournament(dragon.id, 8, REGIONAL)
+	advance_to(game, 8)
+	check(dragon.routine.next_step == 1, "before the edition, the dragon trained 3 weeks and the list is at step 2")
+	var stats := dragon.stats.duplicate()
+	var fatigue := dragon.fatigue
+	var report := game.advance_week()
+	check(report["actions"][0]["action"] == Game.TOURNAMENT and report["actions"][0]["gains"] == [0, 0, 0, 0, 0, 0],
+		"the tournament is the action of the week, with no training gain")
+	check(dragon.stats == stats and dragon.routine.next_step == 1, "the tournament does not move the list")
+	check(dragon.fatigue == fatigue + 15, "the tournament adds 15 Fadiga")
+	check(report["tournaments"].size() == 1, "the report has 1 tournament")
+	var result: Dictionary = report["tournaments"][0]
+	check(result["week"] == 8 and result["level"] == REGIONAL and result["dragon"] == dragon.id, "the result tells the edition and the dragon")
+	check(result["table"].size() == 6 and result["opponents"].size() == 5, "the table has 6 dragons: the player and 5 opponents")
+	var fighters: Array = result["table"].map(func(row: Dictionary) -> int: return row["fighter"])
+	fighters.sort()
+	check(fighters == [0, 1, 2, 3, 4, 5], "each dragon is once in the table (fighter 0 is the dragon of the player)")
+	var points: Array = result["table"].map(func(row: Dictionary) -> int: return row["points"])
+	check(points.reduce(func(sum: int, value: int) -> int: return sum + value, 0) == 30, "15 fights give 30 points")
+	check(result["table"][result["place"]]["fighter"] == 0, "place is the row of the dragon of the player")
+	for opponent: Dictionary in result["opponents"]:
+		check(opponent["stats"].size() == 6 and Genome.is_valid_text(opponent["genome"]),
+			"each opponent shows its 6 stats and its genome (for the resistances)")
+	check(game.entry_of(8, REGIONAL).is_empty(), "the entry goes away after the tournament")
+	check(report["actions"][1]["action"] == Routine.REST and other.fatigue == 0, "a dragon with no entry follows its routine")
 	return true

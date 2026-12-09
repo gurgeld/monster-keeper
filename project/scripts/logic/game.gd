@@ -4,6 +4,16 @@
 class_name Game
 extends RefCounted
 
+## The action of a dragon with an entry this week (Routine.REST and TrainingRules.Training are the others).
+const TOURNAMENT := -2
+const OPPONENT_COUNT := 5
+## An opponent has the age factor 1, as any age in the Auge (vault/llm/Batalha.md, Oponentes).
+const OPPONENT_AGE := 75
+## The fixed routine of an opponent: the 6 stat trainings in order, with no Geral.
+const OPPONENT_TRAININGS: Array[int] = [TrainingRules.Training.GOLPE, TrainingRules.Training.MORDIDA,
+	TrainingRules.Training.FOGO, TrainingRules.Training.VELOCIDADE, TrainingRules.Training.PRECISAO,
+	TrainingRules.Training.INTELIGENCIA]
+
 var rules: GameRules
 ## Every roll gets its own seed from this one (vault/Aleatoriedade determinística.md).
 var game_seed: int
@@ -65,11 +75,16 @@ func advance_week() -> Dictionary:
 	var report := {"week": week}
 	# 1. Decide each dragon's action, with the values of the start of the week.
 	var decided: Array[int] = []
+	# An entry comes first; the list does not move in a tournament week.
 	for dragon in dragons:
-		decided.append(dragon.routine.take_action(dragon.fatigue, dragon.tension))
+		if _entry_this_week(dragon.id):
+			decided.append(TOURNAMENT)
+		else:
+			decided.append(dragon.routine.take_action(dragon.fatigue, dragon.tension))
 	# 2. Run the actions.
 	var start := dragons.map(func(dragon: Dragon) -> Array[int]: return [dragon.fatigue, dragon.tension])
 	report["actions"] = _run_actions(decided)
+	report["tournaments"] = _run_tournaments()
 	report["limits"] = _limits_reached(start)
 	# 3. Age:
 	_advance_ages(report)
@@ -390,6 +405,134 @@ func cancel_entry(edition_week: int, level: int) -> String:
 	return ""
 
 
+func _entry_this_week(dragon_id: int) -> bool:
+	return entries.any(func(entry: Dictionary) -> bool: return entry["week"] == week and entry["dragon"] == dragon_id)
+
+
+## Runs the tournaments of this week that have an entry. The entries go away.
+func _run_tournaments() -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	for entry: Dictionary in entries.filter(func(entry: Dictionary) -> bool: return entry["week"] == week):
+		entries.erase(entry)
+		results.append(_run_tournament(entry["level"], dragon_of(entry["dragon"])))
+	return results
+
+
+## 6 dragons, everyone against everyone (vault/llm/Batalha.md, Torneio). The dragon of the player
+## is fighter 0 and fights with its age of the start of the week. Returns {"week", "level", "dragon",
+## "place" (0 = champion), "table": [{"fighter", "points", "margin_sum"}] in order of place,
+## "opponents": [{"genome", "stats"}] (fighter i + 1), "wins", "prize", "egg" (ID or 0), "title",
+## "level_up", "motivation_change"}.
+func _run_tournament(level: int, dragon: Dragon) -> Dictionary:
+	var level_data := rules.tournament_levels[level]
+	var edition_seed := event_seed(game_seed, week, level, "tournament_edition")
+	var duelists: Array[Duelist] = [dragon.duelist()]
+	var opponents: Array[Dictionary] = []
+	for i in OPPONENT_COUNT:
+		var opponent := _opponent(level_data, event_seed(edition_seed, 0, i, "tournament_opponent"))
+		duelists.append(opponent.duelist())
+		opponents.append({"genome": opponent.genome.to_text(), "stats": opponent.stats})
+	var played := TournamentTable.play(duelists, edition_seed, rules.fight_balance.draw_band)
+	var ranking: Array[int] = played["ranking"]
+	var table: Array[Dictionary] = []
+	for fighter in ranking:
+		table.append({"fighter": fighter, "points": played["points"][fighter], "margin_sum": played["margin_sums"][fighter]})
+	var place := ranking.find(0)
+	var wins := 0
+	for bout: Dictionary in played["bouts"]:
+		if bout["a"] == 0 and FightRules.result(bout["r_a"], bout["r_b"], rules.fight_balance.draw_band) == FightRules.X_WINS:
+			wins += 1
+	dragon.wins += wins
+
+	var prize := 0
+	var egg_id := 0
+	var level_up := false
+	if place == 0:
+		prize = level_data.champion_prize
+		dragon.titles += 1
+		# Only at its current level: the prize egg and the next level (vault/llm/Batalha.md, Prêmio).
+		if level == dragon.level:
+			egg_id = _give_prize_egg(level_data)
+			if dragon.level < rules.tournament_levels.size() - 1:
+				dragon.level += 1
+				level_up = true
+	elif place == 1:
+		prize = level_data.runner_up_prize
+	money += prize
+
+	# Motivação: once per tournament, title + and last place − (vault/llm/Atributos de estado.md).
+	var change := 0
+	if place == 0 or place == ranking.size() - 1:
+		change = roundi(rules.motivation_step * (1.0 + absi(dragon.motivation) / 100.0))
+		if place != 0:
+			change = -change
+	var motivation := clampi(dragon.motivation + change, Dragon.MIN_MOTIVATION, Dragon.MAX_MOTIVATION)
+	change = motivation - dragon.motivation
+	dragon.motivation = motivation
+	return {"week": week, "level": level, "dragon": dragon.id, "place": place, "table": table,
+		"opponents": opponents, "wins": wins, "prize": prize, "egg": egg_id, "title": place == 0,
+		"level_up": level_up, "motivation_change": change}
+
+
+## An opponent of a level: a genome of the level rarity, stats from the hatch range, and the training
+## weeks of the level in the fixed routine, with the state attributes at 0 (vault/llm/Batalha.md, Oponentes).
+func _opponent(level_data: TournamentLevel, opponent_seed: int) -> Dragon:
+	var opponent := Dragon.new()
+	opponent.genome = EggGenerator.generate(level_data.opponent_rarity, event_seed(opponent_seed, 0, 0, "genome"))
+	opponent.age = OPPONENT_AGE
+	var rng := RandomNumberGenerator.new()
+	rng.seed = event_seed(opponent_seed, 0, 0, "stats")
+	for stat in TrainingRules.Stat.size():
+		opponent.stats.append(rng.randi_range(rules.initial_stat_min, rules.initial_stat_max))
+	var bonus: Array[float] = []
+	for stat in TrainingRules.Stat.size():
+		bonus.append(opponent.bonus(stat))
+	var weeks := rng.randi_range(level_data.training_weeks_min, level_data.training_weeks_max)
+	opponent.stats = _trained(opponent.stats, bonus, weeks)
+	return opponent
+
+
+## The stats after this many weeks of the fixed routine of the opponents, with Fator geral 1.
+func _trained(stats: Array[int], bonus: Array[float], weeks: int) -> Array[int]:
+	var result := stats.duplicate()
+	for i in weeks:
+		var gains := rules.training_rules.gains(OPPONENT_TRAININGS[i % OPPONENT_TRAININGS.size()], result, bonus, 1.0)
+		for stat in gains.size():
+			result[stat] += gains[stat]
+	return result
+
+
+## [lowest, highest] stat an opponent of this level can have, for the entry screen: the lowest
+## hatch stats with no gene after the fewest weeks, and the highest hatch stats with the highest
+## Bônus after the most weeks.
+func level_stat_range(level: int) -> Array[int]:
+	var level_data := rules.tournament_levels[level]
+	var lowest_stats: Array[int] = []
+	var highest_stats: Array[int] = []
+	var no_bonus: Array[float] = []
+	var top_bonus: Array[float] = []
+	var top := 1.0
+	for intensity: float in Genome.INTENSITIES:
+		top += intensity
+	for stat in TrainingRules.Stat.size():
+		lowest_stats.append(rules.initial_stat_min)
+		highest_stats.append(rules.initial_stat_max)
+		no_bonus.append(1.0)
+		top_bonus.append(top)
+	return [_trained(lowest_stats, no_bonus, level_data.training_weeks_min).min(),
+		_trained(highest_stats, top_bonus, level_data.training_weeks_max).max()]
+
+
+## The egg of a champion at its level: fictitious parents with the rarity of the level. It goes to the stored eggs.
+func _give_prize_egg(level_data: TournamentLevel) -> int:
+	var egg_id := new_entity_id()
+	var egg := _roll_egg(level_data.egg_rarity, event_seed(game_seed, week, egg_id, "tournament_egg"), "tournament")
+	egg.id = egg_id
+	egg.conceive()
+	eggs.append(egg)
+	return egg_id
+
+
 func dragon_of(dragon_id: int) -> Dragon:
 	for dragon in dragons:
 		if dragon.id == dragon_id:
@@ -405,7 +548,7 @@ func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 	for i in dragons.size():
 		var dragon := dragons[i]
 		var gains: Array[int] = [0, 0, 0, 0, 0, 0]
-		if decided[i] != Routine.REST:
+		if decided[i] != Routine.REST and decided[i] != TOURNAMENT:
 			gains = _training_gains(dragon, decided[i])
 		for stat in gains.size():
 			dragon.stats[stat] += gains[stat]

@@ -82,6 +82,10 @@ extends Resource
 @export_group("Tournament")
 ## The Calendário shows the editions of this many weeks, from the week to play (vault/llm/Save.md).
 @export var calendar_weeks: int = 12
+@export var fight_balance: FightBalance
+## The Motivação of a champion goes up, and of the last place goes down, by
+## ROUND(motivation_step × (1 + |Motivação| ÷ 100)) (vault/llm/Atributos de estado.md, Motivação).
+@export var motivation_step: int = 10
 ## Index = level of a dragon: Regional, Nacional, Mundial (vault/llm/Progressão.md, Níveis).
 @export var tournament_levels: Array[TournamentLevel] = []
 

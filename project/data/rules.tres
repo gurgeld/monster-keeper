@@ -9,6 +9,7 @@
 [ext_resource type="Resource" path="res://data/tournament_levels/mundial.tres" id="level_mundial"]
 [ext_resource type="Resource" path="res://data/training_rules.tres" id="training_rules"]
 [ext_resource type="Resource" path="res://data/enchantment_rules.tres" id="enchantment_rules"]
+[ext_resource type="Resource" path="res://data/fight_balance.tres" id="fight_balance"]
 
 [resource]
 script = ExtResource("1")
@@ -50,4 +51,6 @@ phase_names = Array[String](["Filhote", "Auge", "Velhice"])
 last_weeks_alert = 8
 advance_until_alert_weeks = 60
 calendar_weeks = 12
+fight_balance = ExtResource("fight_balance")
+motivation_step = 10
 tournament_levels = Array[ExtResource("4")]([ExtResource("level_regional"), ExtResource("level_nacional"), ExtResource("level_mundial")])
