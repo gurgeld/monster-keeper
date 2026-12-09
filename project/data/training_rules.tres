@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TrainingRules" format=3]
+
+[ext_resource type="Script" path="res://scripts/logic/training_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+modifiers = Array[PackedFloat64Array]([PackedFloat64Array(1.0, 0.0, 0.0, 0.667, 0.0, 0.333), PackedFloat64Array(0.0, 1.0, 0.0, 0.333, 0.667, 0.0), PackedFloat64Array(0.0, 0.0, 1.0, 0.0, 0.333, 0.667), PackedFloat64Array(0.333, 0.333, 0.333, 0.333, 0.333, 0.333), PackedFloat64Array(0.0, 0.0, 0.0, 1.0, 0.667, 0.333), PackedFloat64Array(0.0, 0.0, 0.0, 0.333, 1.0, 0.667), PackedFloat64Array(0.0, 0.0, 0.0, 0.667, 0.333, 1.0)])
+base_gain = 100.0
+stat_cap = 999
+fatigue_weight = 0.4
+tension_weight = 0.5
+motivation_weight = 0.3333333333333333
+hunger_weight = 0.3333333333333333
