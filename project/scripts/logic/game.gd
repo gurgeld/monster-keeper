@@ -228,6 +228,21 @@ func start_incubation(egg_id: int, word := "") -> String:
 	return ""
 
 
+## Pays to see the base of a word with no egg. The word goes in the notebook with 0 uses
+## (vault/llm/Encantamento.md, Custo). Returns "" on success, or the reason for the refusal.
+func study_word(word: String) -> String:
+	var normalized := EnchantmentRules.normalize_word(word)
+	if normalized == "":
+		return _invalid_word_text()
+	if notebook.has(normalized):
+		return "A palavra %s já está no caderno." % normalized
+	if money < rules.enchantment_study_price:
+		return "Dinheiro insuficiente: o estudo custa %d e você tem %d." % [rules.enchantment_study_price, money]
+	money -= rules.enchantment_study_price
+	_note_word(normalized)
+	return ""
+
+
 static func _invalid_word_text() -> String:
 	return "A palavra precisa ter exatamente %d letras, sem números, espaços ou símbolos." % EnchantmentRules.WORD_LENGTH
 

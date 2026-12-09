@@ -100,6 +100,11 @@ func _initialize() -> void:
 		"test_enchantment_full_grade_changes_nothing",
 		"test_same_enchantment_seed_gives_same_gene",
 		"test_cast_word_at_incubation_start",
+		"test_cast_refused_without_money_or_with_invalid_word",
+		"test_incubation_without_word_costs_nothing",
+		"test_study_word_shows_base_and_does_not_count_as_use",
+		"test_same_word_same_base_in_a_save_and_other_base_in_other_save",
+		"test_word_has_no_use_limit",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -1587,6 +1592,80 @@ func test_cast_word_at_incubation_start() -> bool:
 	check(game.notebook["MACAS"]["uses"] == 1, "the cast counts as 1 use")
 	var new_genes := _genes_of(egg.genome).filter(func(gene: String) -> bool: return not gene in genes_before)
 	check(new_genes.size() == 1 and new_genes[0][0] == base[0], "the word puts 1 gene of the grade of the base in the egg")
+	return true
+
+
+func test_cast_refused_without_money_or_with_invalid_word() -> bool:
+	var game := game_with_eggs(42, 1)
+	var egg: Egg = game.eggs[0]
+	var genome_text := egg.genome.to_text()
+	game.money = game.rules.enchantment_cast_price - 1
+	var refusal := game.start_incubation(egg.id, "MACAS")
+	check(refusal.contains("Dinheiro insuficiente"), "without money, the cast is refused with a reason")
+	for word: String in ["casa", "MAC4S", "ma as", "macas!", "macasx"]:
+		game.money = 10000
+		refusal = game.start_incubation(egg.id, word)
+		check(refusal.contains("5 letras"), "the invalid word '%s' is refused with a clear reason" % word)
+		check(game.money == 10000, "a refused word costs nothing: %s" % word)
+	check(game.eggs == [egg] and game.incubations.is_empty(), "a refused cast does not start the incubation")
+	check(game.notebook.is_empty() and egg.genome.to_text() == genome_text, "a refused cast changes nothing")
+	return true
+
+
+func test_incubation_without_word_costs_nothing() -> bool:
+	var game := game_with_eggs(42, 1)
+	var egg: Egg = game.eggs[0]
+	var genome_text := egg.genome.to_text()
+	var money := game.money
+	check(game.start_incubation(egg.id) == "", "the word is optional")
+	check(game.money == money and game.notebook.is_empty(), "no word, no cost and no notebook entry")
+	check(egg.genome.to_text() == genome_text and egg.enchantment_base == "", "no word, no gene")
+	check(game.start_incubation(egg.id, "MACAS") != "", "after the start, there is no way to cast a word")
+	check(game.money == money and egg.genome.to_text() == genome_text, "a late cast changes nothing")
+	return true
+
+
+func test_study_word_shows_base_and_does_not_count_as_use() -> bool:
+	var game := new_game(42)
+	var money := game.money
+	check(game.rules.enchantment_study_price == 100, "the study costs 100 (provisional)")
+	check(game.study_word("Filha") == "", "a word can be studied with no egg")
+	check(game.money == money - 100, "the study costs its price")
+	check(game.notebook.has("FILHA") and game.notebook["FILHA"]["uses"] == 0, "a studied word is in the notebook with 0 uses")
+	check(game.rules.enchantment_rules.bases.has(game.notebook["FILHA"]["base"]), "the study shows the base")
+	check(game.study_word("filha") != "" and game.money == money - 100, "a word already in the notebook is not studied again")
+	check(game.study_word("fil") != "" and game.money == money - 100, "an invalid word is refused at no cost")
+	game.money = 99
+	check(game.study_word("GATOS") != "" and not game.notebook.has("GATOS"), "without money, the study is refused")
+	game.money = 10000
+	game.buy_egg(0)
+	check(game.start_incubation(game.eggs[0].id, "FILHA") == "", "a studied word can be cast")
+	check(game.notebook["FILHA"]["uses"] == 1, "the cast after the study is the first use")
+	return true
+
+
+func test_same_word_same_base_in_a_save_and_other_base_in_other_save() -> bool:
+	var game := game_with_eggs(42, 1)
+	game.money += 1000
+	game.study_word("PEDRA")
+	check(game.start_incubation(game.eggs[0].id, "pedra") == "", "cast the studied word")
+	check(game.incubations[0].enchantment_base == game.notebook["PEDRA"]["base"], "the cast gives the base of the study")
+	var bases := {}
+	for game_seed in 20:
+		var other := new_game(game_seed)
+		other.study_word("PEDRA")
+		bases[other.notebook["PEDRA"]["base"]] = true
+	check(bases.size() > 1, "other saves give other bases to the same word")
+	return true
+
+
+func test_word_has_no_use_limit() -> bool:
+	var game := game_with_eggs(42, 3)
+	game.money += 1000
+	for egg: Egg in game.eggs.duplicate():
+		check(game.start_incubation(egg.id, "PEDRA") == "", "the same word is cast on egg %d" % egg.id)
+	check(game.notebook["PEDRA"]["uses"] == 3, "each cast counts as 1 use")
+	check(game.notebook.size() == 1, "the notebook has the word once")
 	return true
 
 
