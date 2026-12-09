@@ -1,54 +1,92 @@
 # Treino semanal
 
-Parte de [[Visão geral]].
+Parte de [[Visão geral]]. Ver também [[Stats]], [[Genoma]] e [[Atributos de estado]].
 
-## Decidido
+Fonte: planilha "Monster-keeper", aba [Treino](https://docs.google.com/spreadsheets/d/1XDiiDKyTIqaXwTNObGGCCd47liUELokw-iiyuxR69nU/edit#gid=698485020). Se esta nota e a planilha disserem coisas diferentes, a planilha vence.
 
-- O tempo passa em semanas. A cada semana o jogador decide o treino de **cada monstro** do rancho (ver [[Progressão]]).
-- Alguns treinos **dependem de equipamentos especiais**. Quanto melhor o equipamento, melhor o treino.
-- Excesso de treino sem descanso gera doença, estresse, frustração etc.
-- A [[Encantamento|Palavra]] age sobre a taxa de ganho, e a taxa multiplica o ganho do treino (ver [[Stats]]).
-- Os aspectos de [[Personalidade]] mudam o ganho do treino e a fadiga. O ganho é multiplicado por (1 + soma dos efeitos dos aspectos). A fadiga que o treino soma e a que o descanso tira também mudam conforme o aspecto. O descanso sempre usa 1 semana.
+**Mudança (redesign com dragões, ticket "Treino: ganho de pontos e modificadores"):** antes, havia 6 treinos (1 por stat), o ganho usava a taxa de ganho da Palavra, os aspectos de Personalidade e o fator da fase de idade. Agora o ganho vem da fórmula da planilha. Os equipamentos saíram por enquanto.
+
+## Treinos
+
+O dragão faz no máximo **1 treino por semana**. Há **7 treinos**. Cada treino dá pontos a 2 ou mais stats, conforme a tabela **Modificador** (dados fixos da planilha). Os nomes são provisórios: os nomes finais vêm depois.
+
+| Stat | Golpe | Mordida | Fogo | Geral | Velocidade | Precisão | Inteligência |
+|---|---|---|---|---|---|---|---|
+| Golpe | 100% | 0 | 0 | 33,3% | 0 | 0 | 0 |
+| Mordida | 0 | 100% | 0 | 33,3% | 0 | 0 | 0 |
+| Fogo | 0 | 0 | 100% | 33,3% | 0 | 0 | 0 |
+| Velocidade | 66,7% | 33,3% | 0 | 33,3% | 100% | 33,3% | 66,7% |
+| Precisão | 0 | 66,7% | 33,3% | 33,3% | 66,7% | 100% | 33,3% |
+| Inteligência | 33,3% | 0 | 66,7% | 33,3% | 33,3% | 66,7% | 100% |
+
+Na planilha, os treinos são "Treino 1" a "Treino 7", nesta ordem. Cada treino soma 200%: todos os treinos rendem o mesmo total, e só a distribuição muda.
+
+Nenhum treino baixa um stat (não há Modificador negativo). As 3 resistências não são treinadas: o genoma fixa o valor delas (ver [[Genoma]]).
+
+## Ganho do treino
+
+Para cada um dos 6 stats treináveis:
+
+```
+ganho(stat) = ROUND( 100 × FatorGeral × BônusGenético(stat) × Modificador(treino, stat) / ∛pontos(stat) )
+
+FatorGeral  = (1 − (0,4 × Fadiga + 0,5 × Tensão)) × (1 + Motivação / 3) × (1 − Fome / 3)
+```
+
+- **Retorno decrescente:** o ganho divide pela raiz cúbica dos pontos atuais **do próprio stat**. Um stat baixo sobe rápido, mesmo quando é o stat secundário do treino.
+- **Bônus genético:** o de cada stat (`1 + soma` das intensidades dos genes daquele stat). Ver [[Genoma]].
+- **Fator geral:** é igual para os 6 stats. Ele vem dos [[Atributos de estado]] do dragão.
+- **Arredondamento:** uma vez por stat, no fim. Um stat alto com Modificador pequeno pode ganhar 0.
+- **Teto:** o stat para em 999. O excesso é perdido. O ovo começa com stats de 10 a 30 (ver [[Ovo]]), então a raiz cúbica nunca é zero.
+- **Sem equipamento e sem idade:** nada mais multiplica o ganho. Se a idade muda o treino, isso é decidido em "Vida do dragão".
+
+**Exemplo** (treino Golpe, Fator geral 100%): Golpe 100 pontos com Bônus 130% → +28; Velocidade 50 pontos com Bônus 100% → +18; Inteligência 20 pontos com Bônus 110% → +13.
+
+### Faixas dos atributos de estado
+
+| Atributo | Faixa | Efeito no ganho |
+|---|---|---|
+| Fadiga | 0 a 100% | de 0 até −40% |
+| Tensão | 0 a 100% | de 0 até −50% |
+| Motivação | −100% a +100% | de −33% até +33% |
+| Fome | −100% a +100% | de +33% até −33% |
+
+- Fome positiva = com fome (o ganho cai). Fome negativa = **bem alimentado** (o ganho sobe).
+- Com Fadiga e Tensão no máximo, a primeira parte do Fator geral fica em 10%. Então o ganho nunca fica negativo.
+- Como cada atributo sobe e desce está em aberto (ver [[Atributos de estado]]).
+
+**Por quê:** é a regra da planilha. As faixas fazem a fórmula ter sentido: sem elas, Fadiga e Tensão altas dariam um ganho negativo.
 
 ## Semana e rotina
 
-Decidido no mapa de design (ticket "Rancho"). Os limites são iniciais, para ajustar no balanceamento.
+Decidido no mapa de design antigo (ticket "Rancho"). Mantido no redesign. Os limites são iniciais, para ajustar no balanceamento.
 
-- **Relógio único:** todos os monstros usam a mesma semana e envelhecem juntos.
-- **Cada monstro tem 1 ação por semana:** treinar, descansar, lutar em um torneio ou procriar.
-- **Cada clique passa 1 semana.** O jogo executa a rotina de todos os monstros.
-- Cada monstro tem uma **rotina** com 2 partes:
+- **Relógio único:** todos os dragões usam a mesma semana e envelhecem juntos.
+- **Cada dragão tem 1 ação por semana:** treinar, descansar, lutar em um torneio ou procriar. O descanso usa a semana inteira.
+- **Cada clique passa 1 semana.** O jogo executa a rotina de todos os dragões.
+- Cada dragão tem uma **rotina** com 2 partes:
   - uma **lista** de até 8 passos, que se repete; cada passo é um treino ou um descanso;
-  - até 3 **regras**, na forma "se a fadiga (ou o estresse) for N ou mais, fazer a ação X". O jogador escolhe N e a ação.
+  - até 3 **regras**, na forma "se o atributo de estado X for N ou mais, fazer a ação Y". O jogador escolhe X, N e Y.
 - **Como o jogo escolhe a ação:**
   1. O jogo lê os valores antes da ação da semana.
   2. A primeira regra verdadeira, em ordem, decide a ação. Nesta semana, a lista não anda.
   3. Se nenhuma regra é verdadeira, o jogo usa o próximo passo da lista.
-- Se o jogador muda a lista, ela recomeça do passo 1.
-- Um monstro novo começa com a rotina "descansar".
+- A lista recomeça do passo 1 só quando a **lista** muda. Se o jogador muda só as regras, a lista continua no mesmo passo. A lista precisa de pelo menos 1 passo.
+- Um dragão novo começa com a rotina "descansar".
 
-**Leitura da regra na versão 3** (ticket DAN-34, sem nota anterior):
+*Pendente (ver [[Atributos de estado]]):* quais atributos de estado as regras podem ler (antes eram só fadiga e estresse) e a faixa de N.
 
-- A lista recomeça do passo 1 só quando a **lista** muda. Se o jogador muda só as regras, a lista continua no mesmo passo.
-- A lista precisa de pelo menos 1 passo. O N de uma regra vai de 0 a 100, como a fadiga e o estresse.
-- A grade de 12 semanas da [[Fluxo de telas|ficha]] mostra só a lista, a partir do passo atual. As regras dependem da fadiga e do estresse de cada semana, então a grade não as mostra.
-- O monstro recém-nascido está na semana 1 de vida (fase jovem).
+**Por quê rotina:** com 6 dragões durante muitas semanas, o jogador teria centenas de decisões.
 
-**Por quê:** a regra diz "se o jogador muda a lista". Recomeçar a lista quando só uma regra muda seria uma surpresa para o jogador.
+**Por quê 1 ação por dragão:** uma quantidade pequena de ações para dividir castiga quem tem mais dragões, porque a idade continua a contar.
 
-**Exemplo:** a lista é Força, Velocidade. A regra é "se a fadiga for 60 ou mais, descansar". Depois de Força, a fadiga é 60. O monstro descansa nesta semana. Na semana seguinte, a fadiga é menor, e o monstro treina Velocidade.
+**Risco a testar:** o jogador pode encontrar uma rotina que serve para todos os dragões e deixar de pensar nos atributos de estado. O protótipo jogável deve testar isso.
 
-**Por quê relógio único:** o prazo de 156 semanas só cria pressão para procriar se ninguém puder parar o tempo.
+**Telas:** a rotina fica na ficha do dragão, e o jogador pode passar várias semanas com "Avançar até um aviso". Ver [[Fluxo de telas]].
 
-**Por quê 1 ação por monstro:** uma quantidade pequena de ações para dividir castiga quem tem mais monstros, porque a idade continua a contar.
+## Design antigo (a revisar)
 
-**Por quê rotina:** com 6 monstros durante 156 semanas, o jogador teria cerca de 936 decisões.
-
-**Por quê as regras só leem fadiga e estresse:** o treino e o descanso mudam estes dois valores. Regras com fase de idade ou stats fariam o jogo quase jogar sozinho.
-
-**Risco a testar:** o jogador pode encontrar uma rotina que serve para todos os monstros e deixar de pensar na fadiga. O protótipo jogável deve testar isso.
-
-**Telas:** a rotina fica na ficha do monstro, e o jogador pode passar várias semanas com "Avançar até um aviso". Ver [[Fluxo de telas]].
+As partes abaixo vêm do design antigo (monstros, raças, 156 semanas). Elas dependem de decisões ainda abertas no mapa do redesign: "Atributos de estado", "Vida do dragão" e "Limpeza do vault". Não use como regra até essa revisão.
 
 ### Semana de torneio
 
@@ -84,24 +122,7 @@ Decidido na spec da versão 3 do [[Protótipo jogável]]. Quando o jogador passa
 
 **Por quê:** a ação usa o estado do início da semana, como as regras da rotina já pedem. A idade vem depois da ação, então o monstro na última semana de vida ainda faz a ação dessa semana.
 
-## Protótipo jogável (versão 1)
-
-Regras simples para a primeira versão jogável. Ver [[Protótipo jogável]].
-
-- **1 ação por semana**: treinar ou descansar.
-- **6 treinos**, um por stat. Cada treino sobe só o seu stat.
-- **Ganho do treino** = 10 × taxa de ganho do stat × fator de fadiga, arredondado. Ver [[Stats]].
-- **Fadiga** (0 a 100):
-  - treinar soma 20;
-  - descansar tira 40;
-  - fator de fadiga = 1 − fadiga ÷ 200. Com fadiga 0 o treino rende 100%; com fadiga 100, rende 50%.
-  - O fator usa a fadiga **antes** do treino.
-- Stats têm teto de 999.
-- Ainda **sem doença, estresse e frustração**. Entram numa versão futura.
-
-**Por quê esses números (proposta, ajustar jogando):** treinar sempre leva a fadiga a 100 e o ganho cai pela metade. Alternar treino e descanso (ex.: 3 treinos, 1 descanso) rende mais no total. Isso cria a primeira decisão do jogador.
-
-## Tempo de vida
+### Tempo de vida
 
 Decidido no mapa de design (ticket "Tempo de vida"). Substitui o limite fixo de 52 semanas do protótipo.
 
@@ -129,7 +150,7 @@ Decidido no mapa de design (ticket "Tempo de vida"). Substitui o limite fixo de 
 
 **Fora de escopo:** duração diferente por raça ou genética; bônus ou item depois da morte.
 
-### Números das fases
+#### Números das fases
 
 Decidido no mapa de design (ticket "Números das fases de idade"). São valores iniciais, para ajustar no balanceamento.
 
@@ -171,7 +192,3 @@ Com taxas 20% maiores (próxima geração), o 1º título Mundial vem por volta 
 **Por quê multiplicar:** somar a fase aos aspectos mudaria o valor de um aspecto conforme a idade.
 
 *Mudança:* antes, a nota dizia que o auge é a "melhor fase para competir". Na 1ª geração, a força máxima fica na troca entre auge e velho (semanas 108 a 120), e as primeiras edições da fase velha são quase iguais às últimas do auge.
-
-## Em aberto
-
-- Treinos leves e pesados (pesado sobe um stat e baixa outro, como no MR2)?
