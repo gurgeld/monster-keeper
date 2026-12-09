@@ -8,6 +8,16 @@ Os valores de exemplo mudam a cada recálculo, porque muitas células usam `RAND
 
 A planilha usa a sintaxe pt-BR: `;` separa argumentos e `,` é o separador decimal.
 
+## Convenção de cores (informada pelo Daniel)
+
+- **Fundo azul = parâmetro.** É uma entrada ajustável. O Daniel muda o valor para testar o simulador. O valor atual é só um exemplo, não uma regra.
+- **Fundo vermelho = fórmula.** É a regra. Não muda.
+- **Outro fundo** (cinza = rótulo ou tabela de dados; branco = célula auxiliar). A convenção não diz nada sobre estas células.
+
+As cores foram lidas com `effectiveFormat.backgroundColor`. Azul ≈ RGB (0,79; 0,85; 0,97) ou (0,81; 0,89; 0,95). Vermelho ≈ (0,96; 0,80; 0,80). Cinza = (0,4; 0,4; 0,4).
+
+Consequência: uma conclusão que depende só de um valor azul vale apenas "com os valores atuais dos parâmetros". Cada aba tem uma lista "Parâmetros ajustáveis".
+
 ## Conceitos comuns
 
 - **Gene**: texto de 2 caracteres `<tier><letra>`. Tier `0`, `1`, `2` = intensidade 10%, 20%, 40%. Letra `a`–`i` = stat.
@@ -22,9 +32,19 @@ A planilha usa a sintaxe pt-BR: `;` separa argumentos e `,` é o separador decim
 
 Gera um genoma aleatório para um ovo novo.
 
-### Entradas (constantes)
+### Parâmetros ajustáveis (azul)
 
-Tabela B3:D6:
+| Célula | Significado | Valor atual |
+|---|---|---|
+| C4 / D4 | Média / desvio da curva de nº de genes tier 0 | -1,5 / 1 |
+| C5 / D5 | Média / desvio da curva de nº de genes tier 1 | -2,5 / 1 |
+| C6 / D6 | Média / desvio da curva de nº de genes tier 2 | -20 / 1 |
+
+Fórmulas (vermelho): E4:E6 e H4:M13. Outras: B3:B6 e G4:G13 (cinza, rótulos); O4:Y30 (branco, sorteio de letras e montagem dos genes).
+
+### Entradas
+
+Tabela B3:D6 (valores atuais):
 
 | Dígito (tier) | Média | Desvio |
 |---|---|---|
@@ -41,7 +61,7 @@ Para cada número de letras `n` de 0 a 9 (G4:G13) e cada tier `t`:
   - Original (H4): `=NORM.DIST($G4-(AVERAGE($G$13)/2);$C$4;$D$4;FALSE)`
 - `Prob_t(n) = Dist_t(n) / soma de Dist_t(0..9)`. Original (K4): `=H4/SUM(H$4:H$13)`
 
-Resultado prático (valores arredondados):
+Resultado com os valores atuais dos parâmetros (arredondado):
 
 | n | Prob. tier 0 | Prob. tier 1 | Prob. tier 2 |
 |---|---|---|---|
@@ -54,7 +74,7 @@ Resultado prático (valores arredondados):
 | 6 | 0,4% | 0,0% | 0% |
 | 7–9 | 0,0% | 0,0% | 0% |
 
-Consequência: o ovo tem quase sempre 3 genes tier 0 (±1) e 2 genes tier 1 (±1). **O ovo nunca tem gene tier 2** (média −20).
+Consequência, com os valores atuais dos parâmetros: o ovo tem quase sempre 3 genes tier 0 (±1) e 2 genes tier 1 (±1), e não tem gene tier 2 (média −20). Para mudar isto, basta mudar C4:D6. A regra fixa é: o nº de genes de cada tier (0 a 9) segue uma curva normal discreta, deslocada em 4,5 e normalizada.
 
 ### Passo 2: sortear quantos genes de cada tier ("Bases", E4:E6)
 
@@ -82,8 +102,7 @@ Consequência: o ovo tem quase sempre 3 genes tier 0 (±1) e 2 genes tier 1 (±1
 ### Pontos abertos
 
 1. A saída não está ordenada. Na Procriação e no Encantamento o genoma é ordenado. Como o corte α/β depende da ordem, a ordem do genoma do ovo muda a herança. O genoma do ovo deve ser ordenado?
-2. O tier 2 nunca aparece no ovo. Isto é intencional (tier 2 só por Encantamento/Procriação)?
-3. A aba não usa a **raça** nem a **palavra**. O CLAUDE.md diz que o ovo define a raça. Não há relação entre raça e distribuição de genes na planilha.
+2. A aba não usa a **raça** nem a **palavra**. O CLAUDE.md diz que o ovo define a raça. Não há relação entre raça e distribuição de genes na planilha.
 
 ---
 
@@ -91,10 +110,19 @@ Consequência: o ovo tem quase sempre 3 genes tier 0 (±1) e 2 genes tier 1 (±1
 
 Calcula os filhos possíveis de dois pais X e Y, a probabilidade de cada filho, o "Poder" e o "Bônus" de cada stat.
 
+### Parâmetros ajustáveis (azul)
+
+| Célula | Significado | Valor atual |
+|---|---|---|
+| C3 | Genoma do pai/mãe X | `0a0f0h2c2h` |
+| D3 | Genoma do pai/mãe Y | `0f0i1a1d` |
+
+Fórmulas (vermelho): E3, C4:E6, C10:E18, **H3:K11 (inclusive as probabilidades 16/8/4%, que são números digitados mas estão em vermelho, então são regra fixa)**, M3:O11, T3:V29. Outras: Q3:S29 (cinza: gene, intensidade, stat); N14:O14 (branco, resumo).
+
 ### Entradas
 
-- C3 = genoma de X (exemplo `0a0f0h2c2h`), D3 = genoma de Y (exemplo `0f0i1a1d`). Texto digitado.
-- Tabela Q3:S29: cada gene (`0a`..`2i`), intensidade (0,1 / 0,2 / 0,4) e nome do stat.
+- C3 e D3: genomas dos pais (parâmetros, ver acima).
+- Tabela Q3:S29 (cinza): cada gene (`0a`..`2i`), intensidade (0,1 / 0,2 / 0,4) e nome do stat.
 
 ### Corte α / β (linhas 4 e 5)
 
@@ -105,7 +133,7 @@ Calcula os filhos possíveis de dois pais X e Y, a probabilidade de cada filho, 
 
 ### Combinações (G3:K11)
 
-Probabilidades fixas, digitadas (H3:H11):
+Probabilidades fixas (H3:H11, vermelho = regra):
 
 | Combinação | Probabilidade |
 |---|---|
@@ -163,8 +191,7 @@ Resultado de cada combinação (K): junta os dois textos, separa em genes, remov
 1. O que o "Bônus" significa? No CLAUDE.md, a palavra e a herança mudam a "facilidade de ganhar stats". Na aba Batalha, a resistência é um multiplicador do dano recebido (menor = melhor). Para Res., o Bônus fica < 100%. Se o Bônus é a facilidade de treino, um gene de Res. **piora** o treino de Res. Se o Bônus é o valor do multiplicador de dano, ele não é "facilidade". Qual é a intenção?
 2. A herança é só de genes (facilidade). A planilha não tem herança de stats ponderados ("linhagem") citada no CLAUDE.md.
 3. As probabilidades 16/8/4% são fixas. Existe mutação? A planilha não tem mutação.
-4. O14 usa O3:O9 e N3:N9, mas a lista de filhos vai até a linha 11. É erro?
-5. O corte α/β depende da ordem dos genes. Os genomas dos pais são digitados à mão, sem ordenação obrigatória.
+4. O14 usa O3:O9 e N3:N9, mas a lista de filhos vai até a linha 11. É erro? (O14 é branco, fora da convenção.)
 
 ---
 
@@ -172,9 +199,23 @@ Resultado de cada combinação (K): junta os dois textos, separa em genes, remov
 
 Usa uma **palavra** e uma **seed** para escolher uma "base" numa tabela com pesos. Depois aplica a base ao genoma: adiciona um gene.
 
+### Parâmetros ajustáveis (azul)
+
+| Célula | Significado | Valor atual |
+|---|---|---|
+| I4 | Seed de teste | 771446360 |
+| J4 | Palavra de teste | FILHA |
+| P3 | Base 1 a aplicar (Encantamento 1) | `1gen` |
+| P4 | Base 2 a aplicar (Encantamento 2) | `0c` |
+| P5 | Genoma inicial | `0f0i1a1d2c2h` |
+
+Fórmulas (vermelho): G4:G42, I5 e J5 (geram seed e palavra aleatórias de teste), K4:M5, P6, P7. Outras: B3:F42 (cinza: ID, nome, base, tier, **peso**).
+
+Nota: P3 e P4 são parâmetros. Por isso eles não estão ligados a M4/M5: o Daniel escolhe a base à mão para testar a aplicação. A ligação "base sorteada → aplicação" é do jogo, não da planilha.
+
 ### Tabela de bases (B3:G42)
 
-39 bases, com peso (F) e probabilidade = peso / soma dos pesos (G: `=F4/SUM($F$4:$F$42)`). Soma dos pesos = 351.
+39 bases, com peso (F, cinza) e probabilidade = peso / soma dos pesos (G: `=F4/SUM($F$4:$F$42)`). Soma dos pesos = 351.
 
 | Bases | Peso cada | Prob. cada |
 |---|---|---|
@@ -197,8 +238,9 @@ Significado das bases:
 
 ### Entradas (I3:J5)
 
-- I = Seed (número de 9 dígitos). Linha 4: digitada (`771446360`). Linha 5: `=RANDBETWEEN(100000001;999999999)`.
-- J = Palavra. Linha 4: digitada (`FILHA`). Linha 5: 5 letras aleatórias `=CHAR(RANDBETWEEN(65;90))&...` (5 vezes).
+- I = Seed (número de 9 dígitos). Linha 4: parâmetro (azul). Linha 5: fórmula `=RANDBETWEEN(100000001;999999999)`.
+- J = Palavra. Linha 4: parâmetro (azul). Linha 5: fórmula, 5 letras aleatórias `=CHAR(RANDBETWEEN(65;90))&...` (5 vezes).
+- A linha 4 testa uma combinação escolhida. A linha 5 testa uma combinação aleatória.
 
 ### Hash palavra + seed → número entre 0 e 1 (K)
 
@@ -241,8 +283,8 @@ Propriedade: para uma seed fixa, a função é uma **permutação** das 26^5 pal
 
 ### Aplicação ao genoma (O3:P6)
 
-- P3 ("Base 1") = `1gen` e P4 ("Base 2") = `0c`. **São texto digitado**, não vêm de M4/M5.
-- P5 = Genoma inicial (`0f0i1a1d2c2h`, digitado).
+- P3 ("Base 1") e P4 ("Base 2"): parâmetros (azul). Valores atuais `1gen` e `0c`.
+- P5 = Genoma inicial: parâmetro (azul). Valor atual `0f0i1a1d2c2h`.
 - P6 = Encantamento 1 = aplica P3 a P5. P7 = Encantamento 2 = aplica P4 a P6.
 
 Regra da fórmula grande (P6/P7), em linguagem simples. Seja a base `nb` = tier `t` + sufixo `s`:
@@ -266,7 +308,7 @@ Exemplo da planilha: `0f0i1a1d2c2h` + `1gen` → `0f0i1a1d1f2c2h` (sorteou `1f`)
 4. O CLAUDE.md diz que a palavra dá "bônus e penalidades" na facilidade de ganhar stats. A planilha só **adiciona** um gene. Não há penalidade. Existe base negativa?
 5. A seed é "gerada por save" (CLAUDE.md). A mesma palavra no mesmo save dá sempre a mesma base. É a intenção? Quantas vezes um monstro pode ser encantado?
 6. A escolha da letra dentro do grupo usa `RANDBETWEEN`, não o hash. Isto precisa virar determinístico (ver lista abaixo).
-7. As células P3/P4 não estão ligadas ao resultado M4/M5. A ligação entre "base sorteada" e "aplicação" não está feita na planilha.
+7. Os pesos da tabela de bases (F4:F42) são cinza, não azuis. São dados de design fixos ou também ajustáveis?
 8. Onde entra a incubação (temperatura, umidade, música)? A planilha não tem esta parte.
 
 ---
@@ -275,16 +317,20 @@ Exemplo da planilha: `0f0i1a1d2c2h` + `1gen` → `0f0i1a1d1f2c2h` (sorteou `1f`)
 
 Calcula quantos pontos de stat um treino dá, com retorno decrescente.
 
-### Entradas (B2:C7)
+### Parâmetros ajustáveis (azul)
 
-| Nome | Valor exemplo |
-|---|---|
-| Bonus Treino | 100% |
-| Bonus Genético | 130% |
-| Fadiga | 40% |
-| Tensão | 10% |
-| Motivação | 30% |
-| Fome | −20% |
+| Célula | Significado | Valor atual |
+|---|---|---|
+| C2 | Bonus Treino | 100% |
+| C3 | Bonus Genético | 130% |
+| C4 | Fadiga | 40% |
+| C5 | Tensão | 10% |
+| C6 | Motivação | 30% |
+| C7 | Fome | −20% |
+
+Fórmulas (vermelho): L4 (array até L26) e O4:O54. Atenção: O4 (= 10, ponto inicial da simulação) é um número digitado, mas está em vermelho. Outras: K4:K26 e N4:N54 (cinza: tabelas de pontos e nº de treinos); B10:I16 (cinza: tabela "Bonus de Treino").
+
+Todos os números de exemplo abaixo (M ≈ 120,5, ganhos, simulação) valem só com os valores atuais dos parâmetros.
 
 ### Multiplicador M
 
@@ -322,17 +368,17 @@ Quanto cada treino dá a cada stat (fração do ganho):
 | Precisão | 0 | 0,667 | 0,333 | 0,333 | 0,667 | 1 | 0,333 |
 | Inteligência | 0,333 | 0 | 0,667 | 0,333 | 0,333 | 0,667 | 1 |
 
-**Esta tabela não é usada por nenhuma fórmula.** Ela é só informação.
+**Esta tabela não é usada por nenhuma fórmula.** Ela é cinza (nem parâmetro nem fórmula). Ela é só informação.
 
 ### Pontos abertos
 
 1. Como a tabela "Bonus de Treino" se aplica? Hipótese: ganho do stat = fração × ganho calculado com os pontos **daquele** stat. A planilha não confirma.
 2. Não há treino de Res. Golpe / Res. Mordida / Res. Fogo. Como as resistências mudam?
-3. "Bonus Genético" é um número digitado (130%). Ele vem do "Bônus" da aba Procriação (por stat)? E para Res. (Bônus < 100%)?
-4. "Bonus Treino" (equipamento?) é 100% fixo. Qual é a fonte deste valor?
-5. Fome é negativa no exemplo (−20%) e por isso **aumenta** o ganho (fator 1,067). Qual é a escala de Fome (−100%..100%? 0..100%?) e qual sinal é "com fome"?
-6. Fadiga, Tensão, Motivação e Fome são entradas. A planilha não diz como mudam a cada semana (excesso sem descanso → doença, estresse, frustração).
-7. Se Fadiga × 2/5 + Tensão × 1/2 > 1, o ganho fica negativo. Há limite?
+3. "Bonus Genético" é um parâmetro de teste. No jogo, ele vem do "Bônus" da aba Procriação (por stat)? E para Res. (Bônus < 100%)?
+4. "Bonus Treino" é um parâmetro de teste (equipamento?). No jogo, de onde vem este valor?
+5. Pela fórmula, Fome negativa **aumenta** o ganho e Fome positiva reduz (fator 1 − Fome/3). O valor atual (−20%) é só exemplo. Qual é a faixa válida de Fome e qual sinal é "com fome"?
+6. Fadiga, Tensão, Motivação e Fome são parâmetros de teste. A planilha não diz como mudam a cada semana (excesso sem descanso → doença, estresse, frustração).
+7. Se Fadiga × 2/5 + Tensão × 1/2 > 1, o ganho fica negativo. Qual é a faixa válida destes parâmetros?
 8. A tabela de pontos vai até 999/1000. Existe teto de stat?
 
 ---
@@ -341,9 +387,28 @@ Quanto cada treino dá a cada stat (fração do ganho):
 
 Simula 30 rounds entre dois monstros X e Y.
 
-### Entradas (B3:D13)
+### Parâmetros ajustáveis (azul)
 
-Por monstro: Idade (semanas), Res. Golpe, Res. Mordida, Res. Fogo (multiplicador do dano recebido, digitado em %), Golpe, Mordida, Fogo, Velocidade, Precisão, Inteligência (números, exemplo 281 a 938).
+| Célula (X / Y) | Significado | Valor atual X / Y |
+|---|---|---|
+| C3 / D3 | Idade (semanas) | 100 / 100 |
+| C5 / D5 | Res. Golpe (multiplicador do dano recebido) | 75% / 50% |
+| C6 / D6 | Res. Mordida | 100% / 75% |
+| C7 / D7 | Res. Fogo | 50% / 100% |
+| C8 / D8 | Golpe | 508 / 796 |
+| C9 / D9 | Mordida | 508 / 366 |
+| C10 / D10 | Fogo | 598 / 938 |
+| C11 / D11 | Velocidade | 281 / 366 |
+| C12 / D12 | Precisão | 598 / 508 |
+| C13 / D13 | Inteligência | 598 / 508 |
+
+Fórmulas (vermelho): C4:D4 (Vitalidade), C15:D15, C17:D19, C21:D23, C25:D26, G3:J32. Outras: B (cinza, rótulos), F3:F32 (cinza, nº do round).
+
+Todos os números de exemplo abaixo (acerto 83,9%, danos 25–60, chances, Rounds2die) valem só com os valores atuais dos parâmetros.
+
+### Entradas
+
+Por monstro: os 10 parâmetros acima.
 
 ### Vitalidade (C4)
 
@@ -402,6 +467,12 @@ Precisão do atacante (P) contra Velocidade do defensor (V):
 
 ## 6. Vitalidade
 
+### Parâmetros ajustáveis
+
+Nenhum. A2 e B2 têm fundo branco (fora da convenção). A mesma curva está em Batalha!C4:D4, que é vermelha (regra fixa). As constantes da curva (50, 100, …, 300 e os coeficientes) estão dentro da fórmula.
+
+### Curva
+
 Tabela do fator de idade por semana (A2:B301). Ela não é um fator de crescimento de treino; é a curva usada na aba Batalha para a Vitalidade.
 
 - A2: `=SEQUENCE(300;1;0;1)` (semanas 0 a 299).
@@ -458,15 +529,17 @@ O hash do Encantamento (K4:K5) já é determinístico: mesma palavra + mesma see
 
 ## Lista consolidada de perguntas para o Daniel
 
+Respondidas pela convenção de cores (removidas): "tier 2 nunca sai no ovo" (depende dos parâmetros C4:D6); "Base 1/Base 2 não ligadas ao sorteio" (P3/P4 são parâmetros de teste); "genomas dos pais digitados sem ordenação" (C3/D3 são parâmetros de teste).
+
 1. Significado do "Bônus" por stat (facilidade de treino ou multiplicador?) e por que Res. usa 1/(1+soma).
 2. O genoma do ovo deve ser ordenado antes do corte α/β? (O corte depende da ordem.)
-3. Tier 2 nunca sai no ovo: é intencional?
-4. Palavra de 3 a 7 letras: como adaptar o hash, que hoje só aceita 5 letras A–Z?
-5. A palavra só adiciona genes. Onde ficam as "penalidades"?
-6. Como a tabela "Bonus de Treino" (7 treinos × 6 stats) entra no cálculo? Como as resistências crescem?
-7. Origem de "Bonus Genético" e "Bonus Treino" no Treino; escala e sinal de Fome; evolução semanal de Fadiga/Tensão/Motivação/Fome.
-8. Batalha: fim da luta (Vitalidade 0, vencedor, limite de rounds), ordem de ataque, obediência, estratégia, habilidades de raça.
-9. Rótulos "Dano Recebido X/Y" trocados?
-10. Fator de idade 0 na semana 300 = morte?
-11. Raça, incubação (temperatura, umidade, música), mutação e herança de stats ("linhagem") não existem na planilha.
-12. Possível erro de intervalo em Procriação!O14 (O3:O9 em vez de O3:O11).
+3. Palavra de 3 a 7 letras: como adaptar o hash, que hoje só aceita 5 letras A–Z?
+4. A palavra só adiciona genes. Onde ficam as "penalidades"?
+5. Como a tabela "Bonus de Treino" (7 treinos × 6 stats, cinza, sem uso) entra no cálculo? Como as resistências crescem?
+6. No jogo, de onde vêm "Bonus Genético" e "Bonus Treino"? Qual é a faixa válida e o sinal de Fome, Fadiga e Tensão? Como Fadiga/Tensão/Motivação/Fome mudam a cada semana?
+7. Batalha: fim da luta (Vitalidade 0, vencedor, limite de rounds), ordem de ataque, obediência, estratégia, habilidades de raça.
+8. Rótulos "Dano Recebido X/Y" trocados?
+9. Fator de idade 0 na semana 300 = morte?
+10. Raça, incubação (temperatura, umidade, música), mutação e herança de stats ("linhagem") não existem na planilha.
+11. Possível erro de intervalo em Procriação!O14 (O3:O9 em vez de O3:O11).
+12. As tabelas cinza (pesos do Encantamento F4:F42, intensidades Q3:S29, tabela de treinos B10:I16) são dados fixos de design ou também ajustáveis? E as células vermelhas com número digitado (probabilidades 16/8/4% em Procriação!H3:H11, ponto inicial 10 em Treino!O4) são mesmo regra fixa?
