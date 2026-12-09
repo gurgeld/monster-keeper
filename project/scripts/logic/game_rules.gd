@@ -33,6 +33,12 @@ extends Resource
 ## Names for the roll at the hatch (vault/Fluxo de telas.md, Nascimento).
 @export var dragon_names: Array[String] = []
 
+@export_group("Enchantment")
+@export var enchantment_rules: EnchantmentRules
+## Provisional prices (spec #65): cast a word on an egg, and study a word with no egg.
+@export var enchantment_cast_price: int = 200
+@export var enchantment_study_price: int = 100
+
 @export_group("Age")
 ## Last week of life of each phase but the last: Filhote, Auge (vault/llm/Vida do dragão.md).
 @export var phase_last_weeks: Array[int] = [50, 100]

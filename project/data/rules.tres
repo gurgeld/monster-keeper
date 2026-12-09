@@ -7,6 +7,7 @@
 [ext_resource type="Resource" path="res://data/tournament_levels/regional.tres" id="level_regional"]
 [ext_resource type="Resource" path="res://data/tournament_levels/nacional.tres" id="level_nacional"]
 [ext_resource type="Resource" path="res://data/tournament_levels/mundial.tres" id="level_mundial"]
+[ext_resource type="Resource" path="res://data/enchantment_rules.tres" id="enchantment_rules"]
 
 [resource]
 script = ExtResource("1")
@@ -24,6 +25,9 @@ old_dragon_sale_share = 0.5
 incubation_weeks = 4
 initial_stat_min = 10
 initial_stat_max = 30
+enchantment_rules = ExtResource("enchantment_rules")
+enchantment_cast_price = 200
+enchantment_study_price = 100
 dragon_names = Array[String](["Bolota", "Faísca", "Trovão", "Pipoca", "Brasa", "Nuvem", "Tufão", "Pedrinha", "Chispa", "Garoa", "Rabisco", "Tição", "Cometa", "Fubá", "Jabuti", "Mandioca", "Pitoco", "Quindim", "Ventania", "Zabumba", "Cacau", "Granizo", "Farofa", "Biscoito", "Relâmpago", "Sereno", "Tapioca", "Coral", "Pimenta", "Orvalho"])
 phase_last_weeks = Array[int]([50, 100])
 advance_until_alert_weeks = 60

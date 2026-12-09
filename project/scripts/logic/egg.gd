@@ -20,6 +20,9 @@ var genome: Genome
 var price := 0
 ## Weeks of incubation left. 0 for an egg that is not in incubation.
 var weeks_left := 0
+## The word cast at the start of the incubation and its base, or "" (vault/llm/Encantamento.md).
+var enchantment_word := ""
+var enchantment_base := ""
 
 
 ## An egg with 2 fictitious parents of this rarity and a 50/50 sex. No genome yet.

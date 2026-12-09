@@ -23,6 +23,9 @@ var eggs: Array[Egg] = []
 var incubations: Array[Egg] = []
 ## Living dragons. Each one uses a slot.
 var dragons: Array[Dragon] = []
+## Caderno de palavras: normalized word -> {"base", "uses"}. A studied word has 0 uses
+## (vault/llm/Encantamento.md).
+var notebook := {}
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -198,18 +201,44 @@ func free_slots() -> int:
 
 
 ## Starts the incubation of a stored egg: a wait with no controls (vault/llm/Ovo.md).
-## Returns "" on success, or the reason for the refusal.
-func start_incubation(egg_id: int) -> String:
+## A word (optional) is the Encantamento of the egg: it puts 1 gene in the genome, and it is the
+## only time to cast one (vault/llm/Encantamento.md). Returns "" on success, or the reason for the refusal.
+func start_incubation(egg_id: int, word := "") -> String:
 	var index := eggs.find_custom(func(egg: Egg) -> bool: return egg.id == egg_id)
 	if index == -1:
 		return "Este ovo não está guardado."
 	if free_slots() <= 0:
 		return "Sem vaga livre: o ovo em incubação usa 1 vaga."
 	var egg := eggs[index]
+	if word != "":
+		var normalized := EnchantmentRules.normalize_word(word)
+		if normalized == "":
+			return _invalid_word_text()
+		if money < rules.enchantment_cast_price:
+			return "Dinheiro insuficiente: o Encantamento custa %d e você tem %d." % [rules.enchantment_cast_price, money]
+		money -= rules.enchantment_cast_price
+		var base := _note_word(normalized)
+		notebook[normalized]["uses"] += 1
+		egg.enchantment_word = normalized
+		egg.enchantment_base = base
+		egg.genome = EnchantmentRules.apply(egg.genome, base, egg.roll_seed("enchantment"))
 	egg.weeks_left = rules.incubation_weeks
 	eggs.remove_at(index)
 	incubations.append(egg)
 	return ""
+
+
+static func _invalid_word_text() -> String:
+	return "A palavra precisa ter exatamente %d letras, sem números, espaços ou símbolos." % EnchantmentRules.WORD_LENGTH
+
+
+## Puts a normalized word in the notebook (0 uses) if it is not there yet. Returns its base.
+## The key comes from the game seed, so it does not go in the save.
+func _note_word(normalized: String) -> String:
+	if not notebook.has(normalized):
+		var roll := EnchantmentRules.word_hash(normalized, EnchantmentRules.key(game_seed))
+		notebook[normalized] = {"base": rules.enchantment_rules.base(roll), "uses": 0}
+	return notebook[normalized]["base"]
 
 
 ## Gives a new name to a dragon. Returns "" on success, or the reason for the refusal.

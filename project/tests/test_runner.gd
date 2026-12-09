@@ -99,6 +99,7 @@ func _initialize() -> void:
 		"test_enchantment_full_group_uses_any_free_letter",
 		"test_enchantment_full_grade_changes_nothing",
 		"test_same_enchantment_seed_gives_same_gene",
+		"test_cast_word_at_incubation_start",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -1569,3 +1570,29 @@ func test_same_enchantment_seed_gives_same_gene() -> bool:
 	check(all_ok, "the same seed gives the same gene")
 	check(genome.to_text() == "0f0i1a1d2c2h", "apply does not change the given genome")
 	return true
+
+
+# --- Game: Encantamento in the incubation (vault/llm/Encantamento.md) ---
+
+func test_cast_word_at_incubation_start() -> bool:
+	var game := game_with_eggs(42, 1)
+	var egg: Egg = game.eggs[0]
+	var genes_before := _genes_of(egg.genome)
+	var money := game.money
+	check(game.start_incubation(egg.id, "maçãs") == "", "the incubation starts with a word")
+	check(game.money == money - game.rules.enchantment_cast_price, "the cast costs its price")
+	check(game.notebook.keys() == ["MACAS"], "the normalized word goes in the notebook")
+	var base: String = game.notebook["MACAS"]["base"]
+	check(base == egg.enchantment_base, "the incubation keeps the base of the word")
+	check(game.notebook["MACAS"]["uses"] == 1, "the cast counts as 1 use")
+	var new_genes := _genes_of(egg.genome).filter(func(gene: String) -> bool: return not gene in genes_before)
+	check(new_genes.size() == 1 and new_genes[0][0] == base[0], "the word puts 1 gene of the grade of the base in the egg")
+	return true
+
+
+func _genes_of(genome: Genome) -> Array[String]:
+	var text := genome.to_text()
+	var genes: Array[String] = []
+	for i in range(0, text.length(), 2):
+		genes.append(text.substr(i, 2))
+	return genes
