@@ -69,6 +69,9 @@ func to_dict() -> Dictionary:
 		"level": level,
 		"wins": wins,
 		"titles": titles,
+		"gestation_week": gestation_week,
+		"pregnancy": pregnancy.to_dict() if pregnancy != null else null,
+		"recovery_weeks": recovery_weeks,
 	}
 
 
@@ -84,4 +87,9 @@ static func from_dict(data: Dictionary) -> Dragon:
 	dragon.level = int(data["level"])
 	dragon.wins = int(data["wins"])
 	dragon.titles = int(data["titles"])
+	# A save from before the breeding has no gestation and no recovery.
+	dragon.gestation_week = int(data.get("gestation_week", 0))
+	if data.get("pregnancy") != null:
+		dragon.pregnancy = Egg.from_dict(data["pregnancy"])
+	dragon.recovery_weeks = int(data.get("recovery_weeks", 0))
 	return dragon

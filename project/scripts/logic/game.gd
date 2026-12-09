@@ -431,6 +431,7 @@ func to_dict() -> Dictionary:
 		"incubations": incubations.map(func(egg: Egg) -> Dictionary: return egg.to_dict()),
 		"dragons": dragons.map(func(dragon: Dragon) -> Dictionary: return dragon.to_dict()),
 		"memorial": memorial.duplicate(true),
+		"conceptions": conceptions.duplicate(true),
 	}
 
 
@@ -452,7 +453,14 @@ static func dict_error(data: Dictionary) -> String:
 	# A save from before the memorial has no "memorial": it reads as an empty memorial.
 	if not _is_list_of(data.get("memorial", []), _is_memorial_record):
 		return "O campo \"memorial\" não é uma lista de registros completos."
+	# A save from before the breeding has no "conceptions".
+	if not _is_list_of(data.get("conceptions", []), _is_conception):
+		return "O campo \"conceptions\" não é uma lista de pares."
 	return ""
+
+
+static func _is_conception(pair: Variant) -> bool:
+	return _is_list_of(pair, _is_whole_number) and pair.size() == 2
 
 
 static func _is_memorial_record(record: Variant) -> bool:
@@ -473,6 +481,10 @@ static func _is_dragon(dragon: Variant) -> bool:
 			and Genome.is_valid_text(dragon.get("genome"))):
 		return false
 	if not (_is_list_of(dragon.get("stats"), _is_whole_number) and dragon["stats"].size() == TrainingRules.Stat.size()):
+		return false
+	if not (_is_whole_number(dragon.get("gestation_week", 0)) and _is_whole_number(dragon.get("recovery_weeks", 0))):
+		return false
+	if dragon.get("pregnancy") != null and not _is_egg(dragon["pregnancy"]):
 		return false
 	var routine: Variant = dragon.get("routine")
 	return routine is Dictionary and routine.get("steps") is Array and not routine["steps"].is_empty() \
@@ -536,4 +548,6 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 		game.memorial.append({"id": int(record["id"]), "name": record["name"],
 			"stats": record["stats"].map(func(value: Variant) -> int: return int(value)),
 			"wins": int(record["wins"]), "titles": int(record["titles"])})
+	for pair: Array in data.get("conceptions", []):
+		game.conceptions.append([int(pair[0]), int(pair[1])])
 	return game

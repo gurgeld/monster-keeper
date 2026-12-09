@@ -55,6 +55,7 @@ func _initialize() -> void:
 		"test_conception_fixes_the_egg_and_the_father_can_leave",
 		"test_sale_of_a_pregnant_mother_loses_the_egg",
 		"test_sale_of_a_parent_removes_the_mark",
+		"test_save_keeps_conceptions_gestation_and_recovery",
 		"test_same_seed_and_commands_give_same_state",
 		"test_save_round_trip",
 		"test_invalid_save_is_detected",
@@ -1809,4 +1810,27 @@ func test_sale_of_a_parent_removes_the_mark() -> bool:
 	check(game.conception_of(mother.id).is_empty(), "the sale of the father removes the mark of the mother")
 	game.advance_week()
 	check(mother.gestation_week == 0, "the mother is not pregnant")
+	return true
+
+
+func save_and_load(game: Game) -> Game:
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
+	check(parsed["status"] == SaveFormat.Status.OK, "the save opens")
+	return Game.from_dict(parsed["data"]["game"], load_rules())
+
+
+func test_save_keeps_conceptions_gestation_and_recovery() -> bool:
+	var pair := game_with_pair(39)
+	var game: Game = pair[0]
+	game.conceive(pair[1].id, pair[2].id)
+	# Saves with the mark, in the gestation (week 1 and 5) and in the recovery.
+	for weeks: int in [1, 4, 4, 1]:
+		var loaded := save_and_load(game)
+		check(loaded.to_dict() == game.to_dict(), "to_dict -> JSON -> from_dict gives the same state in week %d" % game.week)
+		for i in weeks:
+			game.advance_week()
+			loaded.advance_week()
+		check(loaded.to_dict() == game.to_dict(), "the weeks after loading give the same result in week %d" % game.week)
+	var mother := game.dragon_of(pair[2].id)
+	check(game.eggs.size() == 1 and mother.recovery_weeks == 2, "the last save was in the recovery")
 	return true
