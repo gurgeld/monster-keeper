@@ -60,6 +60,12 @@ extends Resource
 @export var phase_last_weeks: Array[int] = [50, 100]
 
 @export_group("Alerts")
+## Pending item "Fadiga 80 ou mais sem regra de Fadiga" (vault/llm/Fluxo de telas.md, Pendências).
+@export var pending_fatigue: int = 80
+## Alerts "Fadiga 80 ou mais" and "Tensão 70 ou mais", only in the week the value gets there
+## (vault/llm/Fluxo de telas.md, Avançar até um aviso).
+@export var alert_fatigue: int = 80
+@export var alert_tension: int = 70
 ## The most weeks of 1 click of "Avançar até um aviso".
 @export var advance_until_alert_weeks: int = 60
 

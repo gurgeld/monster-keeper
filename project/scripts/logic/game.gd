@@ -49,8 +49,9 @@ func new_entity_id() -> int:
 
 
 ## Plays the whole week in the fixed order of vault/Treino semanal.md and returns the report:
-## {"week", "actions": [{"dragon", "action", "gains"}], "births": [dragon ID], "diet_falls": [dragon ID],
-## "shop_refreshed", "free_egg"}.
+## {"week", "actions": [{"dragon", "action", "gains"}], "limits": [{"dragon", "attribute", "value"}],
+## "births": [dragon ID], "diet_falls": [dragon ID], "shop_refreshed", "free_egg"}.
+## "limits" has each Fadiga or Tensão (a Routine.Attribute) that got to its alert value this week.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
 	# 1. Decide each dragon's action, with the values of the start of the week.
@@ -58,7 +59,9 @@ func advance_week() -> Dictionary:
 	for dragon in dragons:
 		decided.append(dragon.routine.take_action(dragon.fatigue, dragon.tension))
 	# 2. Run the actions.
+	var start := dragons.map(func(dragon: Dragon) -> Array[int]: return [dragon.fatigue, dragon.tension])
 	report["actions"] = _run_actions(decided)
+	report["limits"] = _limits_reached(start)
 	# 3. Age:
 	for dragon in dragons:
 		dragon.age += 1
@@ -114,6 +117,14 @@ func week_alerts(report: Dictionary) -> Array[Dictionary]:
 	var alerts: Array[Dictionary] = []
 	for dragon_id: int in report["births"]:
 		alerts.append({"kind": "hatch", "text": "Um ovo chocou: %s." % dragon_of(dragon_id).name})
+	for limit: Dictionary in report["limits"]:
+		var dragon := dragon_of(limit["dragon"])
+		if dragon == null:
+			continue
+		if limit["attribute"] == Routine.Attribute.FATIGUE:
+			alerts.append({"kind": "fatigue", "text": "%s tem Fadiga %d." % [dragon.name, limit["value"]]})
+		else:
+			alerts.append({"kind": "tension", "text": "%s tem Tensão %d." % [dragon.name, limit["value"]]})
 	return alerts
 
 
@@ -126,6 +137,15 @@ func pending() -> Array[Dictionary]:
 		items.append({"text": "Compre um ovo na loja", "button": "Loja", "screen": "shop", "highlight": false})
 	if not eggs.is_empty() and free_slots() > 0:
 		items.append({"text": "Ovo guardado e vaga livre", "button": "Incubar", "screen": "eggs", "highlight": false})
+	for dragon in dragons:
+		var routine := dragon.routine
+		if routine.rules.is_empty() and routine.steps.all(func(step: int) -> bool: return step == Routine.REST):
+			items.append({"text": "%s só descansa" % dragon.name, "button": "Rotina", "screen": "sheet",
+				"highlight": false, "dragon": dragon.id})
+		if dragon.fatigue >= rules.pending_fatigue and not routine.rules.any(func(rule: Dictionary) -> bool:
+				return rule["attribute"] == Routine.Attribute.FATIGUE):
+			items.append({"text": "%s tem Fadiga %d e nenhuma regra de Fadiga" % [dragon.name, dragon.fatigue],
+				"button": "Rotina", "screen": "sheet", "highlight": false, "dragon": dragon.id})
 	return items
 
 
@@ -290,6 +310,19 @@ func _training_gains(dragon: Dragon, training: int) -> Array[int]:
 		bonus.append(dragon.bonus(stat))
 	var factor := rules.training_rules.general_factor(dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger)
 	return rules.training_rules.gains(training, dragon.stats, bonus, factor)
+
+
+## The Fadiga and Tensão that got to the alert value in this week. start has the [Fadiga, Tensão]
+## of each dragon (in the order of dragons) at the start of the week.
+func _limits_reached(start: Array) -> Array[Dictionary]:
+	var limits: Array[Dictionary] = []
+	for i in dragons.size():
+		var dragon := dragons[i]
+		if dragon.fatigue >= rules.alert_fatigue and start[i][0] < rules.alert_fatigue:
+			limits.append({"dragon": dragon.id, "attribute": Routine.Attribute.FATIGUE, "value": dragon.fatigue})
+		if dragon.tension >= rules.alert_tension and start[i][1] < rules.alert_tension:
+			limits.append({"dragon": dragon.id, "attribute": Routine.Attribute.TENSION, "value": dragon.tension})
+	return limits
 
 
 ## Fadiga and Tensão after the action (vault/llm/Atributos de estado.md).

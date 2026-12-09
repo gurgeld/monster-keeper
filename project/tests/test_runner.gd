@@ -59,6 +59,8 @@ func _initialize() -> void:
 		"test_hunger_walks_10_points_to_the_diet_target",
 		"test_diet_costs_money_every_week",
 		"test_diet_falls_to_low_without_money",
+		"test_alerts_fatigue_80_and_tension_70_only_in_the_week_they_get_there",
+		"test_pending_routine_items",
 		"test_event_seed",
 		"test_old_save_migrates_to_current_version",
 		"test_save_of_the_old_design_cannot_migrate",
@@ -1573,6 +1575,50 @@ func test_diet_falls_to_low_without_money() -> bool:
 	check(game.money == 0 and first.diet == Dragon.Diet.LOW and second.diet == Dragon.Diet.LOW,
 		"with no money, every diet falls to pouca and the money never goes below 0")
 	check(report["diet_falls"] == [first.id, second.id], "the report tells every unpaid diet")
+	return true
+
+
+func test_alerts_fatigue_80_and_tension_70_only_in_the_week_they_get_there() -> bool:
+	var game := game_with_dragon(91)
+	game.money += 100000
+	var dragon: Dragon = game.dragons[0]
+	game.set_routine(dragon.id, [GOLPE_TRAINING], [])
+	dragon.fatigue = 60
+	var report := game.advance_until_alert()
+	check(report["weeks"] == 2 and dragon.fatigue == 90 and alert_kinds(report) == ["fatigue"],
+		"the click stops in the week the Fadiga gets to 80 (got %s)" % [alert_kinds(report)])
+	check(report["alerts"][0]["text"].contains("Fadiga 90"), "the alert tells the Fadiga")
+	dragon.tension = 60
+	report = game.advance_until_alert()
+	check(report["weeks"] == 2 and dragon.tension == 70 and alert_kinds(report) == ["tension"],
+		"with Fadiga at 100 and no new Fadiga alert, the click stops when the Tensão gets to 70 (got %s)" % [alert_kinds(report)])
+	check(report["alerts"][0]["text"].contains("Tensão 70"), "the alert tells the Tensão")
+	report = game.advance_until_alert()
+	check(report["stop"] == "limit", "a value that stays above the limit gives no new alert")
+	for text: String in report["alerts"].map(func(alert: Dictionary) -> String: return alert["text"]) \
+			+ game.pending().map(func(item: Dictionary) -> String: return item["text"]):
+		check(not text.to_lower().contains("estresse"), "no text says Estresse")
+	return true
+
+
+func test_pending_routine_items() -> bool:
+	var game := game_with_dragon(92)
+	var dragon: Dragon = game.dragons[0]
+	var items := pending_with(game, "Rotina")
+	check(items.size() == 1 and items[0]["screen"] == "sheet" and items[0]["dragon"] == dragon.id
+		and items[0]["text"].contains("só descansa"), "a dragon that only rests has a pending item")
+	game.set_routine(dragon.id, [GOLPE_TRAINING, Routine.REST], [])
+	check(pending_with(game, "Rotina").is_empty(), "a routine with a training has no pending item")
+	dragon.fatigue = 80
+	items = pending_with(game, "Rotina")
+	check(items.size() == 1 and items[0]["text"].contains("Fadiga 80") and items[0]["dragon"] == dragon.id,
+		"Fadiga 80 with no rule on the Fadiga is a pending item")
+	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 50, "action": Routine.REST}]
+	game.set_routine(dragon.id, [GOLPE_TRAINING], tension_rule)
+	check(pending_with(game, "Rotina").size() == 1, "a rule on the Tensão does not remove it")
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 90, "action": Routine.REST}]
+	game.set_routine(dragon.id, [GOLPE_TRAINING], fatigue_rule)
+	check(pending_with(game, "Rotina").is_empty(), "a rule on the Fadiga removes it")
 	return true
 
 
