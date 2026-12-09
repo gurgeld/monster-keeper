@@ -39,6 +39,12 @@ var diet := Diet.NORMAL
 var level := 0
 var wins := 0
 var titles := 0
+## Only a mother: the week of the gestation (1 to 9), or 0 with no gestation (vault/llm/Procriação.md).
+var gestation_week := 0
+## Only a mother: the egg of the gestation, fixed at the conception. null with no gestation.
+var pregnancy: Egg
+## Only a mother: weeks after the egg in which she cannot conceive.
+var recovery_weeks := 0
 
 
 ## Genetic bonus of a trainable stat: the multiplier of its training (1.3 = 130%).
@@ -87,6 +93,9 @@ func to_dict() -> Dictionary:
 		"level": level,
 		"wins": wins,
 		"titles": titles,
+		"gestation_week": gestation_week,
+		"pregnancy": pregnancy.to_dict() if pregnancy != null else null,
+		"recovery_weeks": recovery_weeks,
 	}
 
 
@@ -108,4 +117,9 @@ static func from_dict(data: Dictionary) -> Dragon:
 	dragon.level = int(data["level"])
 	dragon.wins = int(data["wins"])
 	dragon.titles = int(data["titles"])
+	# A save from before the breeding has no gestation and no recovery.
+	dragon.gestation_week = int(data.get("gestation_week", 0))
+	if data.get("pregnancy") != null:
+		dragon.pregnancy = Egg.from_dict(data["pregnancy"])
+	dragon.recovery_weeks = int(data.get("recovery_weeks", 0))
 	return dragon

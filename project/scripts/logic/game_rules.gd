@@ -69,6 +69,17 @@ extends Resource
 ## The alert "faltam N semanas de vida" comes once, when this many weeks of life are left.
 @export var last_weeks_alert: int = 8
 
+@export_group("Breeding")
+## The father and the mother need this many weeks of life or more (vault/llm/Vida do dragão.md).
+@export var breeding_min_age: int = 51
+## The last week of life in which a mother can conceive. The week of the conception is week
+## age + 1 of life, so the egg comes before the death (vault/llm/Vida do dragão.md).
+@export var mother_last_conception_week: int = 291
+## The week of the conception is week 1 (vault/llm/Procriação.md).
+@export var gestation_weeks: int = 9
+## Weeks after the egg in which the mother cannot conceive.
+@export var recovery_weeks: int = 3
+
 @export_group("Alerts")
 ## Pending item "Fadiga 80 ou mais sem regra de Fadiga" (vault/llm/Fluxo de telas.md, Pendências).
 @export var pending_fatigue: int = 80

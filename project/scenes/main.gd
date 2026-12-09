@@ -1,6 +1,6 @@
 ## Prototype screens of the redesign with dragons: the Week screen and the "Mais" menu
 ## (vault/Fluxo de telas.md). The UI is built in code because it is temporary. It has no game rules.
-## The screens of the Calendar and Breeding are hidden until their tickets bring them back.
+## The screen of the Calendar is hidden until its ticket brings it back.
 extends Control
 
 const RULES_PATH := "res://data/rules.tres"
@@ -10,6 +10,7 @@ const SCREENS := {
 	"eggs": "Ovos",
 	"notebook": "Caderno de palavras",
 	"slots": "Vagas e venda",
+	"breeding": "Procriação",
 	"memorial": "Memorial",
 	"game": "Jogo",
 }
@@ -39,6 +40,9 @@ var store := SaveStore.new()
 var notice := ""
 ## Why the save could not open. Empty when a game is open.
 var blocked_reason := ""
+## The pair chosen on the Breeding screen. 0 is no dragon.
+var breeding_father_id := 0
+var breeding_mother_id := 0
 ## Keeps the JavaScript callback of the file upload alive while the browser waits.
 var file_callback: JavaScriptObject
 
@@ -128,6 +132,9 @@ func show_week() -> void:
 				.add_theme_color_override("font_color", Color.ORANGE)
 		for dragon_id: Variant in last_report.get("deaths", []):
 			add_death_card(int(dragon_id))
+		var ranch_eggs: int = last_report.get("ranch_eggs", []).size()
+		if ranch_eggs > 0:
+			add_label("%d ovo(s) do rancho foram para os ovos guardados." % ranch_eggs)
 		add_report_stop(last_report)
 		if last_report["shop_refreshed"]:
 			add_label("A loja trocou os ovos.")
@@ -148,8 +155,10 @@ func show_week() -> void:
 	for dragon in game.dragons:
 		var row := HBoxContainer.new()
 		content.add_child(row)
+		var action := Game.CONCEPTION if not game.conception_of(dragon.id).is_empty() \
+			else dragon.routine.action_for(dragon.fatigue, dragon.tension)
 		add_label("%s (%s) — %s — esta semana: %s" % [dragon.name, SEX_NAMES[dragon.sex], power_text(dragon.genome),
-			action_name(dragon.routine.action_for(dragon.fatigue, dragon.tension))], 16, row)
+			action_name(action)], 16, row)
 		add_button("Ficha", show_sheet.bind(dragon.id), row)
 
 	var buttons := HBoxContainer.new()
@@ -189,7 +198,9 @@ func add_report_actions(actions: Array) -> void:
 	for entry: Dictionary in actions:
 		var action := int(entry["action"])
 		var text := "descansou"
-		if action != Routine.REST:
+		if action == Game.CONCEPTION:
+			text = "concebeu"
+		elif action != Routine.REST:
 			var gains := PackedStringArray()
 			for stat in STAT_NAMES.size():
 				if int(entry["gains"][stat]) > 0:
@@ -205,6 +216,8 @@ func dragon_name(dragon_id: int) -> String:
 
 
 func action_name(action: int) -> String:
+	if action == Game.CONCEPTION:
+		return "Conceber"
 	return "Descansar" if action == Routine.REST else "Treino %s" % TRAINING_NAMES[action]
 
 
@@ -462,6 +475,9 @@ func draw_sheet(dragon_id: int) -> void:
 	add_label("%s — %s, semana %d de vida — nível %s — vitórias %d — títulos %d" % [SEX_NAMES[dragon.sex],
 		game.rules.phase_names[game.rules.phase_of(dragon.age)], dragon.age, game.rules.tournament_levels[dragon.level].name,
 		dragon.wins, dragon.titles])
+	var breeding := breeding_state_text(dragon)
+	if breeding != "":
+		add_label(breeding)
 	show_refusal()
 
 	add_label("Estado", 22)
@@ -588,6 +604,80 @@ func on_rename(dragon_id: int, new_name: String, then: Callable) -> void:
 		save_now()
 	then.call()
 	show_refusal()
+
+
+# --- Breeding (vault/llm/Procriação.md) ---
+
+## The gestation or the recovery of a mother, or "".
+func breeding_state_text(dragon: Dragon) -> String:
+	if dragon.gestation_week > 0:
+		return "Grávida: semana %d de %d da gestação." % [dragon.gestation_week, game.rules.gestation_weeks]
+	if dragon.recovery_weeks > 0:
+		return "Recuperação: faltam %d semana(s)." % dragon.recovery_weeks
+	return ""
+
+
+## Choose a pair, see the full genomes of the 2 parents and conceive in this week. The screen
+## shows nothing about the child (vault/llm/Procriação.md, O que o jogador vê).
+func show_breeding() -> void:
+	clear_content()
+	add_label(SCREENS["breeding"], 28)
+	add_label("A concepção usa a ação desta semana dos 2 pais e não tem custo. O ovo vem depois de %d semanas."
+		% game.rules.gestation_weeks).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	show_refusal()
+	for pair: Array in game.conceptions:
+		add_label("Concepção marcada nesta semana: %s e %s." % [game.dragon_of(pair[0]).name,
+			game.dragon_of(pair[1]).name]).add_theme_color_override("font_color", Color.GOLD)
+	var father := add_parent_choice("Pai", Dragon.Sex.MALE, breeding_father_id)
+	var mother := add_parent_choice("Mãe", Dragon.Sex.FEMALE, breeding_mother_id)
+	breeding_father_id = father.id if father != null else 0
+	breeding_mother_id = mother.id if mother != null else 0
+	if father != null and mother != null:
+		var block := game.breeding_block(father.id, mother.id)
+		if block == "":
+			add_button("Conceber nesta semana", on_conceive.bind(father.id, mother.id))
+		else:
+			add_label(block).add_theme_color_override("font_color", Color.ORANGE)
+	add_button("Voltar", show_week).grab_focus()
+
+
+## A list of the living dragons of one sex and the full data of the chosen one. Returns the
+## chosen dragon, or null when there is none of that sex.
+func add_parent_choice(role: String, sex: Dragon.Sex, chosen_id: int) -> Dragon:
+	add_label(role, 22)
+	var options := game.dragons.filter(func(dragon: Dragon) -> bool: return dragon.sex == sex)
+	if options.is_empty():
+		add_label("Nenhum dragão %s no rancho." % SEX_NAMES[sex].to_lower())
+		return null
+	var picker := OptionButton.new()
+	content.add_child(picker)
+	var chosen: Dragon = options[0]
+	for i in options.size():
+		var dragon: Dragon = options[i]
+		picker.add_item("%s — semana %d de vida" % [dragon.name, dragon.age], dragon.id)
+		if dragon.id == chosen_id:
+			chosen = dragon
+			picker.select(i)
+	picker.item_selected.connect(func(index: int) -> void:
+		if sex == Dragon.Sex.MALE:
+			breeding_father_id = picker.get_item_id(index)
+		else:
+			breeding_mother_id = picker.get_item_id(index)
+		show_breeding())
+	add_label("Genoma: %s — %s" % [genome_display(chosen.genome), power_text(chosen.genome)])
+	add_label(bonus_text(chosen.genome))
+	add_label(resistance_text(chosen.genome))
+	var state := breeding_state_text(chosen)
+	if state != "":
+		add_label(state)
+	return chosen
+
+
+func on_conceive(father_id: int, mother_id: int) -> void:
+	refusal = game.conceive(father_id, mother_id)
+	if refusal == "":
+		save_now()
+	show_breeding()
 
 
 # --- Save (vault/llm/Save.md) ---
@@ -768,7 +858,10 @@ func on_buy_slot() -> void:
 ## The sale cannot be undone, so it asks first. then redraws the screen that sent it.
 func on_sell_dragon(dragon_id: int, then: Callable) -> void:
 	var dragon := game.dragon_of(dragon_id)
-	confirm("Vender %s por %d? O dragão sai do rancho." % [dragon.name, game.dragon_sale_price(dragon)],
+	var text := "Vender %s por %d? O dragão sai do rancho." % [dragon.name, game.dragon_sale_price(dragon)]
+	if game.sale_warning(dragon_id) != "":
+		text += " " + game.sale_warning(dragon_id)
+	confirm(text,
 		func() -> void:
 			refusal = game.sell_dragon(dragon_id)
 			if refusal == "":
@@ -786,6 +879,8 @@ func show_screen(screen: String) -> void:
 			show_notebook()
 		"slots":
 			show_slots()
+		"breeding":
+			show_breeding()
 		"memorial":
 			show_memorial()
 		"game":

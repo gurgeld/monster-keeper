@@ -1,11 +1,13 @@
 ## One play session with dragons (spec #65). The game has no end.
 ## The UI only calls commands and reads the state.
-## Tournaments, breeding, the Encantamento and the end of life come back in later tickets.
 class_name Game
 extends RefCounted
 
+## The action of a dragon with a marked conception: no gain and no change of Fadiga or Tensão
+## (vault/llm/Procriação.md). The other actions are Routine actions.
+const CONCEPTION := -2
 ## The action of a dragon with an entry this week (Routine.REST and TrainingRules.Training are the others).
-const TOURNAMENT := -2
+const TOURNAMENT := -3
 const OPPONENT_COUNT := 5
 ## An opponent has the age factor 1, as any age in the Auge (vault/llm/Batalha.md, Oponentes).
 const OPPONENT_AGE := 75
@@ -38,6 +40,9 @@ var notebook := {}
 ## Tournament entries: {"week", "level", "dragon": ID, "fee": money paid}. 1 dragon per edition,
 ## and 1 edition per dragon per week (vault/llm/Batalha.md, Inscrição).
 var entries: Array[Dictionary] = []
+## Conceptions marked for the week the player will pass: [father ID, mother ID] each.
+## A mark ends when the week passes (vault/llm/Procriação.md).
+var conceptions: Array[Array] = []
 ## Records of the dead dragons: {"id", "name", "stats", "wins", "titles"}. A sold dragon does not
 ## enter (vault/llm/Progressão.md, Venda). The memorial has no effect on the game.
 var memorial: Array[Dictionary] = []
@@ -69,16 +74,20 @@ func new_entity_id() -> int:
 ## Plays the whole week in the fixed order of vault/Treino semanal.md and returns the report:
 ## {"week", "actions": [{"dragon", "action", "gains"}], "limits": [{"dragon", "attribute", "value"}],
 ## "births", "phase_changes", "last_weeks", "deaths", "diet_falls" (each a list of dragon IDs),
+## "ranch_eggs" (egg IDs),
 ## "shop_refreshed", "free_egg"}.
 ## "limits" has each Fadiga or Tensão (a Routine.Attribute) that got to its alert value this week.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
-	# 1. Decide each dragon's action, with the values of the start of the week.
+	# 1. Decide each dragon's action, with the values of the start of the week: a marked
+	# conception first, then the routine. The conception does not move the routine.
+	# A tournament entry comes before the conception (vault/llm/Batalha.md, Inscrição).
 	var decided: Array[int] = []
-	# An entry comes first; the list does not move in a tournament week.
 	for dragon in dragons:
 		if _entry_this_week(dragon.id):
 			decided.append(TOURNAMENT)
+		elif not conception_of(dragon.id).is_empty():
+			decided.append(CONCEPTION)
 		else:
 			decided.append(dragon.routine.take_action(dragon.fatigue, dragon.tension))
 	# 2. Run the actions.
@@ -86,8 +95,11 @@ func advance_week() -> Dictionary:
 	report["actions"] = _run_actions(decided)
 	report["tournaments"] = _run_tournaments()
 	report["limits"] = _limits_reached(start)
+	_do_conceptions()
 	# 3. Age:
 	_advance_ages(report)
+	# 4. Breeding:
+	report["ranch_eggs"] = _advance_gestations()
 	# 5. Incubation:
 	report["births"] = _advance_incubations()
 	# 6. World:
@@ -155,6 +167,8 @@ func week_alerts(report: Dictionary) -> Array[Dictionary]:
 	for dragon_id: int in report["last_weeks"]:
 		alerts.append({"kind": "last_weeks", "text": "Faltam %d semanas de vida para %s." % [rules.last_weeks_alert,
 			dragon_of(dragon_id).name]})
+	for i in report["ranch_eggs"].size():
+		alerts.append({"kind": "ranch_egg", "text": "Um ovo do rancho foi para os ovos guardados."})
 	for dragon_id: int in report["deaths"]:
 		alerts.append({"kind": "death", "text": "%s morreu." % memorial_of(dragon_id)["name"]})
 	return alerts
@@ -178,7 +192,17 @@ func pending() -> Array[Dictionary]:
 				return rule["attribute"] == Routine.Attribute.FATIGUE):
 			items.append({"text": "%s tem Fadiga %d e nenhuma regra de Fadiga" % [dragon.name, dragon.fatigue],
 				"button": "Rotina", "screen": "sheet", "highlight": false, "dragon": dragon.id})
+	if _has_ready_pair():
+		items.append({"text": "Par pronto para procriar", "button": "Procriação", "screen": "breeding", "highlight": false})
 	return items
+
+
+func _has_ready_pair() -> bool:
+	for father in dragons:
+		for mother in dragons:
+			if breeding_block(father.id, mother.id) == "":
+				return true
+	return false
 
 
 ## Buys the egg at this position in the shop. The egg gets its ID and its genome now.
@@ -248,8 +272,18 @@ func sell_dragon(dragon_id: int) -> String:
 	if dragons.size() == 1 and eggs.is_empty() and incubations.is_empty():
 		return "Você não pode vender o último dragão quando não tem ovo."
 	money += dragon_sale_price(dragon)
+	# The mark ends, and the egg of a pregnant mother is lost (vault/llm/Procriação.md).
+	conceptions.erase(conception_of(dragon_id))
 	dragons.erase(dragon)
 	return ""
+
+
+## The warning of the sale confirmation, or "" with no warning.
+func sale_warning(dragon_id: int) -> String:
+	var dragon := dragon_of(dragon_id)
+	if dragon == null or dragon.gestation_week == 0:
+		return ""
+	return "%s está grávida: o ovo se perde com a venda." % dragon.name
 
 
 func free_slots() -> int:
@@ -533,6 +567,51 @@ func _give_prize_egg(level_data: TournamentLevel) -> int:
 	return egg_id
 
 
+## Returns "" if this pair can conceive in this week, or the reason it cannot
+## (vault/llm/Procriação.md, Par and Idade). Relatives can breed.
+func breeding_block(father_id: int, mother_id: int) -> String:
+	var father := dragon_of(father_id)
+	var mother := dragon_of(mother_id)
+	if father == null or mother == null:
+		return "Os 2 pais precisam estar vivos no rancho."
+	if father.sex != Dragon.Sex.MALE or mother.sex != Dragon.Sex.FEMALE:
+		return "O par precisa de 1 macho (o pai) e 1 fêmea (a mãe)."
+	for parent: Dragon in [father, mother]:
+		if parent.age < rules.breeding_min_age:
+			return "%s tem %d semanas de vida; o mínimo é %d." % [parent.name, parent.age, rules.breeding_min_age]
+	for parent: Dragon in [father, mother]:
+		if not conception_of(parent.id).is_empty():
+			return "%s já tem uma concepção marcada nesta semana." % parent.name
+		if _entry_this_week(parent.id):
+			return "%s está inscrito em um torneio nesta semana." % parent.name
+	if mother.age + 1 > rules.mother_last_conception_week:
+		return "%s passou da semana %d de vida, a última concepção da mãe." % [mother.name,
+			rules.mother_last_conception_week]
+	if mother.gestation_week > 0:
+		return "%s está grávida (semana %d de %d)." % [mother.name, mother.gestation_week, rules.gestation_weeks]
+	if mother.recovery_weeks > 0:
+		return "%s está em recuperação: faltam %d semana(s)." % [mother.name, mother.recovery_weeks]
+	return ""
+
+
+## Marks a conception of this pair for the week the player will pass. It uses the action of the
+## week of the 2 parents and costs nothing. Returns "" on success, or the reason for the refusal.
+func conceive(father_id: int, mother_id: int) -> String:
+	var block := breeding_block(father_id, mother_id)
+	if block != "":
+		return block
+	conceptions.append([father_id, mother_id])
+	return ""
+
+
+## The marked conception [father ID, mother ID] of this dragon in this week, or [].
+func conception_of(dragon_id: int) -> Array:
+	for pair: Array in conceptions:
+		if pair.has(dragon_id):
+			return pair
+	return []
+
+
 func dragon_of(dragon_id: int) -> Dragon:
 	for dragon in dragons:
 		if dragon.id == dragon_id:
@@ -548,6 +627,9 @@ func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 	for i in dragons.size():
 		var dragon := dragons[i]
 		var gains: Array[int] = [0, 0, 0, 0, 0, 0]
+		if decided[i] == CONCEPTION:
+			entries.append({"dragon": dragon.id, "action": CONCEPTION, "gains": gains})
+			continue
 		if decided[i] != Routine.REST and decided[i] != TOURNAMENT:
 			gains = _training_gains(dragon, decided[i])
 		for stat in gains.size():
@@ -631,6 +713,40 @@ func _advance_ages(report: Dictionary) -> void:
 	report["deaths"] = deaths
 
 
+## Each marked conception fixes the egg: its seed, its sex and copies of the parent genomes.
+## The marks end with the week.
+func _do_conceptions() -> void:
+	for pair: Array in conceptions:
+		var mother := dragon_of(pair[1])
+		var egg := Egg.from_ranch_parents(dragon_of(pair[0]).genome, mother.genome,
+			event_seed(game_seed, week, mother.id, "conception"))
+		egg.id = new_entity_id()
+		egg.price = rules.egg_price(egg.mean_parent_power())
+		mother.pregnancy = egg
+		mother.gestation_week = 1
+	conceptions.clear()
+
+
+## Moves each gestation and recovery 1 week. In the last week of the gestation, the egg goes to
+## the stored eggs and the recovery starts. Returns the IDs of the new eggs.
+func _advance_gestations() -> Array[int]:
+	var new_eggs: Array[int] = []
+	for mother in dragons:
+		if mother.recovery_weeks > 0:
+			mother.recovery_weeks -= 1
+		if mother.gestation_week == 0:
+			continue
+		if mother.gestation_week < rules.gestation_weeks:
+			mother.gestation_week += 1
+			continue
+		eggs.append(mother.pregnancy)
+		new_eggs.append(mother.pregnancy.id)
+		mother.pregnancy = null
+		mother.gestation_week = 0
+		mother.recovery_weeks = rules.recovery_weeks
+	return new_eggs
+
+
 ## The memorial record of a dead dragon, or {} if there is none.
 func memorial_of(dragon_id: int) -> Dictionary:
 	for record in memorial:
@@ -703,6 +819,7 @@ func to_dict() -> Dictionary:
 		"dragons": dragons.map(func(dragon: Dragon) -> Dictionary: return dragon.to_dict()),
 		"notebook": notebook.duplicate(true),
 		"memorial": memorial.duplicate(true),
+		"conceptions": conceptions.duplicate(true),
 	}
 
 
@@ -728,7 +845,14 @@ static func dict_error(data: Dictionary) -> String:
 	# A save from before the memorial has no "memorial": it reads as an empty memorial.
 	if not _is_list_of(data.get("memorial", []), _is_memorial_record):
 		return "O campo \"memorial\" não é uma lista de registros completos."
+	# A save from before the breeding has no "conceptions".
+	if not _is_list_of(data.get("conceptions", []), _is_conception):
+		return "O campo \"conceptions\" não é uma lista de pares."
 	return ""
+
+
+static func _is_conception(pair: Variant) -> bool:
+	return _is_list_of(pair, _is_whole_number) and pair.size() == 2
 
 
 static func _is_memorial_record(record: Variant) -> bool:
@@ -754,6 +878,10 @@ static func _is_dragon(dragon: Variant) -> bool:
 		return false
 	if not (_is_list_of(dragon.get("stats"), _is_whole_number) and dragon["stats"].size() == TrainingRules.Stat.size()):
 		return false
+	if not (_is_whole_number(dragon.get("gestation_week", 0)) and _is_whole_number(dragon.get("recovery_weeks", 0))):
+		return false
+	if dragon.get("pregnancy") != null and not _is_egg(dragon["pregnancy"]):
+		return false
 	var routine: Variant = dragon.get("routine")
 	return routine is Dictionary and routine.get("steps") is Array and not routine["steps"].is_empty() \
 		and routine.get("rules") is Array and _is_whole_number(routine.get("next_step"))
@@ -777,8 +905,8 @@ static func report_error(report: Dictionary) -> String:
 		return "O relatório não tem os limites de Fadiga e Tensão."
 	if not _is_list_of(report.get("diet_falls"), _is_whole_number):
 		return "O relatório não tem as dietas sem dinheiro."
-	# A report from before the end of life has none of these lists.
-	for key: String in ["phase_changes", "last_weeks", "deaths"]:
+	# A report from before the end of life or the breeding has none of these lists.
+	for key: String in ["phase_changes", "last_weeks", "deaths", "ranch_eggs"]:
 		if not _is_list_of(report.get(key, []), _is_whole_number):
 			return "O campo \"%s\" do relatório não é uma lista de dragões." % key
 	if report.has("last_week") and not _is_whole_number(report["last_week"]):
@@ -826,4 +954,6 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 		game.memorial.append({"id": int(record["id"]), "name": record["name"],
 			"stats": record["stats"].map(func(value: Variant) -> int: return int(value)),
 			"wins": int(record["wins"]), "titles": int(record["titles"])})
+	for pair: Array in data.get("conceptions", []):
+		game.conceptions.append([int(pair[0]), int(pair[1])])
 	return game
