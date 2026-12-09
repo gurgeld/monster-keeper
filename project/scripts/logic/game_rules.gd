@@ -33,6 +33,27 @@ extends Resource
 ## Names for the roll at the hatch (vault/Fluxo de telas.md, Nascimento).
 @export var dragon_names: Array[String] = []
 
+@export_group("Training")
+## The pure training rules: Modificador table and Fator geral (vault/llm/Treino semanal.md).
+@export var training_rules: TrainingRules
+## Limits of a routine (vault/llm/Treino semanal.md, Semana e rotina).
+@export var routine_max_steps: int = 8
+@export var routine_max_rules: int = 3
+
+@export_group("State attributes")
+## Changes after the action of the week (vault/llm/Atributos de estado.md).
+@export var training_fatigue: int = 15
+## A training with this Fadiga or more before the action adds tension_from_high_fatigue.
+@export var high_fatigue: int = 61
+@export var tension_from_high_fatigue: int = 5
+## Removed by the 1st, 2nd, 3rd (and each later) rest in a row.
+@export var rest_fatigue: Array[int] = [10, 20, 30]
+@export var rest_tension: Array[int] = [0, 5, 10]
+## Index = Dragon.Diet: pouca, normal, farta. Each week the Fome walks hunger_step points to the target.
+@export var diet_hunger_targets: Array[int] = [50, 0, -50]
+@export var hunger_step: int = 10
+## Provisional weekly cost of each diet (spec #65): pouca < normal < farta.
+@export var diet_costs: Array[int] = [2, 5, 10]
 @export_group("Enchantment")
 @export var enchantment_rules: EnchantmentRules
 ## Provisional prices (spec #65): cast a word on an egg, and study a word with no egg.
@@ -49,6 +70,12 @@ extends Resource
 @export var last_weeks_alert: int = 8
 
 @export_group("Alerts")
+## Pending item "Fadiga 80 ou mais sem regra de Fadiga" (vault/llm/Fluxo de telas.md, Pendências).
+@export var pending_fatigue: int = 80
+## Alerts "Fadiga 80 ou mais" and "Tensão 70 ou mais", only in the week the value gets there
+## (vault/llm/Fluxo de telas.md, Avançar até um aviso).
+@export var alert_fatigue: int = 80
+@export var alert_tension: int = 70
 ## The most weeks of 1 click of "Avançar até um aviso".
 @export var advance_until_alert_weeks: int = 60
 

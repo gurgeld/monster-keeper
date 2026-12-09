@@ -1,7 +1,6 @@
 ## One play session with dragons (spec #65). The game has no end.
 ## The UI only calls commands and reads the state.
-## For now dragons only rest: training, tournaments, breeding, the Encantamento and the end of
-## life come back in later tickets.
+## Tournaments, breeding, the Encantamento and the end of life come back in later tickets.
 class_name Game
 extends RefCounted
 
@@ -55,16 +54,26 @@ func new_entity_id() -> int:
 
 
 ## Plays the whole week in the fixed order of vault/Treino semanal.md and returns the report:
-## {"week", "births", "phase_changes", "last_weeks", "deaths" (each a list of dragon IDs),
+## {"week", "actions": [{"dragon", "action", "gains"}], "limits": [{"dragon", "attribute", "value"}],
+## "births", "phase_changes", "last_weeks", "deaths", "diet_falls" (each a list of dragon IDs),
 ## "shop_refreshed", "free_egg"}.
+## "limits" has each Fadiga or Tensão (a Routine.Attribute) that got to its alert value this week.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
-	# 1 and 2. Actions: every dragon rests, and a rest changes nothing yet.
+	# 1. Decide each dragon's action, with the values of the start of the week.
+	var decided: Array[int] = []
+	for dragon in dragons:
+		decided.append(dragon.routine.take_action(dragon.fatigue, dragon.tension))
+	# 2. Run the actions.
+	var start := dragons.map(func(dragon: Dragon) -> Array[int]: return [dragon.fatigue, dragon.tension])
+	report["actions"] = _run_actions(decided)
+	report["limits"] = _limits_reached(start)
 	# 3. Age:
 	_advance_ages(report)
 	# 5. Incubation:
 	report["births"] = _advance_incubations()
 	# 6. World:
+	report["diet_falls"] = _feed_dragons()
 	week += 1
 	report["shop_refreshed"] = week >= shop_refresh_week
 	if report["shop_refreshed"]:
@@ -113,6 +122,14 @@ func week_alerts(report: Dictionary) -> Array[Dictionary]:
 	var alerts: Array[Dictionary] = []
 	for dragon_id: int in report["births"]:
 		alerts.append({"kind": "hatch", "text": "Um ovo chocou: %s." % dragon_of(dragon_id).name})
+	for limit: Dictionary in report["limits"]:
+		var dragon := dragon_of(limit["dragon"])
+		if dragon == null:
+			continue
+		if limit["attribute"] == Routine.Attribute.FATIGUE:
+			alerts.append({"kind": "fatigue", "text": "%s tem Fadiga %d." % [dragon.name, limit["value"]]})
+		else:
+			alerts.append({"kind": "tension", "text": "%s tem Tensão %d." % [dragon.name, limit["value"]]})
 	for dragon_id: int in report["phase_changes"]:
 		var dragon := dragon_of(dragon_id)
 		alerts.append({"kind": "phase", "text": "%s entrou na fase %s." % [dragon.name,
@@ -134,6 +151,15 @@ func pending() -> Array[Dictionary]:
 		items.append({"text": "Compre um ovo na loja", "button": "Loja", "screen": "shop", "highlight": false})
 	if not eggs.is_empty() and free_slots() > 0:
 		items.append({"text": "Ovo guardado e vaga livre", "button": "Incubar", "screen": "eggs", "highlight": false})
+	for dragon in dragons:
+		var routine := dragon.routine
+		if routine.rules.is_empty() and routine.steps.all(func(step: int) -> bool: return step == Routine.REST):
+			items.append({"text": "%s só descansa" % dragon.name, "button": "Rotina", "screen": "sheet",
+				"highlight": false, "dragon": dragon.id})
+		if dragon.fatigue >= rules.pending_fatigue and not routine.rules.any(func(rule: Dictionary) -> bool:
+				return rule["attribute"] == Routine.Attribute.FATIGUE):
+			items.append({"text": "%s tem Fadiga %d e nenhuma regra de Fadiga" % [dragon.name, dragon.fatigue],
+				"button": "Rotina", "screen": "sheet", "highlight": false, "dragon": dragon.id})
 	return items
 
 
@@ -279,6 +305,36 @@ func rename(dragon_id: int, new_name: String) -> String:
 	return ""
 
 
+## Replaces the routine of a dragon. steps are TrainingRules.Training values or Routine.REST; each rule
+## is {"attribute": Routine.Attribute, "threshold": int, "action": int}. A new list starts again at
+## step 1; new rules alone keep the step. Returns "" on success, or the reason for the refusal.
+func set_routine(dragon_id: int, steps: Array[int], routine_rules: Array[Dictionary]) -> String:
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	var error := Routine.error(steps, routine_rules, rules.routine_max_steps, rules.routine_max_rules)
+	if error != "":
+		return error
+	var routine := dragon.routine
+	if routine.steps != steps:
+		routine.steps = steps.duplicate()
+		routine.next_step = 0
+	routine.rules = routine_rules.duplicate(true)
+	return ""
+
+
+## Changes the diet of a dragon (a Dragon.Diet). It costs no action. Returns "" on success, or the
+## reason for the refusal.
+func set_diet(dragon_id: int, diet: int) -> String:
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	if not diet in Dragon.Diet.values():
+		return "Esta dieta não existe."
+	dragon.diet = diet as Dragon.Diet
+	return ""
+
+
 func dragon_of(dragon_id: int) -> Dragon:
 	for dragon in dragons:
 		if dragon.id == dragon_id:
@@ -286,6 +342,73 @@ func dragon_of(dragon_id: int) -> Dragon:
 	return null
 
 
+## Runs the decided action of each dragon (in the order of dragons). The gain uses the values of
+## the start of the week. Returns one entry per dragon: {"dragon", "action", "gains"}; a rest
+## has 6 zero gains.
+func _run_actions(decided: Array[int]) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	for i in dragons.size():
+		var dragon := dragons[i]
+		var gains: Array[int] = [0, 0, 0, 0, 0, 0]
+		if decided[i] != Routine.REST:
+			gains = _training_gains(dragon, decided[i])
+		for stat in gains.size():
+			dragon.stats[stat] += gains[stat]
+		_change_state_after(dragon, decided[i])
+		entries.append({"dragon": dragon.id, "action": decided[i], "gains": gains})
+	return entries
+
+
+func _training_gains(dragon: Dragon, training: int) -> Array[int]:
+	var bonus: Array[float] = []
+	for stat in TrainingRules.Stat.size():
+		bonus.append(dragon.bonus(stat))
+	var factor := rules.training_rules.general_factor(dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger)
+	return rules.training_rules.gains(training, dragon.stats, bonus, factor)
+
+
+## The Fadiga and Tensão that got to the alert value in this week. start has the [Fadiga, Tensão]
+## of each dragon (in the order of dragons) at the start of the week.
+func _limits_reached(start: Array) -> Array[Dictionary]:
+	var limits: Array[Dictionary] = []
+	for i in dragons.size():
+		var dragon := dragons[i]
+		if dragon.fatigue >= rules.alert_fatigue and start[i][0] < rules.alert_fatigue:
+			limits.append({"dragon": dragon.id, "attribute": Routine.Attribute.FATIGUE, "value": dragon.fatigue})
+		if dragon.tension >= rules.alert_tension and start[i][1] < rules.alert_tension:
+			limits.append({"dragon": dragon.id, "attribute": Routine.Attribute.TENSION, "value": dragon.tension})
+	return limits
+
+
+## Fadiga and Tensão after the action (vault/llm/Atributos de estado.md).
+func _change_state_after(dragon: Dragon, action: int) -> void:
+	if action == Routine.REST:
+		dragon.rests_in_a_row += 1
+		var index := mini(dragon.rests_in_a_row, rules.rest_fatigue.size()) - 1
+		dragon.fatigue = maxi(dragon.fatigue - rules.rest_fatigue[index], 0)
+		dragon.tension = maxi(dragon.tension - rules.rest_tension[index], 0)
+		return
+	dragon.rests_in_a_row = 0
+	if dragon.fatigue >= rules.high_fatigue:
+		dragon.tension = mini(dragon.tension + rules.tension_from_high_fatigue, Dragon.MAX_TENSION)
+	dragon.fatigue = mini(dragon.fatigue + rules.training_fatigue, Dragon.MAX_FATIGUE)
+
+
+## The Fome walks to the target of the diet, then each dragon pays its diet, in the order of dragons.
+## Provisional rule (spec #65): a diet the money cannot pay falls to pouca, which pays what it can;
+## the money never goes below 0. Returns the IDs of the dragons whose diet was not paid.
+func _feed_dragons() -> Array[int]:
+	var falls: Array[int] = []
+	for dragon in dragons:
+		var target := rules.diet_hunger_targets[dragon.diet]
+		dragon.hunger = clampi(target, dragon.hunger - rules.hunger_step, dragon.hunger + rules.hunger_step)
+		var cost := rules.diet_costs[dragon.diet]
+		if money < cost:
+			falls.append(dragon.id)
+			dragon.diet = Dragon.Diet.LOW
+			cost = mini(rules.diet_costs[Dragon.Diet.LOW], money)
+		money -= cost
+	return falls
 ## Each dragon gets 1 week older. In week 300 of life the dragon dies: it goes to the memorial
 ## and leaves the ranch (vault/llm/Vida do dragão.md). Puts in the report the dragons that
 ## change phase, that have rules.last_weeks_alert weeks left, and that die.
@@ -426,7 +549,9 @@ static func _is_egg(egg: Variant) -> bool:
 
 
 static func _is_dragon(dragon: Variant) -> bool:
-	if not (_has_whole_numbers(dragon, ["id", "sex", "age", "level", "wins", "titles"]) and dragon.get("name") is String
+	if not (_has_whole_numbers(dragon, ["id", "sex", "age", "level", "wins", "titles", "fatigue", "tension",
+			"motivation", "hunger", "rests_in_a_row", "diet"]) and dragon.get("name") is String
+			and int(dragon["diet"]) in Dragon.Diet.values()
 			and Genome.is_valid_text(dragon.get("genome"))):
 		return false
 	if not (_is_list_of(dragon.get("stats"), _is_whole_number) and dragon["stats"].size() == TrainingRules.Stat.size()):
@@ -446,6 +571,14 @@ static func report_error(report: Dictionary) -> String:
 		return "O relatório não tem a semana, a troca da loja ou o ovo grátis."
 	if not _is_list_of(report.get("births"), _is_whole_number):
 		return "O relatório não tem a lista de nascimentos."
+	if not _is_list_of(report.get("actions"), func(entry: Variant) -> bool:
+			return _has_whole_numbers(entry, ["dragon", "action"]) and _is_list_of(entry.get("gains"), _is_whole_number)):
+		return "O relatório não tem as ações da semana."
+	if not _is_list_of(report.get("limits"), func(limit: Variant) -> bool:
+			return _has_whole_numbers(limit, ["dragon", "attribute", "value"])):
+		return "O relatório não tem os limites de Fadiga e Tensão."
+	if not _is_list_of(report.get("diet_falls"), _is_whole_number):
+		return "O relatório não tem as dietas sem dinheiro."
 	# A report from before the end of life has none of these lists.
 	for key: String in ["phase_changes", "last_weeks", "deaths"]:
 		if not _is_list_of(report.get(key, []), _is_whole_number):

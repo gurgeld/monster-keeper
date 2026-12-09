@@ -7,6 +7,7 @@
 [ext_resource type="Resource" path="res://data/tournament_levels/regional.tres" id="level_regional"]
 [ext_resource type="Resource" path="res://data/tournament_levels/nacional.tres" id="level_nacional"]
 [ext_resource type="Resource" path="res://data/tournament_levels/mundial.tres" id="level_mundial"]
+[ext_resource type="Resource" path="res://data/training_rules.tres" id="training_rules"]
 [ext_resource type="Resource" path="res://data/enchantment_rules.tres" id="enchantment_rules"]
 
 [resource]
@@ -29,6 +30,20 @@ enchantment_rules = ExtResource("enchantment_rules")
 enchantment_cast_price = 200
 enchantment_study_price = 100
 dragon_names = Array[String](["Bolota", "Faísca", "Trovão", "Pipoca", "Brasa", "Nuvem", "Tufão", "Pedrinha", "Chispa", "Garoa", "Rabisco", "Tição", "Cometa", "Fubá", "Jabuti", "Mandioca", "Pitoco", "Quindim", "Ventania", "Zabumba", "Cacau", "Granizo", "Farofa", "Biscoito", "Relâmpago", "Sereno", "Tapioca", "Coral", "Pimenta", "Orvalho"])
+training_rules = ExtResource("training_rules")
+routine_max_steps = 8
+routine_max_rules = 3
+training_fatigue = 15
+high_fatigue = 61
+tension_from_high_fatigue = 5
+rest_fatigue = Array[int]([10, 20, 30])
+rest_tension = Array[int]([0, 5, 10])
+diet_hunger_targets = Array[int]([50, 0, -50])
+hunger_step = 10
+diet_costs = Array[int]([2, 5, 10])
+pending_fatigue = 80
+alert_fatigue = 80
+alert_tension = 70
 life_weeks = 300
 phase_last_weeks = Array[int]([50, 100])
 phase_names = Array[String](["Filhote", "Auge", "Velhice"])
