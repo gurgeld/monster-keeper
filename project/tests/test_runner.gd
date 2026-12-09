@@ -105,6 +105,8 @@ func _initialize() -> void:
 		"test_study_word_shows_base_and_does_not_count_as_use",
 		"test_same_word_same_base_in_a_save_and_other_base_in_other_save",
 		"test_word_has_no_use_limit",
+		"test_enchanted_gene_shows_at_hatch_and_letter_comes_from_the_egg",
+		"test_save_keeps_notebook_and_enchantment_but_not_the_key",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -761,6 +763,8 @@ func test_invalid_save_is_detected() -> bool:
 		"dragon with 5 stats": func(g: Dictionary) -> void: g["dragons"][0]["stats"].pop_back(),
 		"dragon with no level": func(g: Dictionary) -> void: g["dragons"][0].erase("level"),
 		"dragon with a name that is not text": func(g: Dictionary) -> void: g["dragons"][0]["name"] = 3,
+		"notebook that is not an object": func(g: Dictionary) -> void: g["notebook"] = [],
+		"notebook word with no uses": func(g: Dictionary) -> void: g["notebook"] = {"MACAS": {"base": "0gen"}},
 	}
 	for label: String in changes:
 		var copy: Dictionary = good["game"].duplicate(true)
@@ -1666,6 +1670,51 @@ func test_word_has_no_use_limit() -> bool:
 		check(game.start_incubation(egg.id, "PEDRA") == "", "the same word is cast on egg %d" % egg.id)
 	check(game.notebook["PEDRA"]["uses"] == 3, "each cast counts as 1 use")
 	check(game.notebook.size() == 1, "the notebook has the word once")
+	return true
+
+
+func test_enchanted_gene_shows_at_hatch_and_letter_comes_from_the_egg() -> bool:
+	var game := game_with_eggs(42, 1)
+	var plain := game_with_eggs(42, 1)
+	game.start_incubation(game.eggs[0].id, "PEDRA")
+	var egg_id: int = plain.eggs[0].id
+	plain.start_incubation(egg_id)
+	for i in 4:
+		game.advance_week()
+		plain.advance_week()
+	var new_genes := _genes_of(game.dragon_of(egg_id).genome).filter(
+		func(gene: String) -> bool: return not gene in _genes_of(plain.dragon_of(egg_id).genome))
+	check(new_genes.size() == 1, "the dragon is born with the gene of the word")
+	check(new_genes[0][0] == game.notebook["PEDRA"]["base"][0], "the gene has the grade of the base")
+	# The letter comes from the seed of the egg: the same egg in another week gives the same gene.
+	var later := game_with_eggs(42, 1)
+	for i in 3:
+		later.advance_week()
+	later.money += 1000
+	later.start_incubation(later.eggs[0].id, "PEDRA")
+	check(later.incubations[0].genome.to_text() == game.dragon_of(egg_id).genome.to_text(),
+		"the same egg and word give the same gene in another week")
+	return true
+
+
+func test_save_keeps_notebook_and_enchantment_but_not_the_key() -> bool:
+	var game := game_with_eggs(42, 1)
+	game.money += 1000
+	game.study_word("GATOS")
+	game.start_incubation(game.eggs[0].id, "PEDRA")
+	var json := JSON.stringify(SaveFormat.make(game, {}))
+	var parsed := SaveFormat.parse(json)
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with notebook and enchantment opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.to_dict() == game.to_dict(), "to_dict -> JSON -> from_dict gives the same state")
+	check(loaded.notebook == game.notebook, "the notebook survives the save")
+	check(loaded.incubations[0].enchantment_base == game.incubations[0].enchantment_base
+		and loaded.incubations[0].enchantment_word == "PEDRA", "the Encantamento of the incubation survives the save")
+	check(not json.contains(str(EnchantmentRules.key(42))), "the key does not go in the save")
+	loaded.money += 1000
+	loaded.study_word("RATOS")
+	game.study_word("RATOS")
+	check(loaded.notebook["RATOS"] == game.notebook["RATOS"], "after the load, a word gives the same base")
 	return true
 
 

@@ -336,6 +336,7 @@ func to_dict() -> Dictionary:
 		"eggs": eggs.map(func(egg: Egg) -> Dictionary: return egg.to_dict()),
 		"incubations": incubations.map(func(egg: Egg) -> Dictionary: return egg.to_dict()),
 		"dragons": dragons.map(func(dragon: Dragon) -> Dictionary: return dragon.to_dict()),
+		"notebook": notebook.duplicate(true),
 	}
 
 
@@ -354,12 +355,18 @@ static func dict_error(data: Dictionary) -> String:
 			return "Um ovo em \"%s\" está incompleto." % key
 	if not _is_list_of(data.get("dragons"), _is_dragon):
 		return "O campo \"dragons\" não é uma lista de dragões completos."
+	var words: Variant = data.get("notebook", {})
+	if not (words is Dictionary and words.values().all(func(entry: Variant) -> bool:
+			return entry is Dictionary and entry.get("base") is String and _is_whole_number(entry.get("uses")))):
+		return "O caderno de palavras está incompleto."
 	return ""
 
 
 static func _is_egg(egg: Variant) -> bool:
 	if not (_has_whole_numbers(egg, ["id", "sex", "price", "weeks_left"]) and _is_number_text(egg.get("seed"))
 			and egg.get("origin") is String):
+		return false
+	if not (egg.get("enchantment_word", "") is String and egg.get("enchantment_base", "") is String):
 		return false
 	return Genome.is_valid_text(egg.get("father")) and Genome.is_valid_text(egg.get("mother")) \
 		and (egg.get("genome") == null or Genome.is_valid_text(egg.get("genome")))
@@ -425,4 +432,6 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	game.eggs.assign(data["eggs"].map(Egg.from_dict))
 	game.incubations.assign(data["incubations"].map(Egg.from_dict))
 	game.dragons.assign(data["dragons"].map(Dragon.from_dict))
+	for word: String in data.get("notebook", {}):
+		game.notebook[word] = {"base": data["notebook"][word]["base"], "uses": int(data["notebook"][word]["uses"])}
 	return game
