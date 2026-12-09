@@ -23,6 +23,9 @@ var eggs: Array[Egg] = []
 var incubations: Array[Egg] = []
 ## Living dragons. Each one uses a slot.
 var dragons: Array[Dragon] = []
+## Records of the dead dragons: {"id", "name", "stats", "wins", "titles"}. A sold dragon does not
+## enter (vault/llm/Progressão.md, Venda). The memorial has no effect on the game.
+var memorial: Array[Dictionary] = []
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -49,13 +52,12 @@ func new_entity_id() -> int:
 
 
 ## Plays the whole week in the fixed order of vault/Treino semanal.md and returns the report:
-## {"week", "births": [dragon ID], "shop_refreshed", "free_egg"}.
+## {"week", "births": [dragon ID], "deaths": [dragon ID], "shop_refreshed", "free_egg"}.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
 	# 1 and 2. Actions: every dragon rests, and a rest changes nothing yet.
 	# 3. Age:
-	for dragon in dragons:
-		dragon.age += 1
+	report["deaths"] = _advance_ages()
 	# 5. Incubation:
 	report["births"] = _advance_incubations()
 	# 6. World:
@@ -228,6 +230,21 @@ func dragon_of(dragon_id: int) -> Dragon:
 		if dragon.id == dragon_id:
 			return dragon
 	return null
+
+
+## Each dragon gets 1 week older. In week 300 of life the dragon dies: it goes to the memorial
+## and leaves the ranch (vault/llm/Vida do dragão.md). Returns the IDs of the dead dragons.
+func _advance_ages() -> Array[int]:
+	var deaths: Array[int] = []
+	for dragon: Dragon in dragons.duplicate():
+		dragon.age += 1
+		if dragon.age < rules.life_weeks:
+			continue
+		memorial.append({"id": dragon.id, "name": dragon.name, "stats": dragon.stats.duplicate(),
+			"wins": dragon.wins, "titles": dragon.titles})
+		dragons.erase(dragon)
+		deaths.append(dragon.id)
+	return deaths
 
 
 ## Moves each incubation 1 week. After the last week, the egg hatches and the dragon keeps

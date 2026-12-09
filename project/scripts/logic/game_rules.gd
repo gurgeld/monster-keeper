@@ -34,6 +34,8 @@ extends Resource
 @export var dragon_names: Array[String] = []
 
 @export_group("Age")
+## The dragon dies in this week of life, after its action (vault/llm/Vida do dragão.md).
+@export var life_weeks: int = 300
 ## Last week of life of each phase but the last: Filhote, Auge (vault/llm/Vida do dragão.md).
 @export var phase_last_weeks: Array[int] = [50, 100]
 

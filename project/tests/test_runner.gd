@@ -35,6 +35,7 @@ func _initialize() -> void:
 		"test_initial_stats_use_every_value_from_10_to_30",
 		"test_dragon_shows_bonus_resistances_and_power",
 		"test_dragons_only_rest_and_get_older",
+		"test_dragon_dies_in_week_300_and_goes_to_the_memorial",
 		"test_rename_and_name_roll",
 		"test_pending_buttons_of_shop_and_eggs",
 		"test_no_free_egg_with_incubation_or_dragon",
@@ -527,6 +528,26 @@ func test_dragons_only_rest_and_get_older() -> bool:
 		game.advance_week()
 	check(dragon.stats == stats, "a resting dragon keeps its stats")
 	check(dragon.age == 10, "the dragon gets 1 week older each week")
+	return true
+
+
+func test_dragon_dies_in_week_300_and_goes_to_the_memorial() -> bool:
+	var game := game_with_dragon(9)
+	var dragon: Dragon = game.dragons[0]
+	dragon.age = 298
+	dragon.stats.assign([40, 50, 60, 70, 80, 90])
+	dragon.wins = 7
+	dragon.titles = 2
+	var report := game.advance_week()
+	check(report["deaths"].is_empty() and game.dragons.size() == 1 and dragon.age == 299,
+		"in week 299 of life the dragon is alive")
+	report = game.advance_week()
+	check(report["deaths"] == [dragon.id], "the report has the death in week 300 of life")
+	check(game.dragons.is_empty() and game.free_slots() == game.slots, "the dead dragon leaves the ranch and frees its slot")
+	check(game.memorial.size() == 1, "the memorial has 1 record")
+	var record: Dictionary = game.memorial[0]
+	check(record["id"] == dragon.id and record["name"] == dragon.name and record["stats"] == [40, 50, 60, 70, 80, 90]
+		and record["wins"] == 7 and record["titles"] == 2, "the record has the name, final stats, wins and titles")
 	return true
 
 
