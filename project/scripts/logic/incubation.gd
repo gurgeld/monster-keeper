@@ -1,9 +1,9 @@
-## One egg in incubation: the word and the values of the scale (vault/Personalidade.md).
+## One egg in incubation: the word and the values of the scale (vault/llm/Personalidade.md).
 class_name Incubation
 extends RefCounted
 
 var egg: Egg
-## Normalized word, cast at the start. It cannot change (vault/Palavra.md).
+## Normalized word, cast at the start. It cannot change (vault/llm/Palavra.md).
 var word: String
 ## Word strength fixed at the start: wear ^ (previous uses).
 var word_strength: float

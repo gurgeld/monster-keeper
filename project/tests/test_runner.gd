@@ -184,7 +184,7 @@ func is_within(value: float, base: float, variation: float) -> bool:
 	return value >= base * (1.0 - variation) - EPSILON and value <= base * (1.0 + variation) + EPSILON
 
 
-# --- Breeds (vault/Raças.md) ---
+# --- Breeds (vault/llm/Raças.md) ---
 
 func test_breeds_follow_balance_rules() -> bool:
 	for breed: Breed in load_breeds():
@@ -201,7 +201,7 @@ func test_breeds_follow_balance_rules() -> bool:
 	return true
 
 
-# --- Eggs and genetics (vault/Ovo.md, vault/Procriação.md) ---
+# --- Eggs and genetics (vault/llm/Ovo.md, vault/llm/Procriação.md) ---
 
 func test_parents_alleles_vary_within_10_percent() -> bool:
 	for breed: Breed in load_breeds():
@@ -285,7 +285,7 @@ func test_egg_price_follows_quality() -> bool:
 	return true
 
 
-# --- Word (vault/Palavra.md) ---
+# --- Word (vault/llm/Palavra.md) ---
 
 func test_word_validation() -> bool:
 	check(not WordEffect.is_valid("ab"), "2 letters is too short")
@@ -435,12 +435,12 @@ func test_grade_letters() -> bool:
 	return true
 
 
-# --- Battle (vault/Batalha.md) ---
+# --- Battle (vault/llm/Batalha.md) ---
 
 const BATTLE_RULES_PATH := "res://data/battle_rules.tres"
 
 
-## A fighter after some weeks of training split evenly (vault/Batalha.md, "Números da luta").
+## A fighter after some weeks of training split evenly (vault/llm/Batalha.md, "Números da luta").
 func make_fighter(breed: Breed, weeks: float, multiplier := 1.0,
 		strategy: Battle.Strategy = Battle.Strategy.BALANCED, obedience := 100) -> Fighter:
 	var stats: Array[int] = []
@@ -632,7 +632,7 @@ func win_share(a: Fighter, b: Fighter, fights: int) -> float:
 
 
 # Statistical tests use fixed seeds and wide margins. Reference numbers:
-# vault/Batalha.md, "Por quê sem sistema de sorte" and "Por quê manter ×1,5 e ×0,5".
+# vault/llm/Batalha.md, "Por quê sem sistema de sorte" and "Por quê manter ×1,5 e ×0,5".
 func test_10_percent_stronger_wins_mirror() -> bool:
 	for breed: Breed in load_breeds():
 		var share := win_share(make_fighter(breed, 50, 1.1), make_fighter(breed, 50), 200)
@@ -642,7 +642,7 @@ func test_10_percent_stronger_wins_mirror() -> bool:
 
 func test_favored_breed_wins_with_equal_training() -> bool:
 	var breeds := load_breeds()
-	# Tatuço > Runoxa > Vulpi > Tatuço (vault/Raças.md).
+	# Tatuço > Runoxa > Vulpi > Tatuço (vault/llm/Raças.md).
 	for pair: Array[int] in [[0, 2], [2, 1], [1, 0]] as Array[Array]:
 		var winner := breeds[pair[0]]
 		var loser := breeds[pair[1]]
@@ -851,7 +851,7 @@ func test_save_round_trip() -> bool:
 	return true
 
 
-# --- Aspects (vault/Personalidade.md) ---
+# --- Aspects (vault/llm/Personalidade.md) ---
 
 func test_aspect_data() -> bool:
 	var aspects := load_rules().aspects
@@ -894,7 +894,7 @@ func test_fictitious_parent_aspects_never_repeat_or_oppose() -> bool:
 	return true
 
 
-# --- Shop and eggs (vault/Ovo.md, vault/Economia.md) ---
+# --- Shop and eggs (vault/llm/Ovo.md, vault/llm/Economia.md) ---
 
 func shop_dicts(game: Game) -> Array:
 	return game.shop.map(func(egg: Egg) -> Dictionary: return egg.to_dict())
@@ -1069,7 +1069,7 @@ func test_free_egg_only_in_design_condition() -> bool:
 	return true
 
 
-# --- Incubation and hatch (vault/Personalidade.md, vault/Palavra.md, vault/Fluxo de telas.md) ---
+# --- Incubation and hatch (vault/llm/Personalidade.md, vault/llm/Palavra.md, vault/Fluxo de telas.md) ---
 
 ## A game with this many stored eggs and the money it had before the purchases.
 func game_with_eggs(game_seed: int, count: int) -> Game:
@@ -1312,7 +1312,7 @@ func test_no_free_egg_with_incubation_or_monster() -> bool:
 	return true
 
 
-# --- Word notebook and study (vault/Palavra.md) ---
+# --- Word notebook and study (vault/llm/Palavra.md) ---
 
 func test_study_word_costs_100_and_adds_it_to_the_notebook() -> bool:
 	var game := new_game(21)
@@ -1385,7 +1385,7 @@ func test_notebook_strength_follows_wear() -> bool:
 		"the effect in the notebook uses the current strength")
 	return true
 
-# --- Save format (vault/Save.md) ---
+# --- Save format (vault/llm/Save.md) ---
 
 ## Two fake migrations: version 1 had no slots, version 2 called money "cash".
 func fake_migrations() -> Array[Callable]:
@@ -1558,7 +1558,7 @@ func _report_with(report: Dictionary, key: String, value: Variant) -> Dictionary
 	return copy
 
 
-# --- Save store, with files in a test folder (vault/Save.md) ---
+# --- Save store, with files in a test folder (vault/llm/Save.md) ---
 
 const TEST_SAVE_DIR := "user://test_saves/"
 
@@ -1927,7 +1927,7 @@ func test_grid_previews_a_draft_routine() -> bool:
 	return true
 
 
-# --- Tournaments (vault/Batalha.md, Torneio; vault/Progressão.md, Níveis) ---
+# --- Tournaments (vault/llm/Batalha.md, Torneio; vault/llm/Progressão.md, Níveis) ---
 const REGIONAL := 0
 const NATIONAL := 1
 const WORLD := 2
@@ -2011,7 +2011,7 @@ func test_cancel_entries_of_a_monster_refunds_every_fee() -> bool:
 
 func test_level_stat_range_follows_the_vault_table() -> bool:
 	var game := new_game(34)
-	# vault/Batalha.md, Oponentes: Regional 330 to 450, Nacional 540 to 690, Mundial 780 to 960.
+	# vault/llm/Batalha.md, Oponentes: Regional 330 to 450, Nacional 540 to 690, Mundial 780 to 960.
 	var expected := [[330, 450], [540, 690], [780, 960]]
 	for level in 3:
 		var stat_range := game.level_stat_range(level)
@@ -2166,7 +2166,7 @@ func test_obedience_follows_the_formula_with_its_parts() -> bool:
 	check(not game.may_skip_orders(monster), "obedience 80 obeys every order")
 	monster.stats[Monster.Stat.INTELLIGENCE] = 50
 	monster.stress = 8
-	# 40 + 10 − 2 = 48: below 50, the monster can skip its action (vault/Batalha.md).
+	# 40 + 10 − 2 = 48: below 50, the monster can skip its action (vault/llm/Batalha.md).
 	check(game.obedience(monster) == 48 and game.may_skip_orders(monster), "below 50 the monster can skip its action")
 	monster.stress = 0
 	check(game.obedience(monster) == 50 and not game.may_skip_orders(monster), "obedience 50 obeys every order")
@@ -2334,7 +2334,7 @@ func test_grid_shows_phase_changes_and_death() -> bool:
 	return true
 
 
-# --- Breeding (vault/Procriação.md) ---
+# --- Breeding (vault/llm/Procriação.md) ---
 
 ## A game with a male and a female of the same breed in the prime phase. They come from the
 ## fictitious parents of a shop egg, so each seed gives other alleles and aspects.
@@ -2569,7 +2569,7 @@ func test_grid_shows_the_conception_and_the_gestation() -> bool:
 	return true
 
 
-# --- Slots and monster sale (vault/Economia.md, Vagas and Venda; vault/Progressão.md, Rancho) ---
+# --- Slots and monster sale (vault/llm/Economia.md, Vagas and Venda; vault/llm/Progressão.md, Rancho) ---
 
 func test_slots_cost_1000_2000_4000_and_the_7th_is_refused() -> bool:
 	var game := new_game(40)

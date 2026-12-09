@@ -1,8 +1,8 @@
-## An egg: a breed, a sex, a father and a mother (vault/Ovo.md).
+## An egg: a breed, a sex, a father and a mother (vault/llm/Ovo.md).
 class_name Egg
 extends RefCounted
 
-## Newborn initial stats: breed base ±10% (vault/Stats.md).
+## Newborn initial stats: breed base ±10% (vault/llm/Stats.md).
 const INITIAL_STAT_VARIATION := 0.1
 const PARENT_ASPECT_COUNT := 3
 
@@ -12,7 +12,7 @@ var breed: Breed
 var sex: Monster.Sex
 var father: Monster
 var mother: Monster
-## Shop price. The sale price comes from it (vault/Economia.md).
+## Shop price. The sale price comes from it (vault/llm/Economia.md).
 var price: int
 
 
@@ -55,7 +55,7 @@ func hatch(word_effect: WordEffect, hatch_seed: int) -> Monster:
 	return child
 
 
-## A copy of the egg for the save, with copies of the parents (vault/Save.md).
+## A copy of the egg for the save, with copies of the parents (vault/llm/Save.md).
 func to_dict() -> Dictionary:
 	return {
 		"id": id,

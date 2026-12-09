@@ -19,18 +19,18 @@ const MAX_STRESS := 100
 @export var name: String = ""
 @export var breed: Breed
 @export var sex: Sex = Sex.MALE
-## Two alleles per stat (vault/Procriação.md). Hidden from the player.
+## Two alleles per stat (vault/llm/Procriação.md). Hidden from the player.
 @export var alleles_a: Array[float] = []
 @export var alleles_b: Array[float] = []
 ## Final growth rates: allele mean plus the word modifier.
 @export var growth_rates: Array[float] = []
 @export var stats: Array[int] = []
 @export var fatigue: int = 0
-## 3 different aspects, none opposite to another (vault/Personalidade.md).
+## 3 different aspects, none opposite to another (vault/llm/Personalidade.md).
 ## A hatched monster keeps the origin in the order: incubation, mother, father.
 @export var aspects: Array[Aspect] = []
 ## Normalized word cast on the egg, and its strength at the cast. The strength never changes
-## after the hatch (vault/Palavra.md, Desgaste). "" for fictitious parents.
+## after the hatch (vault/llm/Palavra.md, Desgaste). "" for fictitious parents.
 @export var word: String = ""
 @export var word_strength: float = 1.0
 ## 0 to 100. Starts at 0 and is not inherited (vault/Atributos de estado.md).
@@ -38,17 +38,17 @@ const MAX_STRESS := 100
 ## Weeks of life. A newborn is in week 1 (vault/Treino semanal.md, Tempo de vida).
 @export var age: int = 1
 ## Indexes of the breed skills the monster unlocked. A skill never locks again, even if the stat
-## falls in old age (vault/Raças.md, Habilidade liberada).
+## falls in old age (vault/llm/Raças.md, Habilidade liberada).
 @export var unlocked_skills: Array[int] = []
 var routine := Routine.new()
-## Index in GameRules.tournament_levels. Every monster starts in the Regional (vault/Progressão.md, Níveis).
+## Index in GameRules.tournament_levels. Every monster starts in the Regional (vault/llm/Progressão.md, Níveis).
 @export var level: int = 0
 ## Fights won and tournaments won (vault/Treino semanal.md, Tempo de vida).
 @export var wins: int = 0
 @export var titles: int = 0
-## The game suggests it at the next entry (vault/Batalha.md, Estratégia).
+## The game suggests it at the next entry (vault/llm/Batalha.md, Estratégia).
 @export var last_strategy: Battle.Strategy = Battle.Strategy.BALANCED
-## Only for a mother (vault/Procriação.md): the gestation weeks left, with the week to play
+## Only for a mother (vault/llm/Procriação.md): the gestation weeks left, with the week to play
 ## (0 = not pregnant), the egg fixed at the conception, and the recovery weeks left after the egg.
 @export var gestation_left: int = 0
 var gestation_egg: Egg = null
@@ -103,7 +103,7 @@ func unlock_skills() -> void:
 	unlocked_skills.sort()
 
 
-## Letter shown to the player for a growth rate (vault/Stats.md).
+## Letter shown to the player for a growth rate (vault/llm/Stats.md).
 static func grade(rate: float) -> String:
 	if rate < 0.5:
 		return "F"
@@ -120,7 +120,7 @@ static func grade(rate: float) -> String:
 	return "S"
 
 
-## A copy of the monster for the save. Breed and aspects go as IDs (vault/Save.md).
+## A copy of the monster for the save. Breed and aspects go as IDs (vault/llm/Save.md).
 func to_dict() -> Dictionary:
 	return {
 		"id": id,

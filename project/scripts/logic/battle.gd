@@ -1,4 +1,4 @@
-## Simulated 1v1 battle (vault/Batalha.md). Pure: same fighters and seed give
+## Simulated 1v1 battle (vault/llm/Batalha.md). Pure: same fighters and seed give
 ## the same result and log. Has no access to Game.
 class_name Battle
 extends RefCounted

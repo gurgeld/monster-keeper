@@ -1,11 +1,11 @@
-## General design numbers for a play session (vault/Economia.md, vault/Ovo.md, vault/Progressão.md).
+## General design numbers for a play session (vault/llm/Economia.md, vault/llm/Ovo.md, vault/llm/Progressão.md).
 class_name GameRules
 extends Resource
 
 @export var starting_money: int = 1000
 @export var starting_slots: int = 3
 ## The price of each slot after the starting ones, in order. The last one is the maximum
-## (vault/Economia.md, Vagas).
+## (vault/llm/Economia.md, Vagas).
 @export var slot_prices: Array[int] = []
 @export var breeds: Array[Breed] = []
 @export var aspects: Array[Aspect] = []
@@ -27,25 +27,25 @@ extends Resource
 @export var egg_max_price: int = 900
 ## A stored egg sells for this share of its shop price.
 @export var egg_sale_share: float = 0.2
-## In the old phase, a monster sells for this share of the price of its level (vault/Economia.md, Venda).
+## In the old phase, a monster sells for this share of the price of its level (vault/llm/Economia.md, Venda).
 @export var old_monster_sale_share: float = 0.5
 
 
 @export_group("Incubation and word")
 @export var incubation_weeks: int = 4
-## Each use of a word multiplies its strength for the next eggs by this number (vault/Palavra.md).
+## Each use of a word multiplies its strength for the next eggs by this number (vault/llm/Palavra.md).
 @export var word_wear: float = 0.75
-## The price to learn the effect of a word without an egg (vault/Palavra.md, Estudo de palavras).
+## The price to learn the effect of a word without an egg (vault/llm/Palavra.md, Estudo de palavras).
 @export var word_study_price: int = 100
 ## Aspect IDs of the 4 pairs of the scale, 2 by 2. The game seed links each music to 1 pair
-## (vault/Personalidade.md, Balança).
+## (vault/llm/Personalidade.md, Balança).
 @export var incubation_pairs: Array[String] = []
 ## Temperature and humidity go from 0 to grid size − 1. They start in the middle.
 @export var incubation_grid_size: int = 5
 @export var incubation_start_temperature: int = 2
 @export var incubation_start_humidity: int = 2
 ## A zone of the egg profile is its center and the cells up to this grid distance
-## (vault/Personalidade.md, Perfil do ovo).
+## (vault/llm/Personalidade.md, Perfil do ovo).
 @export var incubation_zone_radius: int = 1
 ## Names for the roll at the hatch (vault/Fluxo de telas.md, Nascimento).
 @export var monster_names: Array[String] = []
@@ -85,16 +85,16 @@ extends Resource
 
 @export_group("Breeding")
 ## Weeks of pregnancy, from the week of the conception. Then the egg goes to the stored eggs
-## (vault/Procriação.md, Concepção, gestação e recuperação).
+## (vault/llm/Procriação.md, Concepção, gestação e recuperação).
 @export var gestation_weeks: int = 9
 ## Weeks after the egg in which the mother cannot conceive. The father has no wait.
 @export var recovery_weeks: int = 3
 
 @export_group("Tournament")
-## Index = level of a monster: Regional, Nacional, Mundial (vault/Progressão.md, Níveis).
+## Index = level of a monster: Regional, Nacional, Mundial (vault/llm/Progressão.md, Níveis).
 @export var tournament_levels: Array[TournamentLevel] = []
 @export var battle_rules: BattleRules
-## The calendar keeps the editions of this many weeks, from the week to play (vault/Save.md).
+## The calendar keeps the editions of this many weeks, from the week to play (vault/llm/Save.md).
 @export var calendar_weeks: int = 12
 ## Added at the end of the tournament, with no stat gain (vault/Treino semanal.md, Semana de torneio).
 @export var tournament_fatigue: int = 20
@@ -112,7 +112,7 @@ extends Resource
 @export var obedience_stress_divisor: float = 4.0
 @export var obedience_fatigue_limit: int = 60
 @export var obedience_fatigue_divisor: float = 2.0
-## Obedience goes from 0 to this. The opponents always have it (vault/Batalha.md, Oponentes).
+## Obedience goes from 0 to this. The opponents always have it (vault/llm/Batalha.md, Oponentes).
 @export var obedience_max: int = 100
 
 
