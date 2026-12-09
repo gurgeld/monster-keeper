@@ -253,6 +253,17 @@ func breeding_block(father_id: int, mother_id: int) -> String:
 	for parent: Dragon in [father, mother]:
 		if parent.age < rules.breeding_min_age:
 			return "%s tem %d semanas de vida; o mínimo é %d." % [parent.name, parent.age, rules.breeding_min_age]
+	for parent: Dragon in [father, mother]:
+		if not conception_of(parent.id).is_empty():
+			return "%s já tem uma concepção marcada nesta semana." % parent.name
+		# Hook for the tournament (#73): a dragon with an entry in this week cannot conceive.
+	if mother.age + 1 > rules.mother_last_conception_week:
+		return "%s passou da semana %d de vida, a última concepção da mãe." % [mother.name,
+			rules.mother_last_conception_week]
+	if mother.gestation_week > 0:
+		return "%s está grávida (semana %d de %d)." % [mother.name, mother.gestation_week, rules.gestation_weeks]
+	if mother.recovery_weeks > 0:
+		return "%s está em recuperação: faltam %d semana(s)." % [mother.name, mother.recovery_weeks]
 	return ""
 
 

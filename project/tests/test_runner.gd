@@ -49,6 +49,9 @@ func _initialize() -> void:
 		"test_life_alerts_come_once_each_until_the_death",
 		"test_breeding_pair_needs_a_living_male_and_female_of_51_weeks",
 		"test_conception_gives_an_egg_in_the_9th_week",
+		"test_mother_waits_3_weeks_after_the_egg_and_father_does_not_wait",
+		"test_1_conception_per_dragon_per_week",
+		"test_mother_last_conception_is_in_week_291_of_life",
 		"test_same_seed_and_commands_give_same_state",
 		"test_save_round_trip",
 		"test_invalid_save_is_detected",
@@ -1700,4 +1703,58 @@ func test_conception_gives_an_egg_in_the_9th_week() -> bool:
 		"the egg has the genomes of the 2 parents")
 	check(mother.gestation_week == 0, "the gestation ends with the egg")
 	check(game.money == money, "the conception costs no money")
+	return true
+
+
+func test_mother_waits_3_weeks_after_the_egg_and_father_does_not_wait() -> bool:
+	var pair := game_with_pair(33)
+	var game: Game = pair[0]
+	var father: Dragon = pair[1]
+	var mother: Dragon = pair[2]
+	game.conceive(father.id, mother.id)
+	game.advance_week()
+	check(game.breeding_block(father.id, mother.id) != "", "a pregnant mother cannot conceive")
+	for i in 8:
+		game.advance_week()
+	check(game.eggs.size() == 1, "the egg is stored")
+	for i in 3:
+		check(game.breeding_block(father.id, mother.id) != "", "the mother waits in week %d after the egg" % (i + 1))
+		game.advance_week()
+	check(game.breeding_block(father.id, mother.id) == "", "the mother can conceive in the 4th week after the egg")
+	return true
+
+
+func test_1_conception_per_dragon_per_week() -> bool:
+	var pair := game_with_pair(34)
+	var game: Game = pair[0]
+	var father: Dragon = pair[1]
+	var mother: Dragon = pair[2]
+	game.money += 10000
+	game.buy_egg(0)
+	var second_mother := hatch_first_egg(game)
+	second_mother.sex = Dragon.Sex.FEMALE
+	second_mother.age = 60
+	check(game.conceive(father.id, mother.id) == "", "the first conception is marked")
+	check(game.conceive(father.id, mother.id) != "", "the same pair cannot conceive 2 times in a week")
+	check(game.conceive(father.id, second_mother.id) != "", "a father with a conception cannot conceive again in the week")
+	game.advance_week()
+	check(game.conception_of(father.id).is_empty(), "the mark ends when the week passes")
+	check(game.conceive(father.id, second_mother.id) == "", "the father conceives again in the next week")
+	return true
+
+
+func test_mother_last_conception_is_in_week_291_of_life() -> bool:
+	var pair := game_with_pair(35)
+	var game: Game = pair[0]
+	var father: Dragon = pair[1]
+	var mother: Dragon = pair[2]
+	# The week the player passes is week age + 1 of life.
+	mother.age = 291
+	check(game.breeding_block(father.id, mother.id) != "", "a mother cannot conceive in week 292 of life")
+	mother.age = 290
+	check(game.conceive(father.id, mother.id) == "", "a mother conceives in week 291 of life")
+	for i in 9:
+		game.advance_week()
+	check(game.eggs.size() == 1 and mother.age == 299 and game.dragon_of(mother.id) != null,
+		"the egg comes in week 299 of life, before the death of the mother")
 	return true
