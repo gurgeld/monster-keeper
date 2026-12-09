@@ -35,6 +35,8 @@ func _initialize() -> void:
 		"test_initial_stats_use_every_value_from_10_to_30",
 		"test_dragon_shows_bonus_resistances_and_power",
 		"test_dragons_only_rest_and_get_older",
+		"test_dragon_dies_in_week_300_and_goes_to_the_memorial",
+		"test_dragon_vitality_follows_the_age",
 		"test_rename_and_name_roll",
 		"test_pending_buttons_of_shop_and_eggs",
 		"test_no_free_egg_with_incubation_or_dragon",
@@ -44,6 +46,7 @@ func _initialize() -> void:
 		"test_advance_until_alert_stops_at_hatch",
 		"test_advance_until_alert_stops_at_60_weeks",
 		"test_advance_until_alert_stops_when_the_ranch_is_empty",
+		"test_life_alerts_come_once_each_until_the_death",
 		"test_same_seed_and_commands_give_same_state",
 		"test_save_round_trip",
 		"test_invalid_save_is_detected",
@@ -538,6 +541,37 @@ func test_dragons_only_rest_and_get_older() -> bool:
 	return true
 
 
+func test_dragon_dies_in_week_300_and_goes_to_the_memorial() -> bool:
+	var game := game_with_dragon(9)
+	var dragon: Dragon = game.dragons[0]
+	dragon.age = 298
+	dragon.stats.assign([40, 50, 60, 70, 80, 90])
+	dragon.wins = 7
+	dragon.titles = 2
+	var report := game.advance_week()
+	check(report["deaths"].is_empty() and game.dragons.size() == 1 and dragon.age == 299,
+		"in week 299 of life the dragon is alive")
+	report = game.advance_week()
+	check(report["deaths"] == [dragon.id], "the report has the death in week 300 of life")
+	check(game.dragons.is_empty() and game.free_slots() == game.slots, "the dead dragon leaves the ranch and frees its slot")
+	check(game.memorial.size() == 1, "the memorial has 1 record")
+	var record: Dictionary = game.memorial[0]
+	check(record["id"] == dragon.id and record["name"] == dragon.name and record["stats"] == [40, 50, 60, 70, 80, 90]
+		and record["wins"] == 7 and record["titles"] == 2, "the record has the name, final stats, wins and titles")
+	return true
+
+
+func test_dragon_vitality_follows_the_age() -> bool:
+	var dragon := Dragon.new()
+	dragon.genome = Genome.parse("0a")
+	dragon.stats.assign([40, 50, 60, 70, 80, 90])
+	var expected := {0: 0.0, 25: 65.0 * 0.75, 75: 65.0, 125: 65.0 * 0.9875, 300: 0.0}
+	for age: int in expected:
+		dragon.age = age
+		check(is_equal_approx(dragon.vitality(), expected[age]), "Vitalidade in week %d is %s (got %s)" % [age, expected[age], dragon.vitality()])
+	return true
+
+
 func test_rename_and_name_roll() -> bool:
 	var game := game_with_dragon(15)
 	var dragon: Dragon = game.dragons[0]
@@ -647,6 +681,8 @@ func test_advance_until_alert_stops_at_hatch() -> bool:
 
 func test_advance_until_alert_stops_at_60_weeks() -> bool:
 	var game := game_with_dragon(76)
+	# In the Velhice, far from the alert of the last weeks: no life alert in 60 weeks.
+	game.dragons[0].age = 110
 	var report := game.advance_until_alert()
 	check(report["stop"] == "limit" and report["weeks"] == 60 and report["week"] == 5 and report["last_week"] == 64
 		and game.week == 65, "with no alert, the click stops after 60 weeks")
@@ -658,6 +694,28 @@ func test_advance_until_alert_stops_when_the_ranch_is_empty() -> bool:
 	var report := game.advance_until_alert()
 	check(report["stop"] == "empty_ranch" and report["weeks"] == 1 and alert_kinds(report).is_empty(),
 		"with no dragon and no egg in incubation, the click stops after 1 week")
+	return true
+
+
+func test_life_alerts_come_once_each_until_the_death() -> bool:
+	var game := game_with_dragon(78)
+	var dragon: Dragon = game.dragons[0]
+	var name := dragon.name
+	var stats := dragon.stats.duplicate()
+	# Clicks of "Avançar até um aviso" until the dragon dies: [age after the click, alert kinds].
+	var stops := []
+	var texts := []
+	for click in 10:
+		var report := game.advance_until_alert()
+		stops.append([dragon.age, alert_kinds(report)])
+		for alert: Dictionary in report["alerts"]:
+			texts.append(alert["text"])
+		if not game.dragons.has(dragon):
+			break
+	check(stops == [[51, ["phase"]], [101, ["phase"]], [161, []], [221, []], [281, []], [292, ["last_weeks"]], [300, ["death"]]],
+		"alerts: Auge at 51, Velhice at 101, 8 weeks left at 292, death at 300, 1 time each (got %s)" % [stops])
+	check(texts == ["%s entrou na fase Auge." % name, "%s entrou na fase Velhice." % name,
+		"Faltam 8 semanas de vida para %s." % name, "%s morreu." % name], "alert texts (got %s)" % [texts])
 	return true
 
 
@@ -723,6 +781,9 @@ func test_save_round_trip() -> bool:
 	check(loaded_dragon.level == NATIONAL and loaded_dragon.wins == 4 and loaded_dragon.titles == 1,
 		"level, wins and titles survive the save")
 	check(loaded.shop.size() == original.shop.size() and loaded.shop[0].genome == null, "the shop survives the save")
+	original.memorial.append({"id": 99, "name": "Velho", "stats": [1, 2, 3, 4, 5, 6], "wins": 3, "titles": 1})
+	loaded = Game.from_dict(SaveFormat.parse(JSON.stringify(SaveFormat.make(original, {})))["data"]["game"], load_rules())
+	check(loaded.memorial == original.memorial, "the memorial survives the save")
 	play_weeks(original, 6)
 	play_weeks(loaded, 6)
 	check(loaded.to_dict() == original.to_dict(), "the weeks after loading give the same result")
@@ -765,6 +826,8 @@ func test_invalid_save_is_detected() -> bool:
 		"dragon with a name that is not text": func(g: Dictionary) -> void: g["dragons"][0]["name"] = 3,
 		"notebook that is not an object": func(g: Dictionary) -> void: g["notebook"] = [],
 		"notebook word with no uses": func(g: Dictionary) -> void: g["notebook"] = {"MACAS": {"base": "0gen"}},
+		"memorial that is not a list": func(g: Dictionary) -> void: g["memorial"] = "ninguém",
+		"memorial record with no stats": func(g: Dictionary) -> void: g["memorial"] = [{"id": 1, "name": "A", "wins": 0, "titles": 0}],
 	}
 	for label: String in changes:
 		var copy: Dictionary = good["game"].duplicate(true)
@@ -777,6 +840,8 @@ func test_invalid_save_is_detected() -> bool:
 		"report with only the week": {"week": 3},
 		"report with births as text": _report_with(alert_report, "births", "nenhum"),
 		"report with free egg as text": _report_with(alert_report, "free_egg", "sim"),
+		"report with deaths as text": _report_with(alert_report, "deaths", "nenhuma"),
+		"report with phase changes as text": _report_with(alert_report, "phase_changes", "nenhuma"),
 		"report with an alert with no text": _report_with(alert_report, "alerts", [{"kind": "hatch"}]),
 	}
 	for label: String in bad_reports:

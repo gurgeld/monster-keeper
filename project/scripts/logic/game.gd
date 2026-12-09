@@ -26,6 +26,9 @@ var dragons: Array[Dragon] = []
 ## Caderno de palavras: normalized word -> {"base", "uses"}. A studied word has 0 uses
 ## (vault/llm/Encantamento.md).
 var notebook := {}
+## Records of the dead dragons: {"id", "name", "stats", "wins", "titles"}. A sold dragon does not
+## enter (vault/llm/Progressão.md, Venda). The memorial has no effect on the game.
+var memorial: Array[Dictionary] = []
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -52,13 +55,13 @@ func new_entity_id() -> int:
 
 
 ## Plays the whole week in the fixed order of vault/Treino semanal.md and returns the report:
-## {"week", "births": [dragon ID], "shop_refreshed", "free_egg"}.
+## {"week", "births", "phase_changes", "last_weeks", "deaths" (each a list of dragon IDs),
+## "shop_refreshed", "free_egg"}.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
 	# 1 and 2. Actions: every dragon rests, and a rest changes nothing yet.
 	# 3. Age:
-	for dragon in dragons:
-		dragon.age += 1
+	_advance_ages(report)
 	# 5. Incubation:
 	report["births"] = _advance_incubations()
 	# 6. World:
@@ -110,6 +113,15 @@ func week_alerts(report: Dictionary) -> Array[Dictionary]:
 	var alerts: Array[Dictionary] = []
 	for dragon_id: int in report["births"]:
 		alerts.append({"kind": "hatch", "text": "Um ovo chocou: %s." % dragon_of(dragon_id).name})
+	for dragon_id: int in report["phase_changes"]:
+		var dragon := dragon_of(dragon_id)
+		alerts.append({"kind": "phase", "text": "%s entrou na fase %s." % [dragon.name,
+			rules.phase_names[rules.phase_of(dragon.age)]]})
+	for dragon_id: int in report["last_weeks"]:
+		alerts.append({"kind": "last_weeks", "text": "Faltam %d semanas de vida para %s." % [rules.last_weeks_alert,
+			dragon_of(dragon_id).name]})
+	for dragon_id: int in report["deaths"]:
+		alerts.append({"kind": "death", "text": "%s morreu." % memorial_of(dragon_id)["name"]})
 	return alerts
 
 
@@ -274,6 +286,38 @@ func dragon_of(dragon_id: int) -> Dragon:
 	return null
 
 
+## Each dragon gets 1 week older. In week 300 of life the dragon dies: it goes to the memorial
+## and leaves the ranch (vault/llm/Vida do dragão.md). Puts in the report the dragons that
+## change phase, that have rules.last_weeks_alert weeks left, and that die.
+func _advance_ages(report: Dictionary) -> void:
+	var phase_changes: Array[int] = []
+	var last_weeks: Array[int] = []
+	var deaths: Array[int] = []
+	for dragon: Dragon in dragons.duplicate():
+		dragon.age += 1
+		if rules.phase_of(dragon.age) != rules.phase_of(dragon.age - 1):
+			phase_changes.append(dragon.id)
+		if dragon.age == rules.life_weeks - rules.last_weeks_alert:
+			last_weeks.append(dragon.id)
+		if dragon.age < rules.life_weeks:
+			continue
+		memorial.append({"id": dragon.id, "name": dragon.name, "stats": dragon.stats.duplicate(),
+			"wins": dragon.wins, "titles": dragon.titles})
+		dragons.erase(dragon)
+		deaths.append(dragon.id)
+	report["phase_changes"] = phase_changes
+	report["last_weeks"] = last_weeks
+	report["deaths"] = deaths
+
+
+## The memorial record of a dead dragon, or {} if there is none.
+func memorial_of(dragon_id: int) -> Dictionary:
+	for record in memorial:
+		if record["id"] == dragon_id:
+			return record
+	return {}
+
+
 ## Moves each incubation 1 week. After the last week, the egg hatches and the dragon keeps
 ## its ID and its slot. Returns the IDs of the new dragons.
 func _advance_incubations() -> Array[int]:
@@ -337,6 +381,7 @@ func to_dict() -> Dictionary:
 		"incubations": incubations.map(func(egg: Egg) -> Dictionary: return egg.to_dict()),
 		"dragons": dragons.map(func(dragon: Dragon) -> Dictionary: return dragon.to_dict()),
 		"notebook": notebook.duplicate(true),
+		"memorial": memorial.duplicate(true),
 	}
 
 
@@ -359,7 +404,15 @@ static func dict_error(data: Dictionary) -> String:
 	if not (words is Dictionary and words.values().all(func(entry: Variant) -> bool:
 			return entry is Dictionary and entry.get("base") is String and _is_whole_number(entry.get("uses")))):
 		return "O caderno de palavras está incompleto."
+	# A save from before the memorial has no "memorial": it reads as an empty memorial.
+	if not _is_list_of(data.get("memorial", []), _is_memorial_record):
+		return "O campo \"memorial\" não é uma lista de registros completos."
 	return ""
+
+
+static func _is_memorial_record(record: Variant) -> bool:
+	return _has_whole_numbers(record, ["id", "wins", "titles"]) and record.get("name") is String \
+		and _is_list_of(record.get("stats"), _is_whole_number) and record["stats"].size() == TrainingRules.Stat.size()
 
 
 static func _is_egg(egg: Variant) -> bool:
@@ -393,6 +446,10 @@ static func report_error(report: Dictionary) -> String:
 		return "O relatório não tem a semana, a troca da loja ou o ovo grátis."
 	if not _is_list_of(report.get("births"), _is_whole_number):
 		return "O relatório não tem a lista de nascimentos."
+	# A report from before the end of life has none of these lists.
+	for key: String in ["phase_changes", "last_weeks", "deaths"]:
+		if not _is_list_of(report.get(key, []), _is_whole_number):
+			return "O campo \"%s\" do relatório não é uma lista de dragões." % key
 	if report.has("last_week") and not _is_whole_number(report["last_week"]):
 		return "O relatório não tem a última semana."
 	if report.has("stop") and not (report["stop"] is String and _is_whole_number(report.get("weeks"))
@@ -434,4 +491,8 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	game.dragons.assign(data["dragons"].map(Dragon.from_dict))
 	for word: String in data.get("notebook", {}):
 		game.notebook[word] = {"base": data["notebook"][word]["base"], "uses": int(data["notebook"][word]["uses"])}
+	for record: Dictionary in data.get("memorial", []):
+		game.memorial.append({"id": int(record["id"]), "name": record["name"],
+			"stats": record["stats"].map(func(value: Variant) -> int: return int(value)),
+			"wins": int(record["wins"]), "titles": int(record["titles"])})
 	return game
