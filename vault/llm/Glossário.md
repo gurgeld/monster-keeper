@@ -171,12 +171,12 @@ _Evitar_: elemento.
 
 **Semana**: unidade de tempo do jogo. Todos os monstros usam a mesma semana. Cada monstro tem uma ação por semana. Ver [[Treino semanal]].
 
-**Fase (de idade)**: jovem (semanas 1 a 40), auge (41 a 110) ou velho (111 a 156). Muda o ganho do treino pelo fator da fase. Ver [[Treino semanal]].
-_Evitar_: estágio, idade (para a fase).
+**Fase (de idade)**: filhote (semanas 0 a 50), auge (51 a 100) ou velhice (101 a 300). É só um nome para um trecho do fator de idade. Não muda o treino. O auge é o início da procriação. Ver [[Vida do dragão]].
+_Evitar_: estágio, idade (para a fase), jovem, velho.
 
 **Fator da fase** *(design antigo, a revisar)*: número que multiplicava o ganho do treino: 1,25 no jovem, 1,0 no auge, 0,5 no velho. Não está no ganho do redesign. Ver [[Treino semanal]].
 
-**Queda da velhice**: na fase velha, cada stat perde 2% a cada 4 semanas. Ver [[Treino semanal]].
+**Queda da velhice** *(design antigo, saiu)*: na fase velha, cada stat perdia 2% a cada 4 semanas. No redesign, os stats não caem: o fator de idade já enfraquece o dragão velho. Ver [[Vida do dragão]].
 
 **Semana de treino** *(design antigo, a revisar)*: medida do balanceamento. 1 semana sobe cada stat em cerca de 1 × a taxa de ganho, com a rotina de 3 treinos e 1 descanso e o treino dividido por igual. Define a força dos oponentes. Ver [[Batalha]].
 
@@ -189,7 +189,7 @@ _Evitar_: slot.
 
 **Regra (da rotina)**: condição da rotina, na forma "se o atributo de estado X for N ou mais, fazer a ação Y". Ver [[Treino semanal]].
 
-**Fase (de idade)**: um dos 3 períodos da vida do monstro: jovem, auge e velho. Cada fase muda o ganho do treino. Ver [[Treino semanal]].
+**Fase (de idade)**: um dos 3 períodos da vida do dragão: filhote, auge e velhice. Não muda o ganho do treino. Ver [[Vida do dragão]].
 _Evitar_: estágio, era.
 
 **Memorial**: tela com o registro dos monstros que morreram. Não tem efeito no jogo. Ver [[Treino semanal]].
