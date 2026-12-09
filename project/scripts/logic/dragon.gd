@@ -1,0 +1,68 @@
+## A dragon of the ranch (vault/llm/Genoma.md, vault/llm/Stats.md). Resistances, bonus and power
+## come from the genome: they are computed, never saved.
+class_name Dragon
+extends RefCounted
+
+enum Sex { MALE, FEMALE }
+
+## Fixed ID in the game (the ID of its egg).
+var id := 0
+## Rolled at the hatch. The player can change it (vault/Fluxo de telas.md, Nascimento).
+var name := ""
+var sex := Sex.MALE
+var genome: Genome
+## The 6 trainable stats, in the order of TrainingRules.Stat.
+var stats: Array[int] = []
+## Weeks of life. A newborn is in week 0 (vault/llm/Vida do dragão.md).
+var age := 0
+## For now a dragon only rests (vault/Treino semanal.md, Semana e rotina).
+var routine := Routine.new()
+## Index in GameRules.tournament_levels. Every dragon starts in the Regional (vault/llm/Progressão.md, Níveis).
+var level := 0
+var wins := 0
+var titles := 0
+
+
+## Genetic bonus of a trainable stat: the multiplier of its training (1.3 = 130%).
+func bonus(stat: TrainingRules.Stat) -> float:
+	return genome.bonus(Genome.RESISTANCE_COUNT + stat)
+
+
+## The multiplier of the damage taken: 0 Res. Golpe, 1 Res. Mordida, 2 Res. Fogo.
+func resistance(index: int) -> float:
+	return genome.bonus(index)
+
+
+func power() -> float:
+	return genome.power()
+
+
+## A copy of the dragon for the save. The genome goes as canonical text (vault/llm/Save.md).
+func to_dict() -> Dictionary:
+	return {
+		"id": id,
+		"name": name,
+		"sex": sex,
+		"genome": genome.to_text(),
+		"stats": stats.duplicate(),
+		"age": age,
+		"routine": routine.to_dict(),
+		"level": level,
+		"wins": wins,
+		"titles": titles,
+	}
+
+
+static func from_dict(data: Dictionary) -> Dragon:
+	var dragon := Dragon.new()
+	dragon.id = int(data["id"])
+	dragon.name = data["name"]
+	dragon.sex = int(data["sex"]) as Sex
+	dragon.genome = Genome.parse(data["genome"])
+	dragon.stats.assign(data["stats"].map(func(value: Variant) -> int: return int(value)))
+	dragon.age = int(data["age"])
+	dragon.routine = Routine.from_dict(data["routine"])
+	dragon.level = int(data["level"])
+	dragon.wins = int(data["wins"])
+	dragon.titles = int(data["titles"])
+	return dragon
