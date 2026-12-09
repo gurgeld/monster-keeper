@@ -144,6 +144,17 @@ func _initialize() -> void:
 		"test_advance_until_alert_stops_at_60_weeks",
 		"test_advance_until_alert_stops_when_the_ranch_is_empty",
 		"test_full_cycle_from_shop_to_memorial",
+		"test_genome_text_is_canonical_and_has_no_repeated_gene",
+		"test_genome_alpha_and_beta_halves",
+		"test_genetic_bonus_of_trainable_stats_and_resistances",
+		"test_power_of_a_genome",
+		"test_breeding_joins_the_halves_of_the_combination",
+		"test_breeding_combinations_follow_16_8_4_percent",
+		"test_same_breeding_seed_gives_same_child",
+		"test_gene_count_probabilities_follow_the_spreadsheet",
+		"test_egg_generator_gene_counts_follow_the_rarity",
+		"test_egg_generator_letters_do_not_repeat_in_a_grade",
+		"test_same_egg_generator_seed_gives_same_genome",
 		"test_training_gain_note_example",
 		"test_seven_trainings_each_sum_200_percent",
 		"test_training_general_factor",
@@ -2989,6 +3000,182 @@ func test_full_cycle_from_shop_to_memorial() -> bool:
 	check(game.memorial.any(func(record: Dictionary) -> bool: return record["wins"] == mother.wins and record["id"] == mother.id),
 		"the memorial keeps the wins of the mother")
 	check(game.eggs.has(child), "the child egg stays in the stored eggs after the death of the parents")
+	return true
+
+
+# --- Genome, breeding and egg generator (vault/llm/Genoma.md, Procriação.md, Ovo.md) ---
+
+func test_genome_text_is_canonical_and_has_no_repeated_gene() -> bool:
+	var genome := Genome.parse("2h0f2c0h0a0f")
+	check(genome.to_text() == "0a0f0h2c2h", "genome text is in canonical order (got %s)" % genome.to_text())
+	check(genome.size() == 5, "a repeated gene counts 1 time")
+	check(Genome.parse("").to_text() == "" and Genome.parse("").size() == 0, "empty genome")
+	return true
+
+
+func test_genome_alpha_and_beta_halves() -> bool:
+	var genome := Genome.parse("0a0f0h2c2h")
+	check(genome.alpha().to_text() == "0a0f0h", "alpha of 0a0f0h2c2h is 0a0f0h")
+	check(genome.beta().to_text() == "2c2h", "beta of 0a0f0h2c2h is 2c2h")
+	var one := Genome.parse("1d")
+	check(one.alpha().to_text() == "1d" and one.beta().to_text() == "1d", "with 1 gene, beta = alpha")
+	var empty := Genome.parse("")
+	check(empty.alpha().size() == 0 and empty.beta().size() == 0, "an empty genome has empty halves")
+	return true
+
+
+func test_genetic_bonus_of_trainable_stats_and_resistances() -> bool:
+	var empty := Genome.parse("")
+	for letter in Genome.LETTERS.length():
+		check(is_equal_approx(empty.bonus(letter), 1.0), "no genes give a bonus of 100%% (letter %d)" % letter)
+	var genome := Genome.parse("0d1d2d0e1e0c1c2c0a")
+	check(is_equal_approx(genome.bonus(Genome.LETTERS.find("d")), 1.7), "Golpe 10+20+40% gives 170%")
+	check(is_equal_approx(genome.bonus(Genome.LETTERS.find("e")), 1.3), "Mordida 10+20% gives 130%")
+	check(is_equal_approx(genome.bonus(Genome.LETTERS.find("f")), 1.0), "Fogo without genes gives 100%")
+	check(absf(genome.bonus(Genome.LETTERS.find("c")) - 0.5882) < EPSILON,
+		"Res. Fogo 10+20+40% gives 1/1.7 = about 59%")
+	check(absf(genome.bonus(Genome.LETTERS.find("a")) - 0.9091) < EPSILON, "Res. Golpe 10% gives 1/1.1")
+	return true
+
+
+func test_power_of_a_genome() -> bool:
+	check(is_equal_approx(Genome.parse("").power(), 0.0), "an empty genome has power 0%")
+	check(is_equal_approx(Genome.parse("0a1a2a").power(), 7.0 / 63.0), "0a1a2a has power 7/63")
+	var full := ""
+	for grade in 3:
+		for letter in Genome.LETTERS:
+			full += "%d%s" % [grade, letter]
+	check(Genome.parse(full).size() == 27, "the full genome has 27 genes")
+	check(is_equal_approx(Genome.parse(full).power(), 1.0), "a genome of 27 genes has power 100%")
+	return true
+
+
+func test_breeding_joins_the_halves_of_the_combination() -> bool:
+	var x := Genome.parse("0a0f0h2c2h")
+	var y := Genome.parse("0f0i1a1d")
+	var child := Breeding.combine(x, y, Breeding.Combination.X_BETA_Y_ALPHA)
+	check(child.to_text() == "0f0i2c2h", "the note example: Xβ + Yα = 0f0i2c2h (got %s)" % child.to_text())
+	check(Breeding.combine(x, y, Breeding.Combination.X_WHOLE_Y_ALPHA).to_text() == "0a0f0h0i2c2h",
+		"a gene in the 2 parts counts 1 time")
+	var full := ""
+	for grade in 3:
+		for letter in Genome.LETTERS:
+			full += "%d%s" % [grade, letter]
+	var all_ok := true
+	for combination in Breeding.Combination.size():
+		if Breeding.combine(Genome.parse(full), Genome.parse(full), combination).size() > 27:
+			all_ok = false
+	check(all_ok, "the child never has more than 27 genes")
+	check(Breeding.combine(Genome.parse(""), Genome.parse(""), Breeding.Combination.X_WHOLE_Y_WHOLE).size() == 0,
+		"parents without genes give a child without genes")
+	return true
+
+
+func test_breeding_combinations_follow_16_8_4_percent() -> bool:
+	# Table order of vault/llm/Procriação.md: 4 × α/β pairs, 4 × with 1 whole genome, both whole.
+	var expected: Array[float] = [0.16, 0.16, 0.16, 0.16, 0.08, 0.08, 0.08, 0.08, 0.04]
+	var counts: Array[int] = []
+	counts.resize(expected.size())
+	counts.fill(0)
+	var rolls := 20000
+	for seed_value in rolls:
+		counts[Breeding.roll_combination(seed_value)] += 1
+	for i in expected.size():
+		var share := counts[i] / float(rolls)
+		check(absf(share - expected[i]) < 0.01, "combination %d comes out near %s (got %s)" % [i, expected[i], share])
+	return true
+
+
+func test_same_breeding_seed_gives_same_child() -> bool:
+	var x := Genome.parse("0a0b0c1d1e2f")
+	var y := Genome.parse("0g0h1i2a2b")
+	var all_ok := true
+	var children := {}
+	for seed_value in 200:
+		var child := Breeding.child_genome(x, y, seed_value)
+		if child.to_text() != Breeding.child_genome(x, y, seed_value).to_text():
+			all_ok = false
+		children[child.to_text()] = true
+	check(all_ok, "the same seed gives the same child")
+	check(children.size() > 1, "other seeds give other children")
+	return true
+
+
+const SHOP_RARITY_PATH := "res://data/rarities/shop.tres"
+
+
+func genes_of_grade(genome: Genome, grade: int) -> int:
+	var text := genome.to_text()
+	var count := 0
+	for i in range(0, text.length(), 2):
+		if int(text[i]) == grade:
+			count += 1
+	return count
+
+
+func test_gene_count_probabilities_follow_the_spreadsheet() -> bool:
+	var rarity := load(SHOP_RARITY_PATH) as EggRarity
+	# Values of the spreadsheet tab "Gerador de Ovo" (K4:M13) with the shop rarity.
+	var expected := [
+		{0: 0.004, 1: 0.054, 2: 0.242, 3: 0.399, 4: 0.242, 5: 0.054, 6: 0.004, 7: 0.0},
+		{0: 0.054, 1: 0.243, 2: 0.401, 3: 0.243, 4: 0.054, 5: 0.004, 6: 0.0},
+		{0: 1.0, 1: 0.0},
+	]
+	for grade in 3:
+		var probabilities := EggGenerator.count_probabilities(rarity, grade)
+		check(probabilities.size() == 10, "grade %d has probabilities for 0 to 9 genes" % grade)
+		var total := 0.0
+		for p: float in probabilities:
+			total += p
+		check(is_equal_approx(total, 1.0), "grade %d probabilities sum to 100%%" % grade)
+		for n: int in expected[grade]:
+			check(absf(probabilities[n] - expected[grade][n]) < 0.001,
+				"grade %d, %d genes: %s (got %s)" % [grade, n, expected[grade][n], probabilities[n]])
+	return true
+
+
+func test_egg_generator_gene_counts_follow_the_rarity() -> bool:
+	var rarity := load(SHOP_RARITY_PATH) as EggRarity
+	var rolls := 5000
+	for grade in 3:
+		var counts: Array[int] = []
+		counts.resize(10)
+		counts.fill(0)
+		for seed_value in rolls:
+			counts[genes_of_grade(EggGenerator.generate(rarity, seed_value), grade)] += 1
+		var probabilities := EggGenerator.count_probabilities(rarity, grade)
+		var all_ok := true
+		for n in 10:
+			if absf(counts[n] / float(rolls) - probabilities[n]) > 0.02:
+				all_ok = false
+		check(all_ok, "grade %d gene counts follow the rarity curve (got %s)" % [grade, counts])
+	return true
+
+
+func test_egg_generator_letters_do_not_repeat_in_a_grade() -> bool:
+	# Mean 4.5 with a small deviation: always 9 genes in each grade.
+	var rarity := EggRarity.new()
+	rarity.means = [4.5, 4.5, 4.5]
+	rarity.deviations = [0.1, 0.1, 0.1]
+	var all_ok := true
+	for seed_value in 100:
+		if EggGenerator.generate(rarity, seed_value).size() != 27:
+			all_ok = false
+	check(all_ok, "9 genes in each grade use the 9 letters: 27 genes, no letter repeats")
+	return true
+
+
+func test_same_egg_generator_seed_gives_same_genome() -> bool:
+	var rarity := load(SHOP_RARITY_PATH) as EggRarity
+	var all_ok := true
+	var genomes := {}
+	for seed_value in 200:
+		var text := EggGenerator.generate(rarity, seed_value).to_text()
+		if text != EggGenerator.generate(rarity, seed_value).to_text():
+			all_ok = false
+		genomes[text] = true
+	check(all_ok, "the same seed gives the same genome")
+	check(genomes.size() > 100, "other seeds give other genomes")
 	return true
 
 
