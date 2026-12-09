@@ -233,7 +233,7 @@ func action_name(action: int) -> String:
 
 
 ## Big tournament card: the final table and the log of each fight of the player's monster,
-## with the 2 kinds of disobedience (vault/Fluxo de telas.md, vault/Batalha.md).
+## with the 2 kinds of disobedience (vault/Fluxo de telas.md, vault/llm/Batalha.md).
 ## A report read from the save has floats, not ints.
 func add_tournament_card(result: Dictionary) -> void:
 	var monster := game.monster_of(int(result["monster"]))
@@ -442,7 +442,7 @@ func on_cast_word(egg_id: int, word: String) -> void:
 		show_cast_word(egg_id)
 
 
-## 1 adjustment per week and the result of the last week (vault/Personalidade.md).
+## 1 adjustment per week and the result of the last week (vault/llm/Personalidade.md).
 func show_incubation() -> void:
 	clear_content()
 	add_label("Incubação", 28)
@@ -732,7 +732,7 @@ func on_rename_in_sheet(monster_id: int, new_name: String) -> void:
 	draw_sheet(monster_id)
 
 
-# --- Word notebook (vault/Palavra.md, Caderno de palavras) ---
+# --- Word notebook (vault/llm/Palavra.md, Caderno de palavras) ---
 
 func show_words() -> void:
 	clear_content()
@@ -759,7 +759,7 @@ func show_words() -> void:
 	field.grab_focus()
 
 
-# --- Calendar and entry (vault/Fluxo de telas.md, vault/Batalha.md) ---
+# --- Calendar and entry (vault/Fluxo de telas.md, vault/llm/Batalha.md) ---
 
 func show_calendar() -> void:
 	clear_content()
@@ -783,7 +783,7 @@ func show_calendar() -> void:
 
 
 ## Breed and types of the 3 opponents, stat range, monster, strategy and fee. The stats of each
-## opponent stay hidden (vault/Batalha.md, Oponentes). monster_id, when in the ranch, is the
+## opponent stay hidden (vault/llm/Batalha.md, Oponentes). monster_id, when in the ranch, is the
 ## monster the picker shows first (a pending item gives it).
 func show_entry(edition_week: int, level_index: int, monster_id := 0) -> void:
 	var edition := game.edition_of(edition_week, level_index)
@@ -828,7 +828,7 @@ func show_entry(edition_week: int, level_index: int, monster_id := 0) -> void:
 		content.add_child(obedience_box)
 		add_obedience(game.monsters[first], obedience_box)
 		var strategy := add_options(STRATEGY_NAMES, game.monsters[first].last_strategy, content)
-		# The last strategy of the monster is the suggestion (vault/Batalha.md, Estratégia).
+		# The last strategy of the monster is the suggestion (vault/llm/Batalha.md, Estratégia).
 		picker.item_selected.connect(func(index: int) -> void:
 			strategy.selected = game.monsters[index].last_strategy
 			for child in obedience_box.get_children():
@@ -847,7 +847,7 @@ func on_entry_command(result: String, edition_week: int, level_index: int) -> vo
 	show_entry(edition_week, level_index)
 
 
-# --- Breeding (vault/Procriação.md) ---
+# --- Breeding (vault/llm/Procriação.md) ---
 
 ## The possible pairs, with the letters of the 2 parents side by side and the aspects.
 ## A blocked pair shows the reason; a free pair has "Conceber nesta semana".
@@ -896,7 +896,7 @@ func on_breeding_command(result: String) -> void:
 	show_breeding()
 
 
-# --- Save (vault/Save.md) ---
+# --- Save (vault/llm/Save.md) ---
 
 func start_new_game() -> void:
 	# The game seed is rolled with no choice by the player.
@@ -1056,7 +1056,7 @@ func show_memorial() -> void:
 
 # --- Slots and sale ---
 
-## Buy the next slot, and sell monsters to free a slot (vault/Progressão.md, Rancho and Venda).
+## Buy the next slot, and sell monsters to free a slot (vault/llm/Progressão.md, Rancho and Venda).
 func show_slots() -> void:
 	clear_content()
 	add_label(SCREENS["slots"], 28)

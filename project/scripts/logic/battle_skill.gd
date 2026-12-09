@@ -1,4 +1,4 @@
-## Design data for one battle skill of a breed. Values come from vault/Raças.md.
+## Design data for one battle skill of a breed. Values come from vault/llm/Raças.md.
 class_name BattleSkill
 extends Resource
 

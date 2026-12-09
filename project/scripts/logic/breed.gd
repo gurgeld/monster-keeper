@@ -1,4 +1,4 @@
-## Design data for a breed. Values come from vault/Raças.md.
+## Design data for a breed. Values come from vault/llm/Raças.md.
 ## Arrays follow the order of Monster.Stat.
 class_name Breed
 extends Resource

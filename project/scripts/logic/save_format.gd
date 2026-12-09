@@ -1,4 +1,4 @@
-## The save file as text: version check, migration and validation (vault/Save.md).
+## The save file as text: version check, migration and validation (vault/llm/Save.md).
 ## It does not touch files, so it is testable with no disk and no UI.
 class_name SaveFormat
 extends RefCounted
@@ -62,7 +62,7 @@ static func _result(status: Status, data: Dictionary, from_version: int, error: 
 
 
 ## Godot's JSON keeps only 16 digits of a float, so a float can change after a load.
-## The save keeps the 64 bits of each float as text instead (vault/Save.md).
+## The save keeps the 64 bits of each float as text instead (vault/llm/Save.md).
 static func floats_to_text(values: Array[float]) -> Array[String]:
 	var bytes := PackedByteArray()
 	bytes.resize(8)

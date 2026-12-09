@@ -1,4 +1,4 @@
-## The effect of a word on growth rates (vault/Palavra.md).
+## The effect of a word on growth rates (vault/llm/Palavra.md).
 class_name WordEffect
 extends RefCounted
 
@@ -15,7 +15,7 @@ var plus_stat: int
 var plus_points: int
 var minus_stat: int
 var minus_points: int
-## Multiplies both sides of the effect: wear ^ (previous uses) (vault/Palavra.md, Desgaste).
+## Multiplies both sides of the effect: wear ^ (previous uses) (vault/llm/Palavra.md, Desgaste).
 var strength := 1.0
 
 

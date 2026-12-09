@@ -20,29 +20,29 @@ var money: int
 var slots: int
 ## The next fixed ID for a monster or an egg.
 var next_entity_id := 1
-## Eggs the player can buy. A bought egg leaves this list (vault/Economia.md).
+## Eggs the player can buy. A bought egg leaves this list (vault/llm/Economia.md).
 var shop: Array[Egg] = []
 ## The week in which the shop changes its eggs.
 var shop_refresh_week: int
-## Stored eggs: no limit, no time limit, no slot (vault/Ovo.md).
+## Stored eggs: no limit, no time limit, no slot (vault/llm/Ovo.md).
 var eggs: Array[Egg] = []
-## Eggs in incubation. Each one uses a slot until it hatches (vault/Ovo.md).
+## Eggs in incubation. Each one uses a slot until it hatches (vault/llm/Ovo.md).
 var incubations: Array[Incubation] = []
 ## Living monsters. Each one uses a slot.
 var monsters: Array[Monster] = []
-## Word notebook: normalized word -> number of uses (vault/Palavra.md, vault/Save.md).
+## Word notebook: normalized word -> number of uses (vault/llm/Palavra.md, vault/llm/Save.md).
 var notebook: Dictionary[String, int] = {}
 ## The next tournament editions, in order of week and level. Only the weeks the Calendar shows
-## (vault/Save.md). Each edition: {"week", "level", "breed": predominant breed ID, "third_breed"}.
+## (vault/llm/Save.md). Each edition: {"week", "level", "breed": predominant breed ID, "third_breed"}.
 var calendar: Array[Dictionary] = []
 ## Tournament entries: {"week", "level", "monster": ID, "strategy": Battle.Strategy, "fee": money paid}.
-## 1 monster per edition, and 1 edition per monster per week (vault/Batalha.md, Inscrição).
+## 1 monster per edition, and 1 edition per monster per week (vault/llm/Batalha.md, Inscrição).
 var entries: Array[Dictionary] = []
 ## Records of the dead monsters, oldest first: {"id", "name", "breed" (ID), "stats", "wins",
 ## "titles"}. A record has no effect on the game (vault/Treino semanal.md, Tempo de vida).
 var memorial: Array[Dictionary] = []
 ## Conceptions marked for the week to play: {"mother": ID, "father": ID}. The week runs them,
-## then the list is empty (vault/Procriação.md).
+## then the list is empty (vault/llm/Procriação.md).
 var conceptions: Array[Dictionary] = []
 
 
@@ -270,7 +270,7 @@ func next_slot_price() -> int:
 	return rules.slot_prices[index] if index < rules.slot_prices.size() else -1
 
 
-## Buys 1 slot. It does not use an action or a week (vault/Progressão.md, Rancho).
+## Buys 1 slot. It does not use an action or a week (vault/llm/Progressão.md, Rancho).
 ## Returns "" on success, or the reason for the refusal.
 func buy_slot() -> String:
 	var price := next_slot_price()
@@ -283,7 +283,7 @@ func buy_slot() -> String:
 	return ""
 
 
-## The sale price depends only on the level, and the old phase halves it (vault/Economia.md, Venda).
+## The sale price depends only on the level, and the old phase halves it (vault/llm/Economia.md, Venda).
 func monster_sale_price(monster: Monster) -> int:
 	var price := rules.tournament_levels[monster.level].monster_sale_price
 	if rules.phase_of(monster.age) == rules.phase_last_weeks.size():
@@ -292,20 +292,20 @@ func monster_sale_price(monster: Monster) -> int:
 
 
 ## Sells a living monster for the price of its level. The monster leaves the ranch and does not go
-## to the memorial; its entries are cancelled and the fees go back (vault/Progressão.md, Venda).
+## to the memorial; its entries are cancelled and the fees go back (vault/llm/Progressão.md, Venda).
 ## Returns "" on success, or the reason for the refusal.
 func sell_monster(monster_id: int) -> String:
 	var monster := monster_of(monster_id)
 	if monster == null:
 		return "Este monstro não está no rancho."
-	# The free egg must not become a source of money (vault/Progressão.md, Venda).
+	# The free egg must not become a source of money (vault/llm/Progressão.md, Venda).
 	if monsters.size() == 1 and eggs.is_empty() and incubations.is_empty():
 		return "Você não pode vender o último monstro quando não tem ovo."
 	money += monster_sale_price(monster)
 	monsters.erase(monster)
 	cancel_entries_of(monster_id)
 	# A marked conception needs both parents. An egg already conceived keeps its copy of the
-	# father; the egg of a sold mother is lost with her (vault/Procriação.md).
+	# father; the egg of a sold mother is lost with her (vault/llm/Procriação.md).
 	conceptions.erase(_conception_of(monster_id))
 	return ""
 
@@ -337,11 +337,11 @@ func start_incubation(egg_id: int, word: String) -> String:
 	incubation.word = WordEffect.normalize(word)
 	incubation.temperature = rules.incubation_start_temperature
 	incubation.humidity = rules.incubation_start_humidity
-	# Each use multiplies the strength for the next eggs by the wear (vault/Palavra.md, Desgaste).
+	# Each use multiplies the strength for the next eggs by the wear (vault/llm/Palavra.md, Desgaste).
 	var uses: int = notebook.get(incubation.word, 0)
 	incubation.word_strength = pow(rules.word_wear, uses)
 	notebook[incubation.word] = uses + 1
-	# The egg seed rolls the first music (vault/Personalidade.md, Tempo e ajustes).
+	# The egg seed rolls the first music (vault/llm/Personalidade.md, Tempo e ajustes).
 	var rng := RandomNumberGenerator.new()
 	rng.seed = event_seed(game_seed, 0, egg_id, "incubation_music")
 	incubation.music = rng.randi_range(0, rules.incubation_music_count() - 1)
@@ -373,7 +373,7 @@ func study_refusal(word: String) -> String:
 
 
 ## Pays to learn the effect of a word. The study is not a use, and the week does not pass
-## (vault/Palavra.md, Estudo de palavras). Returns "" on success, or the reason for the refusal.
+## (vault/llm/Palavra.md, Estudo de palavras). Returns "" on success, or the reason for the refusal.
 func study_word(word: String) -> String:
 	var refusal := study_refusal(word)
 	if refusal != "":
@@ -448,7 +448,7 @@ func entry_of(edition_week: int, level: int) -> Dictionary:
 
 
 ## The stats of an opponent: the breed base plus its rates × the training weeks, with the training
-## divided equally (vault/Batalha.md, Oponentes). No alleles and no word.
+## divided equally (vault/llm/Batalha.md, Oponentes). No alleles and no word.
 func opponent_stats(breed: Breed, training_weeks: int) -> Array[int]:
 	var stats: Array[int] = []
 	for i in Monster.STAT_COUNT:
@@ -530,7 +530,7 @@ func cancel_entries_of(monster_id: int) -> int:
 
 
 ## Returns "" if this pair can conceive in the week to play, or the reason it cannot
-## (vault/Procriação.md). The mark of this same pair does not block it.
+## (vault/llm/Procriação.md). The mark of this same pair does not block it.
 func conception_refusal(mother_id: int, father_id: int) -> String:
 	var mother := monster_of(mother_id)
 	var father := monster_of(father_id)
@@ -718,7 +718,7 @@ func obedience(monster: Monster) -> int:
 
 
 ## True when the obedience is below the skip threshold: in a fight, the monster can skip its action
-## (vault/Batalha.md, Estratégia e obediência).
+## (vault/llm/Batalha.md, Estratégia e obediência).
 func may_skip_orders(monster: Monster) -> bool:
 	return obedience(monster) < rules.battle_rules.skip_threshold
 
@@ -734,7 +734,7 @@ func _run_tournaments() -> Array[Dictionary]:
 	return results
 
 
-## 4 monsters, everyone against everyone, 1 point per win (vault/Batalha.md, Torneio).
+## 4 monsters, everyone against everyone, 1 point per win (vault/llm/Batalha.md, Torneio).
 ## The 3 fights of the player use the state of the start of the tournament; fatigue, stress,
 ## prizes and the level change come at the end.
 func _run_tournament(entry: Dictionary, monster: Monster) -> Dictionary:
@@ -790,7 +790,7 @@ func _run_tournament(entry: Dictionary, monster: Monster) -> Dictionary:
 	if place == 0:
 		prize = level_data.champion_prize
 		monster.titles += 1
-		# Only at its current level: the prize egg and the next level (vault/Batalha.md, Prêmio).
+		# Only at its current level: the prize egg and the next level (vault/llm/Batalha.md, Prêmio).
 		if level == monster.level:
 			egg_id = _give_prize_egg(monster, level_data)
 			if monster.level < rules.tournament_levels.size() - 1:
@@ -874,7 +874,7 @@ func _process_death(monster: Monster) -> Dictionary:
 
 ## Runs the marked conceptions. The conception always works. It fixes the egg: its ID (so its
 ## seed) and a copy of the parents, so a later death or sale of a parent does not change it
-## (vault/Procriação.md). Returns [{"mother", "father", "egg"}] (IDs).
+## (vault/llm/Procriação.md). Returns [{"mother", "father", "egg"}] (IDs).
 func _run_conceptions() -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
 	for conception in conceptions:
@@ -925,7 +925,7 @@ func word_effect_of(monster: Monster) -> WordEffect:
 
 
 ## The 2 aspects that a music leads to. The game seed rolls this link once per game.
-## The player does not see it (vault/Personalidade.md, Balança): only for tests and logic.
+## The player does not see it (vault/llm/Personalidade.md, Balança): only for tests and logic.
 func music_pair(music: int) -> Array[Aspect]:
 	var order: Array[int] = []
 	for i in rules.incubation_music_count():
@@ -955,7 +955,7 @@ func _advance_incubations() -> Array[int]:
 		incubation.adjusted = false
 		var result := _incubation_result(incubation)
 		if incubation.weeks_done < rules.incubation_weeks:
-			# Weeks 1 to 3 are tests: they only show the result (vault/Personalidade.md).
+			# Weeks 1 to 3 are tests: they only show the result (vault/llm/Personalidade.md).
 			incubation.last_result = result
 			continue
 		incubations.erase(incubation)
@@ -978,7 +978,7 @@ func _incubation_result(incubation: Incubation) -> String:
 
 ## The egg profile: the center of the zone of each side of the pair. Each zone is the center and the
 ## cells up to the zone radius, so centers at distance 2 × radius + 1 or more never share a cell
-## (vault/Personalidade.md, Perfil do ovo).
+## (vault/llm/Personalidade.md, Perfil do ovo).
 func _egg_profile(egg_id: int) -> Array[Vector2i]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = event_seed(game_seed, 0, egg_id, "incubation_profile")
@@ -1057,7 +1057,7 @@ func _refresh_shop() -> void:
 
 
 ## Drops the past editions and adds the editions of the next weeks. An edition happens in each
-## week that is a multiple of the level interval (vault/Batalha.md, Calendário). Its seed rolls
+## week that is a multiple of the level interval (vault/llm/Batalha.md, Calendário). Its seed rolls
 ## the predominant breed and the third opponent.
 func _refresh_calendar() -> void:
 	calendar.assign(calendar.filter(func(edition: Dictionary) -> bool: return edition["week"] >= week))
@@ -1076,7 +1076,7 @@ func _refresh_calendar() -> void:
 			})
 
 
-## No monster, no egg, and less money than the cheapest egg in the shop (vault/Economia.md).
+## No monster, no egg, and less money than the cheapest egg in the shop (vault/llm/Economia.md).
 ## An egg in incubation counts as an egg. An empty shop uses the lowest price an egg can have.
 func _free_egg_is_due() -> bool:
 	if not eggs.is_empty() or not monsters.is_empty() or not incubations.is_empty():

@@ -1,5 +1,5 @@
-## Design data for a tournament level (vault/Batalha.md, Torneio; vault/Economia.md, Torneios;
-## vault/Procriação.md, Limite da linhagem). The index in GameRules.tournament_levels is the level
+## Design data for a tournament level (vault/llm/Batalha.md, Torneio; vault/llm/Economia.md, Torneios;
+## vault/llm/Procriação.md, Limite da linhagem). The index in GameRules.tournament_levels is the level
 ## of a monster: 0 Regional, 1 Nacional, 2 Mundial.
 class_name TournamentLevel
 extends Resource
@@ -17,5 +17,5 @@ extends Resource
 ## Fictitious parent alleles of the prize egg: breed base × (1 + a factor in this range).
 @export var egg_allele_min: float = -0.1
 @export var egg_allele_max: float = 0.1
-## Sale price of a monster of this level (vault/Economia.md, Venda).
+## Sale price of a monster of this level (vault/llm/Economia.md, Venda).
 @export var monster_sale_price: int = 100

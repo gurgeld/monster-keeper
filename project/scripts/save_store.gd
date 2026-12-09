@@ -1,4 +1,4 @@
-## The save files on disk: the only part of the game that writes them (vault/Save.md).
+## The save files on disk: the only part of the game that writes them (vault/llm/Save.md).
 ## On the web, user:// is in the browser's IndexedDB (vault/Exportação web.md).
 class_name SaveStore
 extends RefCounted

@@ -1,4 +1,4 @@
-## Design data for a personality aspect. Values come from vault/Personalidade.md
+## Design data for a personality aspect. Values come from vault/llm/Personalidade.md
 ## and vault/Atributos de estado.md. An effect of 0 means "no effect".
 class_name Aspect
 extends Resource
@@ -8,7 +8,7 @@ extends Resource
 @export var name: String = ""
 ## ID of the opposite aspect, or "" when it has none.
 @export var opposite_id: String = ""
-## Short texts the monster sheet shows (vault/Personalidade.md, Lista de aspectos).
+## Short texts the monster sheet shows (vault/llm/Personalidade.md, Lista de aspectos).
 @export var benefit: String = ""
 @export var cost: String = ""
 ## Color the incubation shows for this aspect.

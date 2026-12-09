@@ -1,14 +1,33 @@
 {
   "extraKnownMarketplaces": {
     "awesome-gamedev-agent-skills": {
-      "source": { "source": "github", "repo": "gamedev-skills/awesome-gamedev-agent-skills" }
+      "source": {
+        "source": "github",
+        "repo": "gamedev-skills/awesome-gamedev-agent-skills"
+      }
     },
     "claude-plugins-official": {
-      "source": { "source": "github", "repo": "anthropics/claude-plugins-official" }
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-official"
+      }
     }
   },
   "enabledPlugins": {
     "godot@awesome-gamedev-agent-skills": true,
     "mattpocock-skills@claude-plugins-official": true
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-vault-human.js\""
+          }
+        ]
+      }
+    ]
   }
 }

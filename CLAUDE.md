@@ -79,17 +79,19 @@ O dono do projeto é o Daniel, que tem experiência em engenharia de dados mas *
 ```
 project/   código do jogo (projeto Godot)
 vault/     vault do Obsidian: documentação e design
+  human/   notas escritas pelo Daniel (a LLM só lê)
+  llm/     notas escritas pela LLM
 etc/       todo o restante (assets brutos, referências, scripts auxiliares, exports)
 docs/agents/  configuração das skills de engenharia (issue tracker, labels, domínio)
 ```
 
-- Código vai **somente** em `project/`. Documentação vai em `vault/`. Qualquer outra coisa vai em `etc/`.
+- Código vai **somente** em `project/`. Documentação vai em `vault/llm/`. Qualquer outra coisa vai em `etc/`.
 - Não crie arquivos na raiz do repositório além do `CLAUDE.md` e de arquivos de configuração do git.
 - `docs/agents/` é exceção: as skills de engenharia esperam a configuração nesse caminho.
 
 ## Design do jogo
 
-A fonte de verdade do design está em `vault/`. Antes de implementar qualquer mecânica, leia a nota correspondente. Se a nota não existir ou estiver ambígua, pergunte ao Daniel e registre a decisão no vault antes de codar.
+A fonte de verdade do design está em `vault/`. Antes de implementar qualquer mecânica, leia as notas correspondentes em `vault/human/` e `vault/llm/`. Se as duas pastas disserem coisas diferentes, `vault/human/` vence: avise o Daniel do conflito. Se a nota não existir ou estiver ambígua, pergunte ao Daniel e registre a decisão em `vault/llm/` antes de codar.
 
 Resumo do loop: criar monstro → treinar e cuidar → competir e explorar → criar novos monstros para progredir. Pilares de design (detalhes no vault):
 
@@ -121,6 +123,8 @@ Mecânicas com aleatoriedade (rolagem de ovo, efeito de palavra, mutação, hera
 
 ## Documentação (`vault/`)
 
+- `vault/human/`: o Daniel escreve estas notas. **Nunca crie, edite, mova nem apague arquivos em `vault/human/`.** Você só pode ler.
+- `vault/llm/`: escreva aqui todas as notas que você criar ou mudar.
 - Notas em Markdown, uma ideia por nota, com `[[wikilinks]]` entre notas relacionadas.
 - Nome de arquivo e título em português.
 - Quando uma decisão de design mudar, atualize a nota existente em vez de criar uma duplicada, e registre brevemente o motivo da mudança.

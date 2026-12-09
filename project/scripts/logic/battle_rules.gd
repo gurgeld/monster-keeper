@@ -1,6 +1,6 @@
 ## Battle constants. The values live only in data/battle_rules.tres.
-## They come from vault/Batalha.md ("Números da luta", "Estratégia e
-## obediência") and vault/Raças.md (type multipliers).
+## They come from vault/llm/Batalha.md ("Números da luta", "Estratégia e
+## obediência") and vault/llm/Raças.md (type multipliers).
 class_name BattleRules
 extends Resource
 
