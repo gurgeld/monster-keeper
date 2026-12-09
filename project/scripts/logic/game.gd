@@ -1,7 +1,6 @@
 ## One play session with dragons (spec #65). The game has no end.
 ## The UI only calls commands and reads the state.
-## For now dragons only rest: training, tournaments, breeding, the Encantamento and the end of
-## life come back in later tickets.
+## Tournaments, breeding, the Encantamento and the end of life come back in later tickets.
 class_name Game
 extends RefCounted
 
