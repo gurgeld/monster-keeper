@@ -1,93 +1,102 @@
 # Atributos de estado
 
-Variáveis que mudam durante a vida do monstro e afetam o resultado de treinos e batalhas. Não são [[Stats]]. Parte de [[Visão geral]].
+Variáveis que mudam durante a vida do dragão e afetam o ganho do treino. Não são [[Stats]]. Parte de [[Visão geral]].
 
-## Decidido
+Decidido no mapa do redesign (ticket "Atributos de estado: como Fadiga, Tensão, Motivação e Fome mudam"). Os números são iniciais, para ajustar no balanceamento.
 
-Esta versão tem **3 atributos de estado**. Outro atributo só entra com uma nova decisão.
+**Mudança (redesign com dragões):** antes havia Fadiga, Estresse e Obediência, e os aspectos de [[Personalidade]] mudavam as regras. Agora há 4 atributos: Fadiga, Tensão, Motivação e Fome. A Tensão substitui o Estresse. A Obediência saiu com a decisão de que a luta não usa os atributos de estado (ver [[Batalha]]). Os aspectos saíram do jogo.
 
-| Atributo | Situação |
-|---|---|
-| **Fadiga** | Definida em [[Treino semanal]]. |
-| **Estresse** | Definido abaixo. |
-| **Obediência** | Definida abaixo. É calculada na hora, sem valor guardado. |
+## Resumo
 
-Os aspectos de [[Personalidade]] mudam como esses atributos sobem e descem.
-
-*Mudança (ticket "Satisfação"):* antes eram 4 atributos. A **satisfação** saiu desta versão. Sem regras próprias, ela seria o estresse invertido. As alternativas (variedade de treino ou gostos do monstro) trazem mais um valor para controlar, e o ciclo completo funciona sem ele. Se o protótipo jogável mostrar que uma rotina serve para todos os monstros (ver [[Treino semanal]]), os gostos do monstro voltam como nova decisão.
-
-**Por quê uma lista fechada:** cada atributo precisa de regras para subir e descer e de um efeito no jogo.
-
-**Por quê "atributo de estado" e não "estado mental":** a fadiga também é física.
-
-## Estresse
-
-Decidido no mapa de design (ticket "Estresse"). Números iniciais, para ajustar no balanceamento.
-
-- Vai de **0 a 100**. O monstro nasce com 0 e não herda nada dos pais. Fica preso entre 0 e 100.
-- É a **pressão acumulada**: sobe e desce devagar. A [[Treino semanal|fadiga]] é o cansaço desta semana; o estresse é o que o jogador pagou nas últimas semanas.
-- **O que muda o estresse:**
-
-| Evento | Mudança |
-|---|---|
-| Treinar com fadiga **antes do treino** de 60 ou mais | +10 |
-| Treinar com fadiga abaixo de 60 | 0 |
-| Descansar | −10 |
-| Perder uma luta | +15 |
-| Ganhar uma luta | −10 |
-
-- **Aspectos:** o aspecto muda a velocidade de **cada** mudança, de qualquer fonte (treino, descanso, derrota, vitória). A mudança é multiplicada por (1 + soma dos efeitos), como no treino. Ver [[Personalidade]].
-
-| Aspecto | Efeito no que sobe | Efeito no que desce |
-|---|---|---|
-| Calmo | −50% | nenhum |
-| Ansioso | +50% | nenhum |
-| Sensível | +50% | +50% |
-
-  O resultado é arredondado ao inteiro mais próximo (0,5 sobe). Ex.: Calmo perde uma luta: +8. Sensível perde: +23.
-- **No torneio:** cada luta conta, mas o jogo aplica a soma só no fim do torneio. As 3 lutas usam o mesmo estresse inicial. O resultado vai de −30 (3 vitórias) a +45 (3 derrotas), antes dos aspectos. Ver [[Batalha]], seção "Torneio".
-- **Efeito do estresse: só reduz a obediência.** Não muda o treino (a fadiga já faz isso) nem dano ou acerto. Ver a seção "Obediência".
-- Em 100 não há efeito extra: sem doença e sem recusa de treino.
-
-**Por quê:** dois ponteiros com ritmos diferentes dão ao jogador uma segunda decisão (descansar mesmo sem fadiga alta). Limitar o efeito à obediência evita um segundo sistema igual à fadiga e liga o custo do excesso de treino à parte da luta que é do monstro. Derrota pesa mais que vitória para criar o ciclo "perdeu, estressou, desobedece, perde" que o descanso desfaz.
-
-**Por quê aplicar no fim do torneio:** o estresse é pressão lenta. Uma sequência de derrotas fica entre torneios, não dentro de um torneio. O jogador ainda paga por inscrever um monstro fraco: +45 pede cerca de 5 semanas de descanso.
-
-**Fora de escopo:** doença, frustração, recusa de treino por estresse, efeito do estresse no ganho do treino.
-
-## Obediência
-
-Decidido no mapa de design (ticket "Estratégia antes da luta e obediência"). Números iniciais, para ajustar no balanceamento. O efeito na luta está em [[Batalha]], seção "Estratégia e obediência".
-
-O jogo calcula a obediência na hora, sem guardar o valor. O resultado vai de 0 a 100 e é arredondado.
-
-```
-Obediência = 40
-           + Inteligência ÷ 5 (no máximo +40)
-           − 10 se o monstro está na fase jovem
-           + 15 se é Leal, − 15 se é Rebelde
-           − estresse ÷ 4
-           − (fadiga − 60) ÷ 2, só com fadiga acima de 60
-```
-
-- **No torneio:** as 3 lutas usam o mesmo valor, calculado com o estado inicial. Ver [[Batalha]], seção "Torneio".
-- **O que o jogador vê:** o número, as partes da conta e um aviso abaixo de 50. O aviso diz que o monstro pode parar durante a luta. Exemplo: "Obediência 32: Inteligência +4, estresse −12".
-
-Monstro no auge, sem aspecto de obediência e com fadiga até 60:
-
-| Raça e Inteligência | Sem estresse | Estresse 50 | Estresse 100 |
+| Atributo | Faixa | O que muda o valor | Efeito |
 |---|---|---|---|
-| Tatuço, Int 20 (sem treino) | 44, pula 3% | 32, pula 9% | 19, pula 15,5% |
-| Vulpi, Int 40 (sem treino) | 48, pula 1% | 36, pula 7% | 23, pula 13,5% |
-| Runoxa, Int 85 (sem treino) | 57, não pula | 45, pula 2,5% | 32, pula 9% |
-| Tatuço, Int 125 (com treino) | 65, não pula | 52, não pula | 40, pula 5% |
-| Vulpi, Int 175 (com treino) | 75, não pula | 62, não pula | 50, não pula |
-| Runoxa, Int 295 (com treino) | 80, não pula | 68, não pula | 55, não pula |
+| Fadiga | 0 a 100 | treino, torneio, descanso | ganho do treino de 0 até −40% |
+| Tensão | 0 a 100 | treino ou torneio com Fadiga alta, descanso longo | ganho do treino de 0 até −50% |
+| Motivação | −100 a +100 | vitórias e derrotas | ganho do treino de −33% até +33% |
+| Fome | −100 a +100 | dieta | ganho do treino de +33% até −33% |
 
-**Por quê calculada na hora:** o jogador sobe a obediência com decisões que já existem: treinar Inteligência e descansar. Um valor acumulado subiria sozinho, sem decisão do jogador, e seria mais um número para controlar.
+A fórmula do efeito está em [[Treino semanal]], seção "Ganho do treino".
 
-**Por quê a fadiga entra na obediência:** o jogador vê um só número antes de lutar. A alternativa era uma chance própria de pular a ação por fadiga.
+- Os 4 valores são **inteiros**. O jogo prende cada valor na faixa dele.
+- No nascimento, os 4 valores são **0**. O dragão não herda nada dos pais.
+- **Nos extremos, nada acontece**: não há doença, fuga nem recusa de treino. O castigo é só o efeito no ganho do treino. Com Fadiga e Tensão em 100, o ganho cai para 10%.
 
-**Por quê a Inteligência pesa assim:** quem não treina Inteligência paga pelo estresse, e quem treina fica quase protegido. Isso dá uma razão para gastar semanas com esse stat.
+**Por quê nada nos extremos:** o efeito no treino já castiga o excesso. A doença pode voltar como uma decisão nova, se o [[Protótipo jogável]] mostrar que o jogador ignora a Fadiga. Esta decisão tira do redesign o pilar antigo "excesso sem descanso gera doença, estresse e frustração".
 
-**Risco a testar:** a Inteligência quase não muda a luta de Tatuço e Vulpi quando o monstro já obedece. Com +30% e sem estresse, as vitórias no espelho ficam em 51%. Com estresse 100, o Tatuço sobe para 60%, e o Vulpi fica em 51%. Ela não recebe outros efeitos agora. O protótipo jogável deve verificar se o jogador treina esse stat.
+## Descanso seguido
+
+O descanso tira mais Fadiga e Tensão quando o dragão descansa várias semanas **seguidas**. O jogo conta as semanas seguidas de descanso. Qualquer outra ação zera a contagem.
+
+| Semana seguida de descanso | 1ª | 2ª | 3ª | 4ª e depois |
+|---|---|---|---|---|
+| Fadiga | −10 | −20 | −30 | −30 |
+| Tensão | 0 | −5 | −10 | −10 |
+
+**Por quê:** um descanso curto quase não alivia. O jogador precisa planejar descansos longos.
+
+## Fadiga
+
+O cansaço desta semana. Ela sobe e desce rápido.
+
+- **Treino:** +15.
+- **Torneio:** +15, uma vez por torneio, no fim do torneio.
+- **Procriação:** 0.
+- **Descanso:** ver "Descanso seguido".
+
+Exemplo de descanso a partir de 100: 100 → 90 → 70 → 40 → 10 → 0.
+
+## Tensão
+
+A pressão acumulada. Ela sobe e desce devagar.
+
+- **Treino ou torneio com Fadiga de 61 ou mais** antes da ação: +5.
+- As lutas não mudam a Tensão. A Motivação faz esse papel.
+- **Descanso:** ver "Descanso seguido". Um só descanso não baixa a Tensão.
+
+**Consequência esperada:** se o jogador alterna 1 treino e 1 descanso, a Fadiga sobe +5 a cada 2 semanas. Depois de cerca de 24 semanas, ela passa de 60. A partir daí, a Tensão sobe e não desce. Só 2 ou mais descansos seguidos baixam a Tensão. É a pressão que obriga o jogador a dar descansos longos.
+
+## Motivação
+
+O ânimo do dragão. Só as lutas mudam o valor.
+
+```
+vitória: +ROUND(10 × (1 + |Motivação| ÷ 100))
+derrota: −ROUND(10 × (1 + |Motivação| ÷ 100))
+empate:  0
+```
+
+- O valor muda devagar perto de 0 e mais rápido perto de +100 ou −100. Exemplos: com 0, uma derrota tira 10. Com 80, uma derrota tira 18. Com −80, uma vitória dá 18.
+- Cada luta conta, mas o jogo aplica a soma só no fim do torneio. As lutas do torneio usam a Motivação do início.
+- A Motivação **não volta a 0** sozinha com o tempo.
+
+**Por quê:** a luta afeta o treino sem que os atributos de estado entrem na luta. Um dragão muito motivado tem mais a perder.
+
+## Fome
+
+Fome positiva = com fome (o ganho cai). Fome negativa = bem alimentado (o ganho sobe).
+
+Cada dragão tem uma **dieta**. A dieta é uma configuração na ficha do dragão, não uma ação da semana.
+
+| Dieta | Alvo da Fome | Custo semanal |
+|---|---|---|
+| Pouca | +50 | baixo |
+| Normal | 0 | médio |
+| Farta | −50 | alto |
+
+- A cada semana, a Fome anda **10 pontos** em direção ao alvo da dieta. O treino e as lutas não mudam a Fome.
+- Um dragão novo começa com a dieta **normal**.
+- O custo sobe com o nível da dieta. Os valores ficam em [[Economia]].
+
+**Por quê dieta e não ação:** uma ação de comer competiria com o treino pela única ação da semana. Uma Fome automática e sem custo deixaria o atributo sem decisão. A dieta é uma troca entre dinheiro e ganho do treino.
+
+## Ordem na semana
+
+- O ganho do treino usa os valores **antes** da ação da semana. Os atributos mudam depois da ação.
+- A Fome anda no fim da semana.
+- A concepção e a gestação não mudam nenhum atributo.
+
+## Regras da rotina
+
+As regras da rotina (ver [[Treino semanal]], seção "Semana e rotina") podem ler só a **Fadiga** e a **Tensão**, com N de 0 a 100.
+
+**Por quê:** a rotina não muda a Motivação nem a Fome. Uma regra com elas faria o dragão repetir a mesma ação para sempre.

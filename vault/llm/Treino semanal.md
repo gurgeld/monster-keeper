@@ -53,7 +53,7 @@ FatorGeral  = (1 − (0,4 × Fadiga + 0,5 × Tensão)) × (1 + Motivação / 3) 
 
 - Fome positiva = com fome (o ganho cai). Fome negativa = **bem alimentado** (o ganho sobe).
 - Com Fadiga e Tensão no máximo, a primeira parte do Fator geral fica em 10%. Então o ganho nunca fica negativo.
-- Como cada atributo sobe e desce está em aberto (ver [[Atributos de estado]]).
+- Como cada atributo sobe e desce está em [[Atributos de estado]].
 
 **Por quê:** é a regra da planilha. As faixas fazem a fórmula ter sentido: sem elas, Fadiga e Tensão altas dariam um ganho negativo.
 
@@ -73,8 +73,7 @@ Decidido no mapa de design antigo (ticket "Rancho"). Mantido no redesign. Os lim
   3. Se nenhuma regra é verdadeira, o jogo usa o próximo passo da lista.
 - A lista recomeça do passo 1 só quando a **lista** muda. Se o jogador muda só as regras, a lista continua no mesmo passo. A lista precisa de pelo menos 1 passo.
 - Um dragão novo começa com a rotina "descansar".
-
-*Pendente (ver [[Atributos de estado]]):* quais atributos de estado as regras podem ler (antes eram só fadiga e estresse) e a faixa de N.
+- As regras podem ler só a **Fadiga** e a **Tensão**, com N de 0 a 100. Ver [[Atributos de estado]], seção "Regras da rotina".
 
 **Por quê rotina:** com 6 dragões durante muitas semanas, o jogador teria centenas de decisões.
 
