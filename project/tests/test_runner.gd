@@ -160,6 +160,11 @@ func _initialize() -> void:
 		"test_training_general_factor",
 		"test_training_gain_never_negative",
 		"test_training_gain_stops_at_999",
+		"test_enchantment_word_normalization",
+		"test_enchantment_hash_follows_the_spreadsheet",
+		"test_enchantment_key_comes_from_the_game_seed",
+		"test_enchantment_base_table",
+		"test_enchantment_base_grades_follow_the_weights",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3246,4 +3251,88 @@ func test_training_gain_stops_at_999() -> bool:
 	points[TrainingRules.Stat.GOLPE] = 999
 	gains = rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0)
 	check(gains[TrainingRules.Stat.GOLPE] == 0, "999 pts gains nothing")
+	return true
+
+
+# --- Enchantment (vault/llm/Encantamento.md) ---
+
+const ENCHANTMENT_RULES_PATH := "res://data/enchantment_rules.tres"
+
+
+func enchantment_rules() -> EnchantmentRules:
+	return load(ENCHANTMENT_RULES_PATH) as EnchantmentRules
+
+
+func test_enchantment_word_normalization() -> bool:
+	check(EnchantmentRules.normalize_word("maçãs") == "MACAS", "maçãs = MACAS")
+	check(EnchantmentRules.normalize_word("Filha") == "FILHA", "lower case becomes upper case")
+	check(EnchantmentRules.normalize_word("ÉÀÔÜÍ") == "EAOUI", "accents are removed")
+	for word: String in ["FILH4", "FI HA", "FIL-A", "FILH", "FILHAS", "", " FILHA", "ÆBCDE"]:
+		check(EnchantmentRules.normalize_word(word) == "", "'%s' is refused" % word)
+	return true
+
+
+func test_enchantment_hash_follows_the_spreadsheet() -> bool:
+	# Word + key pairs of the research (etc/research/planilha.md, Encantamento K4).
+	check(absf(EnchantmentRules.word_hash("FILHA", 771446360) - 0.12768159) < 1e-7, "FILHA + 771446360 = 12.77%")
+	check(absf(EnchantmentRules.word_hash("XFEWA", 746434082) - 0.01973576) < 1e-7, "XFEWA + 746434082 = 1.97%")
+	var values := {}
+	var all_in_range := true
+	for first in 26:
+		for second in 26:
+			for third in 26:
+				var word := String.chr(65 + first) + String.chr(65 + second) + String.chr(65 + third) + "AA"
+				var value := EnchantmentRules.word_hash(word, 771446360)
+				values[value] = true
+				if value < 0.0 or value >= 1.0:
+					all_in_range = false
+	check(values.size() == 26 * 26 * 26, "different words give different numbers (permutation)")
+	check(all_in_range, "the number is in [0, 1)")
+	return true
+
+
+func test_enchantment_key_comes_from_the_game_seed() -> bool:
+	var keys := {}
+	var all_ok := true
+	for game_seed in 200:
+		var key := EnchantmentRules.key(game_seed)
+		if key < 100000000 or key > 999999999 or key != EnchantmentRules.key(game_seed):
+			all_ok = false
+		keys[key] = true
+	check(all_ok, "the key has 9 digits and the same game seed gives the same key")
+	check(keys.size() > 190, "other game seeds give other keys")
+	return true
+
+
+func test_enchantment_base_table() -> bool:
+	var rules := enchantment_rules()
+	check(rules.bases.size() == 39 and rules.weights.size() == 39, "the table has 39 bases")
+	var total := 0
+	for weight in rules.weights:
+		total += weight
+	check(total == 351, "the weights sum 351 (got %d)" % total)
+	check(rules.base(0.12768159) == "0gen", "the spreadsheet example: 12.77% gives 0gen")
+	check(rules.base(0.0) == "0gen", "0 gives the first base")
+	check(rules.base(81.5 / 351.0) == "0res", "just after 81/351 comes 0res")
+	check(rules.base(0.9999) == "2i", "near 1 gives the last base")
+	return true
+
+
+func test_enchantment_base_grades_follow_the_weights() -> bool:
+	var rules := enchantment_rules()
+	var counts: Array[int] = [0, 0, 0]
+	var words := 20000
+	for i in words:
+		var word := ""
+		var n := i * 593
+		for position in 5:
+			word += String.chr(65 + n % 26)
+			n /= 26
+		counts[int(rules.base(EnchantmentRules.word_hash(word, EnchantmentRules.key(7)))[0])] += 1
+	# Weights per grade: 81 + 3×27 + 9×9 = 243, 27 + 3×9 + 9×3 = 81, 9 + 3×3 + 9×1 = 27.
+	# Note: Encantamento.md says 66.7/25.6/7.7%, but the weights give 69.2/23.1/7.7%.
+	var expected: Array[float] = [243.0 / 351.0, 81.0 / 351.0, 27.0 / 351.0]
+	for grade in 3:
+		var share := counts[grade] / float(words)
+		check(absf(share - expected[grade]) < 0.01, "grade %d comes out near %s (got %s)" % [grade, expected[grade], share])
 	return true
