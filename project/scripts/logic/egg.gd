@@ -20,6 +20,9 @@ var genome: Genome
 var price := 0
 ## Weeks of incubation left. 0 for an egg that is not in incubation.
 var weeks_left := 0
+## The word cast at the start of the incubation and its base, or "" (vault/llm/Encantamento.md).
+var enchantment_word := ""
+var enchantment_base := ""
 
 
 ## An egg with 2 fictitious parents of this rarity and a 50/50 sex. No genome yet.
@@ -80,6 +83,8 @@ func to_dict() -> Dictionary:
 		"genome": genome.to_text() if genome != null else null,
 		"price": price,
 		"weeks_left": weeks_left,
+		"enchantment_word": enchantment_word,
+		"enchantment_base": enchantment_base,
 	}
 
 
@@ -95,4 +100,6 @@ static func from_dict(data: Dictionary) -> Egg:
 		egg.genome = Genome.parse(data["genome"])
 	egg.price = int(data["price"])
 	egg.weeks_left = int(data["weeks_left"])
+	egg.enchantment_word = data.get("enchantment_word", "")
+	egg.enchantment_base = data.get("enchantment_base", "")
 	return egg
