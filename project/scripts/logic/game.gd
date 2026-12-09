@@ -22,6 +22,12 @@ var eggs: Array[Egg] = []
 var incubations: Array[Egg] = []
 ## Living dragons. Each one uses a slot.
 var dragons: Array[Dragon] = []
+## Caderno de palavras: normalized word -> {"base", "uses"}. A studied word has 0 uses
+## (vault/llm/Encantamento.md).
+var notebook := {}
+## Records of the dead dragons: {"id", "name", "stats", "wins", "titles"}. A sold dragon does not
+## enter (vault/llm/Progressão.md, Venda). The memorial has no effect on the game.
+var memorial: Array[Dictionary] = []
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -49,7 +55,8 @@ func new_entity_id() -> int:
 
 ## Plays the whole week in the fixed order of vault/Treino semanal.md and returns the report:
 ## {"week", "actions": [{"dragon", "action", "gains"}], "limits": [{"dragon", "attribute", "value"}],
-## "births": [dragon ID], "diet_falls": [dragon ID], "shop_refreshed", "free_egg"}.
+## "births", "phase_changes", "last_weeks", "deaths", "diet_falls" (each a list of dragon IDs),
+## "shop_refreshed", "free_egg"}.
 ## "limits" has each Fadiga or Tensão (a Routine.Attribute) that got to its alert value this week.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
@@ -62,8 +69,7 @@ func advance_week() -> Dictionary:
 	report["actions"] = _run_actions(decided)
 	report["limits"] = _limits_reached(start)
 	# 3. Age:
-	for dragon in dragons:
-		dragon.age += 1
+	_advance_ages(report)
 	# 5. Incubation:
 	report["births"] = _advance_incubations()
 	# 6. World:
@@ -124,6 +130,15 @@ func week_alerts(report: Dictionary) -> Array[Dictionary]:
 			alerts.append({"kind": "fatigue", "text": "%s tem Fadiga %d." % [dragon.name, limit["value"]]})
 		else:
 			alerts.append({"kind": "tension", "text": "%s tem Tensão %d." % [dragon.name, limit["value"]]})
+	for dragon_id: int in report["phase_changes"]:
+		var dragon := dragon_of(dragon_id)
+		alerts.append({"kind": "phase", "text": "%s entrou na fase %s." % [dragon.name,
+			rules.phase_names[rules.phase_of(dragon.age)]]})
+	for dragon_id: int in report["last_weeks"]:
+		alerts.append({"kind": "last_weeks", "text": "Faltam %d semanas de vida para %s." % [rules.last_weeks_alert,
+			dragon_of(dragon_id).name]})
+	for dragon_id: int in report["deaths"]:
+		alerts.append({"kind": "death", "text": "%s morreu." % memorial_of(dragon_id)["name"]})
 	return alerts
 
 
@@ -224,18 +239,59 @@ func free_slots() -> int:
 
 
 ## Starts the incubation of a stored egg: a wait with no controls (vault/llm/Ovo.md).
-## Returns "" on success, or the reason for the refusal.
-func start_incubation(egg_id: int) -> String:
+## A word (optional) is the Encantamento of the egg: it puts 1 gene in the genome, and it is the
+## only time to cast one (vault/llm/Encantamento.md). Returns "" on success, or the reason for the refusal.
+func start_incubation(egg_id: int, word := "") -> String:
 	var index := eggs.find_custom(func(egg: Egg) -> bool: return egg.id == egg_id)
 	if index == -1:
 		return "Este ovo não está guardado."
 	if free_slots() <= 0:
 		return "Sem vaga livre: o ovo em incubação usa 1 vaga."
 	var egg := eggs[index]
+	if word != "":
+		var normalized := EnchantmentRules.normalize_word(word)
+		if normalized == "":
+			return _invalid_word_text()
+		if money < rules.enchantment_cast_price:
+			return "Dinheiro insuficiente: o Encantamento custa %d e você tem %d." % [rules.enchantment_cast_price, money]
+		money -= rules.enchantment_cast_price
+		var base := _note_word(normalized)
+		notebook[normalized]["uses"] += 1
+		egg.enchantment_word = normalized
+		egg.enchantment_base = base
+		egg.genome = EnchantmentRules.apply(egg.genome, base, egg.roll_seed("enchantment"))
 	egg.weeks_left = rules.incubation_weeks
 	eggs.remove_at(index)
 	incubations.append(egg)
 	return ""
+
+
+## Pays to see the base of a word with no egg. The word goes in the notebook with 0 uses
+## (vault/llm/Encantamento.md, Custo). Returns "" on success, or the reason for the refusal.
+func study_word(word: String) -> String:
+	var normalized := EnchantmentRules.normalize_word(word)
+	if normalized == "":
+		return _invalid_word_text()
+	if notebook.has(normalized):
+		return "A palavra %s já está no caderno." % normalized
+	if money < rules.enchantment_study_price:
+		return "Dinheiro insuficiente: o estudo custa %d e você tem %d." % [rules.enchantment_study_price, money]
+	money -= rules.enchantment_study_price
+	_note_word(normalized)
+	return ""
+
+
+static func _invalid_word_text() -> String:
+	return "A palavra precisa ter exatamente %d letras, sem números, espaços ou símbolos." % EnchantmentRules.WORD_LENGTH
+
+
+## Puts a normalized word in the notebook (0 uses) if it is not there yet. Returns its base.
+## The key comes from the game seed, so it does not go in the save.
+func _note_word(normalized: String) -> String:
+	if not notebook.has(normalized):
+		var roll := EnchantmentRules.word_hash(normalized, EnchantmentRules.key(game_seed))
+		notebook[normalized] = {"base": rules.enchantment_rules.base(roll), "uses": 0}
+	return notebook[normalized]["base"]
 
 
 ## Gives a new name to a dragon. Returns "" on success, or the reason for the refusal.
@@ -353,6 +409,36 @@ func _feed_dragons() -> Array[int]:
 			cost = mini(rules.diet_costs[Dragon.Diet.LOW], money)
 		money -= cost
 	return falls
+## Each dragon gets 1 week older. In week 300 of life the dragon dies: it goes to the memorial
+## and leaves the ranch (vault/llm/Vida do dragão.md). Puts in the report the dragons that
+## change phase, that have rules.last_weeks_alert weeks left, and that die.
+func _advance_ages(report: Dictionary) -> void:
+	var phase_changes: Array[int] = []
+	var last_weeks: Array[int] = []
+	var deaths: Array[int] = []
+	for dragon: Dragon in dragons.duplicate():
+		dragon.age += 1
+		if rules.phase_of(dragon.age) != rules.phase_of(dragon.age - 1):
+			phase_changes.append(dragon.id)
+		if dragon.age == rules.life_weeks - rules.last_weeks_alert:
+			last_weeks.append(dragon.id)
+		if dragon.age < rules.life_weeks:
+			continue
+		memorial.append({"id": dragon.id, "name": dragon.name, "stats": dragon.stats.duplicate(),
+			"wins": dragon.wins, "titles": dragon.titles})
+		dragons.erase(dragon)
+		deaths.append(dragon.id)
+	report["phase_changes"] = phase_changes
+	report["last_weeks"] = last_weeks
+	report["deaths"] = deaths
+
+
+## The memorial record of a dead dragon, or {} if there is none.
+func memorial_of(dragon_id: int) -> Dictionary:
+	for record in memorial:
+		if record["id"] == dragon_id:
+			return record
+	return {}
 
 
 ## Moves each incubation 1 week. After the last week, the egg hatches and the dragon keeps
@@ -417,6 +503,8 @@ func to_dict() -> Dictionary:
 		"eggs": eggs.map(func(egg: Egg) -> Dictionary: return egg.to_dict()),
 		"incubations": incubations.map(func(egg: Egg) -> Dictionary: return egg.to_dict()),
 		"dragons": dragons.map(func(dragon: Dragon) -> Dictionary: return dragon.to_dict()),
+		"notebook": notebook.duplicate(true),
+		"memorial": memorial.duplicate(true),
 	}
 
 
@@ -435,12 +523,26 @@ static func dict_error(data: Dictionary) -> String:
 			return "Um ovo em \"%s\" está incompleto." % key
 	if not _is_list_of(data.get("dragons"), _is_dragon):
 		return "O campo \"dragons\" não é uma lista de dragões completos."
+	var words: Variant = data.get("notebook", {})
+	if not (words is Dictionary and words.values().all(func(entry: Variant) -> bool:
+			return entry is Dictionary and entry.get("base") is String and _is_whole_number(entry.get("uses")))):
+		return "O caderno de palavras está incompleto."
+	# A save from before the memorial has no "memorial": it reads as an empty memorial.
+	if not _is_list_of(data.get("memorial", []), _is_memorial_record):
+		return "O campo \"memorial\" não é uma lista de registros completos."
 	return ""
+
+
+static func _is_memorial_record(record: Variant) -> bool:
+	return _has_whole_numbers(record, ["id", "wins", "titles"]) and record.get("name") is String \
+		and _is_list_of(record.get("stats"), _is_whole_number) and record["stats"].size() == TrainingRules.Stat.size()
 
 
 static func _is_egg(egg: Variant) -> bool:
 	if not (_has_whole_numbers(egg, ["id", "sex", "price", "weeks_left"]) and _is_number_text(egg.get("seed"))
 			and egg.get("origin") is String):
+		return false
+	if not (egg.get("enchantment_word", "") is String and egg.get("enchantment_base", "") is String):
 		return false
 	return Genome.is_valid_text(egg.get("father")) and Genome.is_valid_text(egg.get("mother")) \
 		and (egg.get("genome") == null or Genome.is_valid_text(egg.get("genome")))
@@ -477,6 +579,10 @@ static func report_error(report: Dictionary) -> String:
 		return "O relatório não tem os limites de Fadiga e Tensão."
 	if not _is_list_of(report.get("diet_falls"), _is_whole_number):
 		return "O relatório não tem as dietas sem dinheiro."
+	# A report from before the end of life has none of these lists.
+	for key: String in ["phase_changes", "last_weeks", "deaths"]:
+		if not _is_list_of(report.get(key, []), _is_whole_number):
+			return "O campo \"%s\" do relatório não é uma lista de dragões." % key
 	if report.has("last_week") and not _is_whole_number(report["last_week"]):
 		return "O relatório não tem a última semana."
 	if report.has("stop") and not (report["stop"] is String and _is_whole_number(report.get("weeks"))
@@ -516,4 +622,10 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	game.eggs.assign(data["eggs"].map(Egg.from_dict))
 	game.incubations.assign(data["incubations"].map(Egg.from_dict))
 	game.dragons.assign(data["dragons"].map(Dragon.from_dict))
+	for word: String in data.get("notebook", {}):
+		game.notebook[word] = {"base": data["notebook"][word]["base"], "uses": int(data["notebook"][word]["uses"])}
+	for record: Dictionary in data.get("memorial", []):
+		game.memorial.append({"id": int(record["id"]), "name": record["name"],
+			"stats": record["stats"].map(func(value: Variant) -> int: return int(value)),
+			"wins": int(record["wins"]), "titles": int(record["titles"])})
 	return game

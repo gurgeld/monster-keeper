@@ -54,10 +54,20 @@ extends Resource
 @export var hunger_step: int = 10
 ## Provisional weekly cost of each diet (spec #65): pouca < normal < farta.
 @export var diet_costs: Array[int] = [2, 5, 10]
+@export_group("Enchantment")
+@export var enchantment_rules: EnchantmentRules
+## Provisional prices (spec #65): cast a word on an egg, and study a word with no egg.
+@export var enchantment_cast_price: int = 200
+@export var enchantment_study_price: int = 100
 
 @export_group("Age")
+## The dragon dies in this week of life, after its action (vault/llm/Vida do dragão.md).
+@export var life_weeks: int = 300
 ## Last week of life of each phase but the last: Filhote, Auge (vault/llm/Vida do dragão.md).
 @export var phase_last_weeks: Array[int] = [50, 100]
+@export var phase_names: Array[String] = ["Filhote", "Auge", "Velhice"]
+## The alert "faltam N semanas de vida" comes once, when this many weeks of life are left.
+@export var last_weeks_alert: int = 8
 
 @export_group("Alerts")
 ## Pending item "Fadiga 80 ou mais sem regra de Fadiga" (vault/llm/Fluxo de telas.md, Pendências).

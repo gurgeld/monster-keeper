@@ -1,7 +1,6 @@
 ## Prototype screens of the redesign with dragons: the Week screen and the "Mais" menu
 ## (vault/Fluxo de telas.md). The UI is built in code because it is temporary. It has no game rules.
-## The screens of the Calendar, Breeding, the word notebook and the
-## Memorial are hidden until their tickets bring them back.
+## The screens of the Calendar and Breeding are hidden until their tickets bring them back.
 extends Control
 
 const RULES_PATH := "res://data/rules.tres"
@@ -9,7 +8,9 @@ const RULES_PATH := "res://data/rules.tres"
 const SCREENS := {
 	"shop": "Loja",
 	"eggs": "Ovos",
+	"notebook": "Caderno de palavras",
 	"slots": "Vagas e venda",
+	"memorial": "Memorial",
 	"game": "Jogo",
 }
 ## In the order of TrainingRules.Stat.
@@ -22,7 +23,6 @@ const TRAINING_NAMES: Array[String] = ["Golpe", "Mordida", "Fogo", "Geral", "Vel
 const ATTRIBUTE_NAMES: Array[String] = ["Fadiga", "Tensão"]
 ## In the order of Dragon.Diet.
 const DIET_NAMES: Array[String] = ["Pouca", "Normal", "Farta"]
-const PHASE_NAMES: Array[String] = ["Filhote", "Auge", "Velhice"]
 const SEX_NAMES := {Dragon.Sex.MALE: "Macho", Dragon.Sex.FEMALE: "Fêmea"}
 
 const EXPORT_FILE_NAME := "monster-keeper-save.json"
@@ -32,6 +32,8 @@ var game: Game
 var last_report := {}
 ## Text of the last refused command, shown on the screen that sent it.
 var refusal := ""
+## Result of the last command that has news for the player (e.g. the base of a word), shown once.
+var result_text := ""
 var store := SaveStore.new()
 ## A message about the save, shown once on the Week screen.
 var notice := ""
@@ -124,6 +126,8 @@ func show_week() -> void:
 		for dragon_id: Variant in last_report["diet_falls"]:
 			add_label("Sem dinheiro para a dieta de %s: a dieta agora é Pouca." % dragon_name(int(dragon_id))) \
 				.add_theme_color_override("font_color", Color.ORANGE)
+		for dragon_id: Variant in last_report.get("deaths", []):
+			add_death_card(int(dragon_id))
 		add_report_stop(last_report)
 		if last_report["shop_refreshed"]:
 			add_label("A loja trocou os ovos.")
@@ -255,22 +259,32 @@ func show_eggs() -> void:
 	add_label("Vagas livres: %d" % game.free_slots())
 	for egg in game.incubations:
 		add_egg(egg, "Em incubação: ovo %s — choca em %d semana(s)" % [SEX_NAMES[egg.sex], egg.weeks_left])
+		if egg.enchantment_word != "":
+			add_label("Encantamento: %s (base %s)" % [egg.enchantment_word, egg.enchantment_base])
 	if game.eggs.is_empty():
 		add_label("Você não tem ovos guardados.")
+	else:
+		add_label("Ao incubar, você pode lançar 1 palavra de 5 letras (%d). Depois não dá mais." % game.rules.enchantment_cast_price)
 	for egg in game.eggs:
 		add_egg(egg, "Ovo %s" % SEX_NAMES[egg.sex])
 		var row := HBoxContainer.new()
 		content.add_child(row)
-		add_button("Incubar", on_start_incubation.bind(egg.id), row).disabled = game.free_slots() <= 0
+		var field := add_word_field(row)
+		add_button("Estudar (%d)" % game.rules.enchantment_study_price,
+			func() -> void: on_study_word(field.text, show_eggs), row)
+		add_button("Incubar", func() -> void: on_start_incubation(egg.id, field.text), row).disabled = game.free_slots() <= 0
 		add_button("Vender por %d" % game.rules.egg_sale_price(egg.price), on_sell_egg.bind(egg.id), row)
 	add_button("Voltar", show_week).grab_focus()
 
 
-## Shows the refusal of the last command once.
+## Shows the refusal (or the result) of the last command once.
 func show_refusal() -> void:
 	if refusal != "":
 		add_label(refusal).add_theme_color_override("font_color", Color.ORANGE_RED)
 		refusal = ""
+	if result_text != "":
+		add_label(result_text).add_theme_color_override("font_color", Color.LIGHT_GREEN)
+		result_text = ""
 
 
 ## An egg with the bonus of each stat and the power of its 2 parents. The genome of the egg and
@@ -297,11 +311,58 @@ func on_sell_egg(egg_id: int) -> void:
 	show_eggs()
 
 
-func on_start_incubation(egg_id: int) -> void:
-	refusal = game.start_incubation(egg_id)
+func on_start_incubation(egg_id: int, word: String) -> void:
+	refusal = game.start_incubation(egg_id, word.strip_edges())
 	if refusal == "":
 		save_now()
+		if word.strip_edges() != "":
+			result_text = base_text(word)
 	show_eggs()
+
+
+# --- Encantamento (vault/llm/Encantamento.md) ---
+
+func add_word_field(parent: Node) -> LineEdit:
+	var field := LineEdit.new()
+	field.placeholder_text = "Palavra (opcional)"
+	field.max_length = 12
+	field.custom_minimum_size.x = 160
+	parent.add_child(field)
+	return field
+
+
+## "Base de MACAS: 1atq" for a word in the notebook.
+func base_text(word: String) -> String:
+	var normalized := EnchantmentRules.normalize_word(word.strip_edges())
+	return "Base de %s: %s" % [normalized, game.notebook[normalized]["base"]]
+
+
+## Studies a word, then redraws the screen that sent it.
+func on_study_word(word: String, then: Callable) -> void:
+	refusal = game.study_word(word.strip_edges())
+	if refusal == "":
+		save_now()
+		result_text = base_text(word)
+	then.call()
+
+
+## Every word cast or studied, with its base and uses. The player can also study a word here.
+func show_notebook() -> void:
+	clear_content()
+	add_label("Caderno de palavras", 28)
+	add_label("Dinheiro: %d" % game.money)
+	show_refusal()
+	if game.notebook.is_empty():
+		add_label("Nenhuma palavra ainda. Lance uma palavra ao incubar um ovo, ou estude uma aqui.")
+	for word: String in game.notebook:
+		add_label("%s — base %s — %d uso(s)" % [word, game.notebook[word]["base"], game.notebook[word]["uses"]])
+	var row := HBoxContainer.new()
+	content.add_child(row)
+	var field := add_word_field(row)
+	field.placeholder_text = "Palavra"
+	add_button("Estudar (%d)" % game.rules.enchantment_study_price,
+		func() -> void: on_study_word(field.text, show_notebook), row)
+	add_button("Voltar", show_week).grab_focus()
 
 
 # --- Birth and dragon sheet (vault/Fluxo de telas.md, Nascimento and Ficha) ---
@@ -328,6 +389,40 @@ func add_birth_card(dragon_id: int) -> void:
 	for stat in STAT_NAMES.size():
 		stats.append("%s %d" % [STAT_NAMES[stat], dragon.stats[stat]])
 	add_label("  ".join(stats), 16, box)
+
+
+## Big death card: the memorial record of the dragon (vault/Fluxo de telas.md, O que aconteceu).
+func add_death_card(dragon_id: int) -> void:
+	var record := game.memorial_of(dragon_id)
+	if record.is_empty():
+		return
+	var card := PanelContainer.new()
+	content.add_child(card)
+	var box := VBoxContainer.new()
+	card.add_child(box)
+	add_label("%s morreu na semana %d de vida." % [record["name"], game.rules.life_weeks], 24, box)
+	add_memorial_record(record, box)
+
+
+## Final stats, wins and titles of a dead dragon.
+func add_memorial_record(record: Dictionary, parent: Node) -> void:
+	var stats := PackedStringArray()
+	for stat in STAT_NAMES.size():
+		stats.append("%s %d" % [STAT_NAMES[stat], int(record["stats"][stat])])
+	add_label("  ".join(stats), 16, parent)
+	add_label("Vitórias %d — títulos %d" % [int(record["wins"]), int(record["titles"])], 16, parent)
+
+
+## The dead dragons, the oldest first. A sold dragon does not enter (vault/llm/Progressão.md, Venda).
+func show_memorial() -> void:
+	clear_content()
+	add_label(SCREENS["memorial"], 28)
+	if game.memorial.is_empty():
+		add_label("Nenhum dragão morreu ainda.")
+	for record: Dictionary in game.memorial:
+		add_label(record["name"], 20)
+		add_memorial_record(record, content)
+	add_button("Voltar", show_week).grab_focus()
 
 
 ## The genes with a space between them, or a text for an empty genome.
@@ -365,7 +460,7 @@ func draw_sheet(dragon_id: int) -> void:
 	clear_content()
 	add_label(dragon.name, 28)
 	add_label("%s — %s, semana %d de vida — nível %s — vitórias %d — títulos %d" % [SEX_NAMES[dragon.sex],
-		PHASE_NAMES[game.rules.phase_of(dragon.age)], dragon.age, game.rules.tournament_levels[dragon.level].name,
+		game.rules.phase_names[game.rules.phase_of(dragon.age)], dragon.age, game.rules.tournament_levels[dragon.level].name,
 		dragon.wins, dragon.titles])
 	show_refusal()
 
@@ -387,6 +482,8 @@ func draw_sheet(dragon_id: int) -> void:
 	add_label("%s — %s" % [genome_display(dragon.genome), power_text(dragon.genome)])
 
 	add_label("Stats", 22)
+	add_label("Vitalidade %d (média dos 6 stats × fator de idade %d%%)" % [roundi(dragon.vitality()),
+		roundi(FightRules.age_factor(dragon.age) * 100)])
 	for stat in STAT_NAMES.size():
 		add_label("%s %d — Bônus %d%%" % [STAT_NAMES[stat], dragon.stats[stat], roundi(dragon.bonus(stat) * 100)])
 	add_label("Resistências", 22)
@@ -655,7 +752,7 @@ func show_slots() -> void:
 	for dragon in game.dragons:
 		var row := HBoxContainer.new()
 		content.add_child(row)
-		add_label("%s — %s, nível %s" % [dragon.name, PHASE_NAMES[game.rules.phase_of(dragon.age)],
+		add_label("%s — %s, nível %s" % [dragon.name, game.rules.phase_names[game.rules.phase_of(dragon.age)],
 			game.rules.tournament_levels[dragon.level].name], 16, row)
 		add_button("Vender por %d" % game.dragon_sale_price(dragon), on_sell_dragon.bind(dragon.id, show_slots), row)
 	add_button("Voltar", show_week).grab_focus()
@@ -685,7 +782,11 @@ func show_screen(screen: String) -> void:
 			show_shop()
 		"eggs":
 			show_eggs()
+		"notebook":
+			show_notebook()
 		"slots":
 			show_slots()
+		"memorial":
+			show_memorial()
 		"game":
 			show_game_screen()

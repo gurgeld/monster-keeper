@@ -35,6 +35,8 @@ func _initialize() -> void:
 		"test_initial_stats_use_every_value_from_10_to_30",
 		"test_dragon_shows_bonus_resistances_and_power",
 		"test_dragons_only_rest_and_get_older",
+		"test_dragon_dies_in_week_300_and_goes_to_the_memorial",
+		"test_dragon_vitality_follows_the_age",
 		"test_rename_and_name_roll",
 		"test_pending_buttons_of_shop_and_eggs",
 		"test_no_free_egg_with_incubation_or_dragon",
@@ -44,6 +46,7 @@ func _initialize() -> void:
 		"test_advance_until_alert_stops_at_hatch",
 		"test_advance_until_alert_stops_at_60_weeks",
 		"test_advance_until_alert_stops_when_the_ranch_is_empty",
+		"test_life_alerts_come_once_each_until_the_death",
 		"test_same_seed_and_commands_give_same_state",
 		"test_save_round_trip",
 		"test_invalid_save_is_detected",
@@ -113,6 +116,14 @@ func _initialize() -> void:
 		"test_enchantment_full_group_uses_any_free_letter",
 		"test_enchantment_full_grade_changes_nothing",
 		"test_same_enchantment_seed_gives_same_gene",
+		"test_cast_word_at_incubation_start",
+		"test_cast_refused_without_money_or_with_invalid_word",
+		"test_incubation_without_word_costs_nothing",
+		"test_study_word_shows_base_and_does_not_count_as_use",
+		"test_same_word_same_base_in_a_save_and_other_base_in_other_save",
+		"test_word_has_no_use_limit",
+		"test_enchanted_gene_shows_at_hatch_and_letter_comes_from_the_egg",
+		"test_save_keeps_notebook_and_enchantment_but_not_the_key",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -544,6 +555,37 @@ func test_dragons_only_rest_and_get_older() -> bool:
 	return true
 
 
+func test_dragon_dies_in_week_300_and_goes_to_the_memorial() -> bool:
+	var game := game_with_dragon(9)
+	var dragon: Dragon = game.dragons[0]
+	dragon.age = 298
+	dragon.stats.assign([40, 50, 60, 70, 80, 90])
+	dragon.wins = 7
+	dragon.titles = 2
+	var report := game.advance_week()
+	check(report["deaths"].is_empty() and game.dragons.size() == 1 and dragon.age == 299,
+		"in week 299 of life the dragon is alive")
+	report = game.advance_week()
+	check(report["deaths"] == [dragon.id], "the report has the death in week 300 of life")
+	check(game.dragons.is_empty() and game.free_slots() == game.slots, "the dead dragon leaves the ranch and frees its slot")
+	check(game.memorial.size() == 1, "the memorial has 1 record")
+	var record: Dictionary = game.memorial[0]
+	check(record["id"] == dragon.id and record["name"] == dragon.name and record["stats"] == [40, 50, 60, 70, 80, 90]
+		and record["wins"] == 7 and record["titles"] == 2, "the record has the name, final stats, wins and titles")
+	return true
+
+
+func test_dragon_vitality_follows_the_age() -> bool:
+	var dragon := Dragon.new()
+	dragon.genome = Genome.parse("0a")
+	dragon.stats.assign([40, 50, 60, 70, 80, 90])
+	var expected := {0: 0.0, 25: 65.0 * 0.75, 75: 65.0, 125: 65.0 * 0.9875, 300: 0.0}
+	for age: int in expected:
+		dragon.age = age
+		check(is_equal_approx(dragon.vitality(), expected[age]), "Vitalidade in week %d is %s (got %s)" % [age, expected[age], dragon.vitality()])
+	return true
+
+
 func test_rename_and_name_roll() -> bool:
 	var game := game_with_dragon(15)
 	var dragon: Dragon = game.dragons[0]
@@ -653,6 +695,8 @@ func test_advance_until_alert_stops_at_hatch() -> bool:
 
 func test_advance_until_alert_stops_at_60_weeks() -> bool:
 	var game := game_with_dragon(76)
+	# In the Velhice, far from the alert of the last weeks: no life alert in 60 weeks.
+	game.dragons[0].age = 110
 	var report := game.advance_until_alert()
 	check(report["stop"] == "limit" and report["weeks"] == 60 and report["week"] == 5 and report["last_week"] == 64
 		and game.week == 65, "with no alert, the click stops after 60 weeks")
@@ -664,6 +708,28 @@ func test_advance_until_alert_stops_when_the_ranch_is_empty() -> bool:
 	var report := game.advance_until_alert()
 	check(report["stop"] == "empty_ranch" and report["weeks"] == 1 and alert_kinds(report).is_empty(),
 		"with no dragon and no egg in incubation, the click stops after 1 week")
+	return true
+
+
+func test_life_alerts_come_once_each_until_the_death() -> bool:
+	var game := game_with_dragon(78)
+	var dragon: Dragon = game.dragons[0]
+	var name := dragon.name
+	var stats := dragon.stats.duplicate()
+	# Clicks of "Avançar até um aviso" until the dragon dies: [age after the click, alert kinds].
+	var stops := []
+	var texts := []
+	for click in 10:
+		var report := game.advance_until_alert()
+		stops.append([dragon.age, alert_kinds(report)])
+		for alert: Dictionary in report["alerts"]:
+			texts.append(alert["text"])
+		if not game.dragons.has(dragon):
+			break
+	check(stops == [[51, ["phase"]], [101, ["phase"]], [161, []], [221, []], [281, []], [292, ["last_weeks"]], [300, ["death"]]],
+		"alerts: Auge at 51, Velhice at 101, 8 weeks left at 292, death at 300, 1 time each (got %s)" % [stops])
+	check(texts == ["%s entrou na fase Auge." % name, "%s entrou na fase Velhice." % name,
+		"Faltam 8 semanas de vida para %s." % name, "%s morreu." % name], "alert texts (got %s)" % [texts])
 	return true
 
 
@@ -729,6 +795,9 @@ func test_save_round_trip() -> bool:
 	check(loaded_dragon.level == NATIONAL and loaded_dragon.wins == 4 and loaded_dragon.titles == 1,
 		"level, wins and titles survive the save")
 	check(loaded.shop.size() == original.shop.size() and loaded.shop[0].genome == null, "the shop survives the save")
+	original.memorial.append({"id": 99, "name": "Velho", "stats": [1, 2, 3, 4, 5, 6], "wins": 3, "titles": 1})
+	loaded = Game.from_dict(SaveFormat.parse(JSON.stringify(SaveFormat.make(original, {})))["data"]["game"], load_rules())
+	check(loaded.memorial == original.memorial, "the memorial survives the save")
 	play_weeks(original, 6)
 	play_weeks(loaded, 6)
 	check(loaded.to_dict() == original.to_dict(), "the weeks after loading give the same result")
@@ -769,6 +838,10 @@ func test_invalid_save_is_detected() -> bool:
 		"dragon with 5 stats": func(g: Dictionary) -> void: g["dragons"][0]["stats"].pop_back(),
 		"dragon with no level": func(g: Dictionary) -> void: g["dragons"][0].erase("level"),
 		"dragon with a name that is not text": func(g: Dictionary) -> void: g["dragons"][0]["name"] = 3,
+		"notebook that is not an object": func(g: Dictionary) -> void: g["notebook"] = [],
+		"notebook word with no uses": func(g: Dictionary) -> void: g["notebook"] = {"MACAS": {"base": "0gen"}},
+		"memorial that is not a list": func(g: Dictionary) -> void: g["memorial"] = "ninguém",
+		"memorial record with no stats": func(g: Dictionary) -> void: g["memorial"] = [{"id": 1, "name": "A", "wins": 0, "titles": 0}],
 	}
 	for label: String in changes:
 		var copy: Dictionary = good["game"].duplicate(true)
@@ -781,6 +854,8 @@ func test_invalid_save_is_detected() -> bool:
 		"report with only the week": {"week": 3},
 		"report with births as text": _report_with(alert_report, "births", "nenhum"),
 		"report with free egg as text": _report_with(alert_report, "free_egg", "sim"),
+		"report with deaths as text": _report_with(alert_report, "deaths", "nenhuma"),
+		"report with phase changes as text": _report_with(alert_report, "phase_changes", "nenhuma"),
 		"report with an alert with no text": _report_with(alert_report, "alerts", [{"kind": "hatch"}]),
 	}
 	for label: String in bad_reports:
@@ -1595,7 +1670,8 @@ func test_alerts_fatigue_80_and_tension_70_only_in_the_week_they_get_there() -> 
 		"with Fadiga at 100 and no new Fadiga alert, the click stops when the Tensão gets to 70 (got %s)" % [alert_kinds(report)])
 	check(report["alerts"][0]["text"].contains("Tensão 70"), "the alert tells the Tensão")
 	report = game.advance_until_alert()
-	check(report["stop"] == "limit", "a value that stays above the limit gives no new alert")
+	check(not alert_kinds(report).has("fatigue") and not alert_kinds(report).has("tension") and report["weeks"] > 1,
+		"a value that stays above the limit gives no new alert")
 	for text: String in report["alerts"].map(func(alert: Dictionary) -> String: return alert["text"]) \
 			+ game.pending().map(func(item: Dictionary) -> String: return item["text"]):
 		check(not text.to_lower().contains("estresse"), "no text says Estresse")
@@ -1891,3 +1967,148 @@ func test_same_enchantment_seed_gives_same_gene() -> bool:
 	check(all_ok, "the same seed gives the same gene")
 	check(genome.to_text() == "0f0i1a1d2c2h", "apply does not change the given genome")
 	return true
+
+
+# --- Game: Encantamento in the incubation (vault/llm/Encantamento.md) ---
+
+func test_cast_word_at_incubation_start() -> bool:
+	var game := game_with_eggs(42, 1)
+	var egg: Egg = game.eggs[0]
+	var genes_before := _genes_of(egg.genome)
+	var money := game.money
+	check(game.start_incubation(egg.id, "maçãs") == "", "the incubation starts with a word")
+	check(game.money == money - game.rules.enchantment_cast_price, "the cast costs its price")
+	check(game.notebook.keys() == ["MACAS"], "the normalized word goes in the notebook")
+	var base: String = game.notebook["MACAS"]["base"]
+	check(base == egg.enchantment_base, "the incubation keeps the base of the word")
+	check(game.notebook["MACAS"]["uses"] == 1, "the cast counts as 1 use")
+	var new_genes := _genes_of(egg.genome).filter(func(gene: String) -> bool: return not gene in genes_before)
+	check(new_genes.size() == 1 and new_genes[0][0] == base[0], "the word puts 1 gene of the grade of the base in the egg")
+	return true
+
+
+func test_cast_refused_without_money_or_with_invalid_word() -> bool:
+	var game := game_with_eggs(42, 1)
+	var egg: Egg = game.eggs[0]
+	var genome_text := egg.genome.to_text()
+	game.money = game.rules.enchantment_cast_price - 1
+	var refusal := game.start_incubation(egg.id, "MACAS")
+	check(refusal.contains("Dinheiro insuficiente"), "without money, the cast is refused with a reason")
+	for word: String in ["casa", "MAC4S", "ma as", "macas!", "macasx"]:
+		game.money = 10000
+		refusal = game.start_incubation(egg.id, word)
+		check(refusal.contains("5 letras"), "the invalid word '%s' is refused with a clear reason" % word)
+		check(game.money == 10000, "a refused word costs nothing: %s" % word)
+	check(game.eggs == [egg] and game.incubations.is_empty(), "a refused cast does not start the incubation")
+	check(game.notebook.is_empty() and egg.genome.to_text() == genome_text, "a refused cast changes nothing")
+	return true
+
+
+func test_incubation_without_word_costs_nothing() -> bool:
+	var game := game_with_eggs(42, 1)
+	var egg: Egg = game.eggs[0]
+	var genome_text := egg.genome.to_text()
+	var money := game.money
+	check(game.start_incubation(egg.id) == "", "the word is optional")
+	check(game.money == money and game.notebook.is_empty(), "no word, no cost and no notebook entry")
+	check(egg.genome.to_text() == genome_text and egg.enchantment_base == "", "no word, no gene")
+	check(game.start_incubation(egg.id, "MACAS") != "", "after the start, there is no way to cast a word")
+	check(game.money == money and egg.genome.to_text() == genome_text, "a late cast changes nothing")
+	return true
+
+
+func test_study_word_shows_base_and_does_not_count_as_use() -> bool:
+	var game := new_game(42)
+	var money := game.money
+	check(game.rules.enchantment_study_price == 100, "the study costs 100 (provisional)")
+	check(game.study_word("Filha") == "", "a word can be studied with no egg")
+	check(game.money == money - 100, "the study costs its price")
+	check(game.notebook.has("FILHA") and game.notebook["FILHA"]["uses"] == 0, "a studied word is in the notebook with 0 uses")
+	check(game.rules.enchantment_rules.bases.has(game.notebook["FILHA"]["base"]), "the study shows the base")
+	check(game.study_word("filha") != "" and game.money == money - 100, "a word already in the notebook is not studied again")
+	check(game.study_word("fil") != "" and game.money == money - 100, "an invalid word is refused at no cost")
+	game.money = 99
+	check(game.study_word("GATOS") != "" and not game.notebook.has("GATOS"), "without money, the study is refused")
+	game.money = 10000
+	game.buy_egg(0)
+	check(game.start_incubation(game.eggs[0].id, "FILHA") == "", "a studied word can be cast")
+	check(game.notebook["FILHA"]["uses"] == 1, "the cast after the study is the first use")
+	return true
+
+
+func test_same_word_same_base_in_a_save_and_other_base_in_other_save() -> bool:
+	var game := game_with_eggs(42, 1)
+	game.money += 1000
+	game.study_word("PEDRA")
+	check(game.start_incubation(game.eggs[0].id, "pedra") == "", "cast the studied word")
+	check(game.incubations[0].enchantment_base == game.notebook["PEDRA"]["base"], "the cast gives the base of the study")
+	var bases := {}
+	for game_seed in 20:
+		var other := new_game(game_seed)
+		other.study_word("PEDRA")
+		bases[other.notebook["PEDRA"]["base"]] = true
+	check(bases.size() > 1, "other saves give other bases to the same word")
+	return true
+
+
+func test_word_has_no_use_limit() -> bool:
+	var game := game_with_eggs(42, 3)
+	game.money += 1000
+	for egg: Egg in game.eggs.duplicate():
+		check(game.start_incubation(egg.id, "PEDRA") == "", "the same word is cast on egg %d" % egg.id)
+	check(game.notebook["PEDRA"]["uses"] == 3, "each cast counts as 1 use")
+	check(game.notebook.size() == 1, "the notebook has the word once")
+	return true
+
+
+func test_enchanted_gene_shows_at_hatch_and_letter_comes_from_the_egg() -> bool:
+	var game := game_with_eggs(42, 1)
+	var plain := game_with_eggs(42, 1)
+	game.start_incubation(game.eggs[0].id, "PEDRA")
+	var egg_id: int = plain.eggs[0].id
+	plain.start_incubation(egg_id)
+	for i in 4:
+		game.advance_week()
+		plain.advance_week()
+	var new_genes := _genes_of(game.dragon_of(egg_id).genome).filter(
+		func(gene: String) -> bool: return not gene in _genes_of(plain.dragon_of(egg_id).genome))
+	check(new_genes.size() == 1, "the dragon is born with the gene of the word")
+	check(new_genes[0][0] == game.notebook["PEDRA"]["base"][0], "the gene has the grade of the base")
+	# The letter comes from the seed of the egg: the same egg in another week gives the same gene.
+	var later := game_with_eggs(42, 1)
+	for i in 3:
+		later.advance_week()
+	later.money += 1000
+	later.start_incubation(later.eggs[0].id, "PEDRA")
+	check(later.incubations[0].genome.to_text() == game.dragon_of(egg_id).genome.to_text(),
+		"the same egg and word give the same gene in another week")
+	return true
+
+
+func test_save_keeps_notebook_and_enchantment_but_not_the_key() -> bool:
+	var game := game_with_eggs(42, 1)
+	game.money += 1000
+	game.study_word("GATOS")
+	game.start_incubation(game.eggs[0].id, "PEDRA")
+	var json := JSON.stringify(SaveFormat.make(game, {}))
+	var parsed := SaveFormat.parse(json)
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with notebook and enchantment opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.to_dict() == game.to_dict(), "to_dict -> JSON -> from_dict gives the same state")
+	check(loaded.notebook == game.notebook, "the notebook survives the save")
+	check(loaded.incubations[0].enchantment_base == game.incubations[0].enchantment_base
+		and loaded.incubations[0].enchantment_word == "PEDRA", "the Encantamento of the incubation survives the save")
+	check(not json.contains(str(EnchantmentRules.key(42))), "the key does not go in the save")
+	loaded.money += 1000
+	loaded.study_word("RATOS")
+	game.study_word("RATOS")
+	check(loaded.notebook["RATOS"] == game.notebook["RATOS"], "after the load, a word gives the same base")
+	return true
+
+
+func _genes_of(genome: Genome) -> Array[String]:
+	var text := genome.to_text()
+	var genes: Array[String] = []
+	for i in range(0, text.length(), 2):
+		genes.append(text.substr(i, 2))
+	return genes
