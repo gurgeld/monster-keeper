@@ -336,6 +336,7 @@ func to_dict() -> Dictionary:
 		"eggs": eggs.map(func(egg: Egg) -> Dictionary: return egg.to_dict()),
 		"incubations": incubations.map(func(egg: Egg) -> Dictionary: return egg.to_dict()),
 		"dragons": dragons.map(func(dragon: Dragon) -> Dictionary: return dragon.to_dict()),
+		"memorial": memorial.duplicate(true),
 	}
 
 
@@ -354,7 +355,15 @@ static func dict_error(data: Dictionary) -> String:
 			return "Um ovo em \"%s\" está incompleto." % key
 	if not _is_list_of(data.get("dragons"), _is_dragon):
 		return "O campo \"dragons\" não é uma lista de dragões completos."
+	# A save from before the memorial has no "memorial": it reads as an empty memorial.
+	if not _is_list_of(data.get("memorial", []), _is_memorial_record):
+		return "O campo \"memorial\" não é uma lista de registros completos."
 	return ""
+
+
+static func _is_memorial_record(record: Variant) -> bool:
+	return _has_whole_numbers(record, ["id", "wins", "titles"]) and record.get("name") is String \
+		and _is_list_of(record.get("stats"), _is_whole_number) and record["stats"].size() == TrainingRules.Stat.size()
 
 
 static func _is_egg(egg: Variant) -> bool:
@@ -386,6 +395,10 @@ static func report_error(report: Dictionary) -> String:
 		return "O relatório não tem a semana, a troca da loja ou o ovo grátis."
 	if not _is_list_of(report.get("births"), _is_whole_number):
 		return "O relatório não tem a lista de nascimentos."
+	# A report from before the end of life has none of these lists.
+	for key: String in ["phase_changes", "last_weeks", "deaths"]:
+		if not _is_list_of(report.get(key, []), _is_whole_number):
+			return "O campo \"%s\" do relatório não é uma lista de dragões." % key
 	if report.has("last_week") and not _is_whole_number(report["last_week"]):
 		return "O relatório não tem a última semana."
 	if report.has("stop") and not (report["stop"] is String and _is_whole_number(report.get("weeks"))
@@ -425,4 +438,8 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	game.eggs.assign(data["eggs"].map(Egg.from_dict))
 	game.incubations.assign(data["incubations"].map(Egg.from_dict))
 	game.dragons.assign(data["dragons"].map(Dragon.from_dict))
+	for record: Dictionary in data.get("memorial", []):
+		game.memorial.append({"id": int(record["id"]), "name": record["name"],
+			"stats": record["stats"].map(func(value: Variant) -> int: return int(value)),
+			"wins": int(record["wins"]), "titles": int(record["titles"])})
 	return game

@@ -760,6 +760,9 @@ func test_save_round_trip() -> bool:
 	check(loaded_dragon.level == NATIONAL and loaded_dragon.wins == 4 and loaded_dragon.titles == 1,
 		"level, wins and titles survive the save")
 	check(loaded.shop.size() == original.shop.size() and loaded.shop[0].genome == null, "the shop survives the save")
+	original.memorial.append({"id": 99, "name": "Velho", "stats": [1, 2, 3, 4, 5, 6], "wins": 3, "titles": 1})
+	loaded = Game.from_dict(SaveFormat.parse(JSON.stringify(SaveFormat.make(original, {})))["data"]["game"], load_rules())
+	check(loaded.memorial == original.memorial, "the memorial survives the save")
 	play_weeks(original, 6)
 	play_weeks(loaded, 6)
 	check(loaded.to_dict() == original.to_dict(), "the weeks after loading give the same result")
@@ -800,6 +803,8 @@ func test_invalid_save_is_detected() -> bool:
 		"dragon with 5 stats": func(g: Dictionary) -> void: g["dragons"][0]["stats"].pop_back(),
 		"dragon with no level": func(g: Dictionary) -> void: g["dragons"][0].erase("level"),
 		"dragon with a name that is not text": func(g: Dictionary) -> void: g["dragons"][0]["name"] = 3,
+		"memorial that is not a list": func(g: Dictionary) -> void: g["memorial"] = "ninguém",
+		"memorial record with no stats": func(g: Dictionary) -> void: g["memorial"] = [{"id": 1, "name": "A", "wins": 0, "titles": 0}],
 	}
 	for label: String in changes:
 		var copy: Dictionary = good["game"].duplicate(true)
@@ -812,6 +817,8 @@ func test_invalid_save_is_detected() -> bool:
 		"report with only the week": {"week": 3},
 		"report with births as text": _report_with(alert_report, "births", "nenhum"),
 		"report with free egg as text": _report_with(alert_report, "free_egg", "sim"),
+		"report with deaths as text": _report_with(alert_report, "deaths", "nenhuma"),
+		"report with phase changes as text": _report_with(alert_report, "phase_changes", "nenhuma"),
 		"report with an alert with no text": _report_with(alert_report, "alerts", [{"kind": "hatch"}]),
 	}
 	for label: String in bad_reports:
