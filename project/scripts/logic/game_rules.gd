@@ -34,8 +34,13 @@ extends Resource
 @export var dragon_names: Array[String] = []
 
 @export_group("Age")
+## The dragon dies in this week of life, after its action (vault/llm/Vida do dragão.md).
+@export var life_weeks: int = 300
 ## Last week of life of each phase but the last: Filhote, Auge (vault/llm/Vida do dragão.md).
 @export var phase_last_weeks: Array[int] = [50, 100]
+@export var phase_names: Array[String] = ["Filhote", "Auge", "Velhice"]
+## The alert "faltam N semanas de vida" comes once, when this many weeks of life are left.
+@export var last_weeks_alert: int = 8
 
 @export_group("Alerts")
 ## The most weeks of 1 click of "Avançar até um aviso".

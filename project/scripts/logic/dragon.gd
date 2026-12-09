@@ -37,6 +37,19 @@ func power() -> float:
 	return genome.power()
 
 
+## The values a fight uses: stats, resistances and age (vault/llm/Batalha.md).
+func duelist() -> Duelist:
+	var resistances: Array[float] = []
+	for index in Genome.RESISTANCE_COUNT:
+		resistances.append(resistance(index))
+	return Duelist.new(stats.duplicate(), resistances, age)
+
+
+## Mean of the 6 trainable stats × age factor (vault/llm/Batalha.md, Vitalidade).
+func vitality() -> float:
+	return FightRules.vitality(duelist())
+
+
 ## A copy of the dragon for the save. The genome goes as canonical text (vault/llm/Save.md).
 func to_dict() -> Dictionary:
 	return {

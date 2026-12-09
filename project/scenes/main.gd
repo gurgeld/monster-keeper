@@ -1,7 +1,7 @@
 ## Prototype screens of the redesign with dragons: the Week screen and the "Mais" menu
 ## (vault/Fluxo de telas.md). The UI is built in code because it is temporary. It has no game rules.
-## For now dragons only rest: the screens of the Calendar, Breeding, the word notebook and the
-## Memorial are hidden until their tickets bring them back.
+## For now dragons only rest: the screens of the Calendar, Breeding and the word notebook
+## are hidden until their tickets bring them back.
 extends Control
 
 const RULES_PATH := "res://data/rules.tres"
@@ -10,13 +10,13 @@ const SCREENS := {
 	"shop": "Loja",
 	"eggs": "Ovos",
 	"slots": "Vagas e venda",
+	"memorial": "Memorial",
 	"game": "Jogo",
 }
 ## In the order of TrainingRules.Stat.
 const STAT_NAMES: Array[String] = ["Golpe", "Mordida", "Fogo", "Velocidade", "Precisão", "Inteligência"]
 ## In the order of the genome letters a, b, c.
 const RESISTANCE_NAMES: Array[String] = ["Res. Golpe", "Res. Mordida", "Res. Fogo"]
-const PHASE_NAMES: Array[String] = ["Filhote", "Auge", "Velhice"]
 const SEX_NAMES := {Dragon.Sex.MALE: "Macho", Dragon.Sex.FEMALE: "Fêmea"}
 
 const EXPORT_FILE_NAME := "monster-keeper-save.json"
@@ -111,6 +111,8 @@ func show_week() -> void:
 			add_label("As semanas %d a %d passaram." % [int(last_report["week"]), last_week])
 		for dragon_id: Variant in last_report["births"]:
 			add_birth_card(int(dragon_id))
+		for dragon_id: Variant in last_report.get("deaths", []):
+			add_death_card(int(dragon_id))
 		add_report_stop(last_report)
 		if last_report["shop_refreshed"]:
 			add_label("A loja trocou os ovos.")
@@ -272,6 +274,40 @@ func add_birth_card(dragon_id: int) -> void:
 	add_label("  ".join(stats), 16, box)
 
 
+## Big death card: the memorial record of the dragon (vault/Fluxo de telas.md, O que aconteceu).
+func add_death_card(dragon_id: int) -> void:
+	var record := game.memorial_of(dragon_id)
+	if record.is_empty():
+		return
+	var card := PanelContainer.new()
+	content.add_child(card)
+	var box := VBoxContainer.new()
+	card.add_child(box)
+	add_label("%s morreu na semana %d de vida." % [record["name"], game.rules.life_weeks], 24, box)
+	add_memorial_record(record, box)
+
+
+## Final stats, wins and titles of a dead dragon.
+func add_memorial_record(record: Dictionary, parent: Node) -> void:
+	var stats := PackedStringArray()
+	for stat in STAT_NAMES.size():
+		stats.append("%s %d" % [STAT_NAMES[stat], int(record["stats"][stat])])
+	add_label("  ".join(stats), 16, parent)
+	add_label("Vitórias %d — títulos %d" % [int(record["wins"]), int(record["titles"])], 16, parent)
+
+
+## The dead dragons, the oldest first. A sold dragon does not enter (vault/llm/Progressão.md, Venda).
+func show_memorial() -> void:
+	clear_content()
+	add_label(SCREENS["memorial"], 28)
+	if game.memorial.is_empty():
+		add_label("Nenhum dragão morreu ainda.")
+	for record: Dictionary in game.memorial:
+		add_label(record["name"], 20)
+		add_memorial_record(record, content)
+	add_button("Voltar", show_week).grab_focus()
+
+
 ## The genes with a space between them, or a text for an empty genome.
 func genome_display(genome: Genome) -> String:
 	var text := genome.to_text()
@@ -291,7 +327,7 @@ func show_sheet(dragon_id: int) -> void:
 	clear_content()
 	add_label(dragon.name, 28)
 	add_label("%s — %s, semana %d de vida — nível %s — vitórias %d — títulos %d" % [SEX_NAMES[dragon.sex],
-		PHASE_NAMES[game.rules.phase_of(dragon.age)], dragon.age, game.rules.tournament_levels[dragon.level].name,
+		game.rules.phase_names[game.rules.phase_of(dragon.age)], dragon.age, game.rules.tournament_levels[dragon.level].name,
 		dragon.wins, dragon.titles])
 	add_label("Rotina: descansar (o treino volta numa versão futura).")
 	show_refusal()
@@ -300,6 +336,8 @@ func show_sheet(dragon_id: int) -> void:
 	add_label("%s — %s" % [genome_display(dragon.genome), power_text(dragon.genome)])
 
 	add_label("Stats", 22)
+	add_label("Vitalidade %d (média dos 6 stats × fator de idade %d%%)" % [roundi(dragon.vitality()),
+		roundi(FightRules.age_factor(dragon.age) * 100)])
 	for stat in STAT_NAMES.size():
 		add_label("%s %d — Bônus %d%%" % [STAT_NAMES[stat], dragon.stats[stat], roundi(dragon.bonus(stat) * 100)])
 	add_label("Resistências", 22)
@@ -487,7 +525,7 @@ func show_slots() -> void:
 	for dragon in game.dragons:
 		var row := HBoxContainer.new()
 		content.add_child(row)
-		add_label("%s — %s, nível %s" % [dragon.name, PHASE_NAMES[game.rules.phase_of(dragon.age)],
+		add_label("%s — %s, nível %s" % [dragon.name, game.rules.phase_names[game.rules.phase_of(dragon.age)],
 			game.rules.tournament_levels[dragon.level].name], 16, row)
 		add_button("Vender por %d" % game.dragon_sale_price(dragon), on_sell_dragon.bind(dragon.id, show_slots), row)
 	add_button("Voltar", show_week).grab_focus()
@@ -519,5 +557,7 @@ func show_screen(screen: String) -> void:
 			show_eggs()
 		"slots":
 			show_slots()
+		"memorial":
+			show_memorial()
 		"game":
 			show_game_screen()
