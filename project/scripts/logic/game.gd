@@ -448,7 +448,9 @@ static func _is_egg(egg: Variant) -> bool:
 
 
 static func _is_dragon(dragon: Variant) -> bool:
-	if not (_has_whole_numbers(dragon, ["id", "sex", "age", "level", "wins", "titles"]) and dragon.get("name") is String
+	if not (_has_whole_numbers(dragon, ["id", "sex", "age", "level", "wins", "titles", "fatigue", "tension",
+			"motivation", "hunger", "rests_in_a_row", "diet"]) and dragon.get("name") is String
+			and int(dragon["diet"]) in Dragon.Diet.values()
 			and Genome.is_valid_text(dragon.get("genome"))):
 		return false
 	if not (_is_list_of(dragon.get("stats"), _is_whole_number) and dragon["stats"].size() == TrainingRules.Stat.size()):
@@ -468,6 +470,14 @@ static func report_error(report: Dictionary) -> String:
 		return "O relatório não tem a semana, a troca da loja ou o ovo grátis."
 	if not _is_list_of(report.get("births"), _is_whole_number):
 		return "O relatório não tem a lista de nascimentos."
+	if not _is_list_of(report.get("actions"), func(entry: Variant) -> bool:
+			return _has_whole_numbers(entry, ["dragon", "action"]) and _is_list_of(entry.get("gains"), _is_whole_number)):
+		return "O relatório não tem as ações da semana."
+	if not _is_list_of(report.get("limits"), func(limit: Variant) -> bool:
+			return _has_whole_numbers(limit, ["dragon", "attribute", "value"])):
+		return "O relatório não tem os limites de Fadiga e Tensão."
+	if not _is_list_of(report.get("diet_falls"), _is_whole_number):
+		return "O relatório não tem as dietas sem dinheiro."
 	if report.has("last_week") and not _is_whole_number(report["last_week"]):
 		return "O relatório não tem a última semana."
 	if report.has("stop") and not (report["stop"] is String and _is_whole_number(report.get("weeks"))

@@ -64,6 +64,12 @@ func to_dict() -> Dictionary:
 		"genome": genome.to_text(),
 		"stats": stats.duplicate(),
 		"age": age,
+		"fatigue": fatigue,
+		"tension": tension,
+		"motivation": motivation,
+		"hunger": hunger,
+		"rests_in_a_row": rests_in_a_row,
+		"diet": diet,
 		"routine": routine.to_dict(),
 		"level": level,
 		"wins": wins,
@@ -79,6 +85,12 @@ static func from_dict(data: Dictionary) -> Dragon:
 	dragon.genome = Genome.parse(data["genome"])
 	dragon.stats.assign(data["stats"].map(func(value: Variant) -> int: return int(value)))
 	dragon.age = int(data["age"])
+	dragon.fatigue = int(data["fatigue"])
+	dragon.tension = int(data["tension"])
+	dragon.motivation = int(data["motivation"])
+	dragon.hunger = int(data["hunger"])
+	dragon.rests_in_a_row = int(data["rests_in_a_row"])
+	dragon.diet = int(data["diet"]) as Diet
 	dragon.routine = Routine.from_dict(data["routine"])
 	dragon.level = int(data["level"])
 	dragon.wins = int(data["wins"])

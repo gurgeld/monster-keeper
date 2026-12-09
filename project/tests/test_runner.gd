@@ -61,6 +61,7 @@ func _initialize() -> void:
 		"test_diet_falls_to_low_without_money",
 		"test_alerts_fatigue_80_and_tension_70_only_in_the_week_they_get_there",
 		"test_pending_routine_items",
+		"test_state_attributes_diet_and_routine_survive_the_save",
 		"test_event_seed",
 		"test_old_save_migrates_to_current_version",
 		"test_save_of_the_old_design_cannot_migrate",
@@ -1619,6 +1620,48 @@ func test_pending_routine_items() -> bool:
 	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 90, "action": Routine.REST}]
 	game.set_routine(dragon.id, [GOLPE_TRAINING], fatigue_rule)
 	check(pending_with(game, "Rotina").is_empty(), "a rule on the Fadiga removes it")
+	return true
+
+
+func test_state_attributes_diet_and_routine_survive_the_save() -> bool:
+	var game := game_with_dragon(93)
+	var dragon: Dragon = game.dragons[0]
+	var steps: Array[int] = [GOLPE_TRAINING, Routine.REST, Routine.REST]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 70, "action": Routine.REST}]
+	game.set_routine(dragon.id, steps, fatigue_rule)
+	game.set_diet(dragon.id, Dragon.Diet.HIGH)
+	dragon.motivation = -18
+	for i in 2:
+		game.advance_week()
+	check(dragon.rests_in_a_row == 1 and dragon.fatigue == 5 and dragon.hunger == -20, "the dragon is in the middle of its rests")
+	var report := game.advance_week()
+	var json := JSON.stringify(SaveFormat.make(game, report))
+	var parsed := SaveFormat.parse(json)
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with state attributes and the week report opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.to_dict() == game.to_dict(), "to_dict -> JSON -> from_dict gives the same state")
+	var copy := loaded.dragon_of(dragon.id)
+	check(copy.fatigue == dragon.fatigue and copy.tension == dragon.tension and copy.motivation == -18
+		and copy.hunger == -30 and copy.rests_in_a_row == 2 and copy.diet == Dragon.Diet.HIGH,
+		"the 4 attributes, the rest count and the diet survive the save")
+	for i in 5:
+		game.advance_week()
+		loaded.advance_week()
+	check(loaded.to_dict() == game.to_dict(), "the weeks after loading give the same result")
+	var bad := {
+		"dragon with no Fadiga": func(d: Dictionary) -> void: d.erase("fatigue"),
+		"dragon with Tensão as text": func(d: Dictionary) -> void: d["tension"] = "alta",
+		"dragon with no rest count": func(d: Dictionary) -> void: d.erase("rests_in_a_row"),
+		"dragon with an unknown diet": func(d: Dictionary) -> void: d["diet"] = 5,
+	}
+	for label: String in bad:
+		var data: Dictionary = SaveFormat.make(game, {}).duplicate(true)
+		bad[label].call(data["game"]["dragons"][0])
+		check(SaveFormat.parse(JSON.stringify(data))["status"] == SaveFormat.Status.INVALID, "invalid save: %s" % label)
+	var broken := report.duplicate(true)
+	broken["actions"] = "nada"
+	check(SaveFormat.parse(JSON.stringify(SaveFormat.make(game, broken)))["status"] == SaveFormat.Status.INVALID,
+		"invalid save: report with actions as text")
 	return true
 
 
