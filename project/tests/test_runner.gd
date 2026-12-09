@@ -48,6 +48,14 @@ func _initialize() -> void:
 		"test_save_round_trip",
 		"test_invalid_save_is_detected",
 		"test_full_cycle_from_shop_to_sale",
+		"test_training_week_follows_the_note_example",
+		"test_training_gain_uses_the_state_of_the_start_of_the_week",
+		"test_training_adds_fatigue_and_tension_with_high_fatigue",
+		"test_consecutive_rests_remove_more_fatigue_and_tension",
+		"test_another_action_resets_the_rest_count",
+		"test_routine_rule_on_fatigue_decides_the_week",
+		"test_routine_list_starts_again_only_when_the_list_changes",
+		"test_invalid_routine_is_refused",
 		"test_event_seed",
 		"test_old_save_migrates_to_current_version",
 		"test_save_of_the_old_design_cannot_migrate",
@@ -1340,6 +1348,165 @@ func test_same_egg_generator_seed_gives_same_genome() -> bool:
 		genomes[text] = true
 	check(all_ok, "the same seed gives the same genome")
 	check(genomes.size() > 100, "other seeds give other genomes")
+	return true
+
+
+# --- Training and state attributes in the game (vault/llm/Treino semanal.md, vault/llm/Atributos de estado.md) ---
+
+const GOLPE_TRAINING := TrainingRules.Training.GOLPE
+
+
+## A game with 1 dragon that has the stats and genome of the note example: Golpe 100 (bonus 130%),
+## Velocidade 50, Inteligência 20 (bonus 110%), the other stats 10.
+func game_with_example_dragon(game_seed: int) -> Game:
+	var game := game_with_dragon(game_seed)
+	var dragon: Dragon = game.dragons[0]
+	dragon.genome = Genome.parse("0a2a0d1d0i")
+	dragon.stats.assign([100, 10, 10, 50, 10, 20])
+	return game
+
+
+func test_training_week_follows_the_note_example() -> bool:
+	var game := game_with_example_dragon(80)
+	var dragon: Dragon = game.dragons[0]
+	check(game.set_routine(dragon.id, [GOLPE_TRAINING], []) == "", "the routine can have a training")
+	var report := game.advance_week()
+	check(dragon.stats == [128, 10, 10, 68, 10, 33], "Golpe +28, Velocidade +18, Inteligência +13 (got %s)" % [dragon.stats])
+	check(report["actions"] == [{"dragon": dragon.id, "action": GOLPE_TRAINING, "gains": [28, 0, 0, 18, 0, 13]}],
+		"the report has the action and the gain of each stat (got %s)" % [report["actions"]])
+	return true
+
+
+func test_training_gain_uses_the_state_of_the_start_of_the_week() -> bool:
+	var game := game_with_example_dragon(81)
+	var dragon: Dragon = game.dragons[0]
+	game.set_routine(dragon.id, [GOLPE_TRAINING], [])
+	# Spreadsheet example: Fator geral 92.69%.
+	dragon.fatigue = 40
+	dragon.tension = 10
+	dragon.motivation = 30
+	dragon.hunger = -20
+	var report := game.advance_week()
+	check(report["actions"][0]["gains"] == [26, 0, 0, 17, 0, 13],
+		"the gain uses the Fator geral of the start of the week (got %s)" % [report["actions"][0]["gains"]])
+	check(dragon.fatigue == 55, "the Fadiga changes after the gain")
+	return true
+
+
+func test_training_adds_fatigue_and_tension_with_high_fatigue() -> bool:
+	var game := game_with_dragon(82)
+	var dragon: Dragon = game.dragons[0]
+	check(dragon.fatigue == 0 and dragon.tension == 0 and dragon.motivation == 0 and dragon.hunger == 0,
+		"a newborn has the 4 state attributes at 0")
+	game.set_routine(dragon.id, [GOLPE_TRAINING], [])
+	var seen: Array = []
+	for i in 7:
+		game.advance_week()
+		seen.append([dragon.fatigue, dragon.tension])
+	check(seen == [[15, 0], [30, 0], [45, 0], [60, 0], [75, 0], [90, 5], [100, 10]],
+		"training: Fadiga +15 up to 100; Tensão +5 only when the Fadiga was 61 or more (got %s)" % [seen])
+	for i in 13:
+		game.advance_week()
+	check(dragon.fatigue == 100 and dragon.tension == 75, "Fadiga stays at 100 and Tensão keeps going up")
+	for i in 6:
+		game.advance_week()
+	check(dragon.tension == 100, "Tensão stays at 100")
+	return true
+
+
+func test_consecutive_rests_remove_more_fatigue_and_tension() -> bool:
+	var game := game_with_dragon(83)
+	var dragon: Dragon = game.dragons[0]
+	dragon.fatigue = 100
+	dragon.tension = 30
+	var seen: Array = []
+	for i in 5:
+		game.advance_week()
+		seen.append([dragon.fatigue, dragon.tension])
+	check(seen == [[90, 30], [70, 25], [40, 15], [10, 5], [0, 0]],
+		"rests in a row: Fadiga −10/−20/−30/−30, Tensão 0/−5/−10/−10, stop at 0 (got %s)" % [seen])
+	return true
+
+
+func test_another_action_resets_the_rest_count() -> bool:
+	var game := game_with_dragon(84)
+	var dragon: Dragon = game.dragons[0]
+	game.set_routine(dragon.id, [Routine.REST, Routine.REST, GOLPE_TRAINING], [])
+	dragon.fatigue = 80
+	dragon.tension = 20
+	var seen: Array = []
+	for i in 4:
+		game.advance_week()
+		seen.append([dragon.fatigue, dragon.tension])
+	check(seen == [[70, 20], [50, 15], [65, 15], [55, 15]],
+		"a training between rests starts the count again (got %s)" % [seen])
+	return true
+
+
+func actions_of(report: Dictionary) -> Array:
+	return report["actions"].map(func(entry: Dictionary) -> int: return entry["action"])
+
+
+func test_routine_rule_on_fatigue_decides_the_week() -> bool:
+	var game := game_with_dragon(85)
+	var dragon: Dragon = game.dragons[0]
+	var rest_at_45: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 45, "action": Routine.REST}]
+	game.set_routine(dragon.id, [GOLPE_TRAINING, TrainingRules.Training.FOGO], rest_at_45)
+	var seen: Array = []
+	for i in 6:
+		seen.append_array(actions_of(game.advance_week()))
+	var fogo := TrainingRules.Training.FOGO
+	# Fadiga at the start: 0, 15, 30, 45 (rule), 35, 50 (rule).
+	check(seen == [GOLPE_TRAINING, fogo, GOLPE_TRAINING, Routine.REST, fogo, Routine.REST],
+		"a true rule decides the week and the list does not move (got %s)" % [seen])
+	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 10, "action": fogo}]
+	game.set_routine(dragon.id, [Routine.REST], tension_rule)
+	dragon.tension = 10
+	check(actions_of(game.advance_week()) == [fogo], "a rule can read the Tensão")
+	return true
+
+
+func test_routine_list_starts_again_only_when_the_list_changes() -> bool:
+	var game := game_with_dragon(86)
+	var dragon: Dragon = game.dragons[0]
+	var mordida := TrainingRules.Training.MORDIDA
+	var steps: Array[int] = [GOLPE_TRAINING, mordida, Routine.REST]
+	game.set_routine(dragon.id, steps, [])
+	game.advance_week()
+	var new_rules: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 100, "action": Routine.REST}]
+	game.set_routine(dragon.id, steps, new_rules)
+	check(actions_of(game.advance_week()) == [mordida], "new rules alone keep the step of the list")
+	game.set_routine(dragon.id, [GOLPE_TRAINING, mordida], new_rules)
+	check(actions_of(game.advance_week()) == [GOLPE_TRAINING], "a new list starts again at step 1")
+	return true
+
+
+func test_invalid_routine_is_refused() -> bool:
+	var game := game_with_dragon(87)
+	var dragon: Dragon = game.dragons[0]
+	var none: Array[Dictionary] = []
+	var nine: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+	var eight: Array[int] = [0, 1, 2, 3, 4, 5, 6, Routine.REST]
+	var rule := {"attribute": Routine.Attribute.FATIGUE, "threshold": 50, "action": Routine.REST}
+	var four_rules: Array[Dictionary] = [rule, rule, rule, rule]
+	var three_rules: Array[Dictionary] = [rule, rule, rule]
+	var motivation_rule: Array[Dictionary] = [{"attribute": 2, "threshold": 50, "action": Routine.REST}]
+	var high_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 101, "action": Routine.REST}]
+	var empty: Array[int] = []
+	var bad_step: Array[int] = [7]
+	check(game.set_routine(dragon.id, eight, three_rules) == "", "8 steps (the 7 trainings and rest) and 3 rules are valid")
+	for label: String in ["empty list", "9 steps", "4 rules", "rule on another attribute", "N above 100", "unknown training"]:
+		var result: String = {
+			"empty list": func() -> String: return game.set_routine(dragon.id, empty, none),
+			"9 steps": func() -> String: return game.set_routine(dragon.id, nine, none),
+			"4 rules": func() -> String: return game.set_routine(dragon.id, eight, four_rules),
+			"rule on another attribute": func() -> String: return game.set_routine(dragon.id, eight, motivation_rule),
+			"N above 100": func() -> String: return game.set_routine(dragon.id, eight, high_rule),
+			"unknown training": func() -> String: return game.set_routine(dragon.id, bad_step, none),
+		}[label].call()
+		check(result != "", "invalid routine is refused: %s" % label)
+	check(dragon.routine.steps == eight and dragon.routine.rules.size() == 3, "a refused routine changes nothing")
+	check(game.set_routine(999, eight, none) != "", "a dragon not in the ranch is refused")
 	return true
 
 

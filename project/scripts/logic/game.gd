@@ -49,10 +49,15 @@ func new_entity_id() -> int:
 
 
 ## Plays the whole week in the fixed order of vault/Treino semanal.md and returns the report:
-## {"week", "births": [dragon ID], "shop_refreshed", "free_egg"}.
+## {"week", "actions": [{"dragon", "action", "gains"}], "births": [dragon ID], "shop_refreshed", "free_egg"}.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
-	# 1 and 2. Actions: every dragon rests, and a rest changes nothing yet.
+	# 1. Decide each dragon's action, with the values of the start of the week.
+	var decided: Array[int] = []
+	for dragon in dragons:
+		decided.append(dragon.routine.take_action(dragon.fatigue, dragon.tension))
+	# 2. Run the actions.
+	report["actions"] = _run_actions(decided)
 	# 3. Age:
 	for dragon in dragons:
 		dragon.age += 1
@@ -223,11 +228,68 @@ func rename(dragon_id: int, new_name: String) -> String:
 	return ""
 
 
+## Replaces the routine of a dragon. steps are TrainingRules.Training values or Routine.REST; each rule
+## is {"attribute": Routine.Attribute, "threshold": int, "action": int}. A new list starts again at
+## step 1; new rules alone keep the step. Returns "" on success, or the reason for the refusal.
+func set_routine(dragon_id: int, steps: Array[int], routine_rules: Array[Dictionary]) -> String:
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	var error := Routine.error(steps, routine_rules, rules.routine_max_steps, rules.routine_max_rules)
+	if error != "":
+		return error
+	var routine := dragon.routine
+	if routine.steps != steps:
+		routine.steps = steps.duplicate()
+		routine.next_step = 0
+	routine.rules = routine_rules.duplicate(true)
+	return ""
+
+
 func dragon_of(dragon_id: int) -> Dragon:
 	for dragon in dragons:
 		if dragon.id == dragon_id:
 			return dragon
 	return null
+
+
+## Runs the decided action of each dragon (in the order of dragons). The gain uses the values of
+## the start of the week. Returns one entry per dragon: {"dragon", "action", "gains"}; a rest
+## has 6 zero gains.
+func _run_actions(decided: Array[int]) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	for i in dragons.size():
+		var dragon := dragons[i]
+		var gains: Array[int] = [0, 0, 0, 0, 0, 0]
+		if decided[i] != Routine.REST:
+			gains = _training_gains(dragon, decided[i])
+		for stat in gains.size():
+			dragon.stats[stat] += gains[stat]
+		_change_state_after(dragon, decided[i])
+		entries.append({"dragon": dragon.id, "action": decided[i], "gains": gains})
+	return entries
+
+
+func _training_gains(dragon: Dragon, training: int) -> Array[int]:
+	var bonus: Array[float] = []
+	for stat in TrainingRules.Stat.size():
+		bonus.append(dragon.bonus(stat))
+	var factor := rules.training_rules.general_factor(dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger)
+	return rules.training_rules.gains(training, dragon.stats, bonus, factor)
+
+
+## Fadiga and Tensão after the action (vault/llm/Atributos de estado.md).
+func _change_state_after(dragon: Dragon, action: int) -> void:
+	if action == Routine.REST:
+		dragon.rests_in_a_row += 1
+		var index := mini(dragon.rests_in_a_row, rules.rest_fatigue.size()) - 1
+		dragon.fatigue = maxi(dragon.fatigue - rules.rest_fatigue[index], 0)
+		dragon.tension = maxi(dragon.tension - rules.rest_tension[index], 0)
+		return
+	dragon.rests_in_a_row = 0
+	if dragon.fatigue >= rules.high_fatigue:
+		dragon.tension = mini(dragon.tension + rules.tension_from_high_fatigue, Dragon.MAX_TENSION)
+	dragon.fatigue = mini(dragon.fatigue + rules.training_fatigue, Dragon.MAX_FATIGUE)
 
 
 ## Moves each incubation 1 week. After the last week, the egg hatches and the dragon keeps

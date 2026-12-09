@@ -33,6 +33,23 @@ extends Resource
 ## Names for the roll at the hatch (vault/Fluxo de telas.md, Nascimento).
 @export var dragon_names: Array[String] = []
 
+@export_group("Training")
+## The pure training rules: Modificador table and Fator geral (vault/llm/Treino semanal.md).
+@export var training_rules: TrainingRules
+## Limits of a routine (vault/llm/Treino semanal.md, Semana e rotina).
+@export var routine_max_steps: int = 8
+@export var routine_max_rules: int = 3
+
+@export_group("State attributes")
+## Changes after the action of the week (vault/llm/Atributos de estado.md).
+@export var training_fatigue: int = 15
+## A training with this Fadiga or more before the action adds tension_from_high_fatigue.
+@export var high_fatigue: int = 61
+@export var tension_from_high_fatigue: int = 5
+## Removed by the 1st, 2nd, 3rd (and each later) rest in a row.
+@export var rest_fatigue: Array[int] = [10, 20, 30]
+@export var rest_tension: Array[int] = [0, 5, 10]
+
 @export_group("Age")
 ## Last week of life of each phase but the last: Filhote, Auge (vault/llm/Vida do dragão.md).
 @export var phase_last_weeks: Array[int] = [50, 100]

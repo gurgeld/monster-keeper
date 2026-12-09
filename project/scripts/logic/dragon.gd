@@ -4,6 +4,13 @@ class_name Dragon
 extends RefCounted
 
 enum Sex { MALE, FEMALE }
+## Ranges of the state attributes (vault/llm/Atributos de estado.md).
+const MAX_FATIGUE := 100
+const MAX_TENSION := 100
+const MIN_MOTIVATION := -100
+const MAX_MOTIVATION := 100
+const MIN_HUNGER := -100
+const MAX_HUNGER := 100
 
 ## Fixed ID in the game (the ID of its egg).
 var id := 0
@@ -17,6 +24,14 @@ var stats: Array[int] = []
 var age := 0
 ## For now a dragon only rests (vault/Treino semanal.md, Semana e rotina).
 var routine := Routine.new()
+## State attributes: integers, 0 at birth (vault/llm/Atributos de estado.md).
+var fatigue := 0
+var tension := 0
+var motivation := 0
+## Positive = hungry, negative = well fed.
+var hunger := 0
+## Weeks of rest in a row. Any other action sets it to 0.
+var rests_in_a_row := 0
 ## Index in GameRules.tournament_levels. Every dragon starts in the Regional (vault/llm/Progressão.md, Níveis).
 var level := 0
 var wins := 0

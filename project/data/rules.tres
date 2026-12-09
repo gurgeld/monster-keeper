@@ -7,6 +7,7 @@
 [ext_resource type="Resource" path="res://data/tournament_levels/regional.tres" id="level_regional"]
 [ext_resource type="Resource" path="res://data/tournament_levels/nacional.tres" id="level_nacional"]
 [ext_resource type="Resource" path="res://data/tournament_levels/mundial.tres" id="level_mundial"]
+[ext_resource type="Resource" path="res://data/training_rules.tres" id="training_rules"]
 
 [resource]
 script = ExtResource("1")
@@ -25,6 +26,14 @@ incubation_weeks = 4
 initial_stat_min = 10
 initial_stat_max = 30
 dragon_names = Array[String](["Bolota", "Faísca", "Trovão", "Pipoca", "Brasa", "Nuvem", "Tufão", "Pedrinha", "Chispa", "Garoa", "Rabisco", "Tição", "Cometa", "Fubá", "Jabuti", "Mandioca", "Pitoco", "Quindim", "Ventania", "Zabumba", "Cacau", "Granizo", "Farofa", "Biscoito", "Relâmpago", "Sereno", "Tapioca", "Coral", "Pimenta", "Orvalho"])
+training_rules = ExtResource("training_rules")
+routine_max_steps = 8
+routine_max_rules = 3
+training_fatigue = 15
+high_fatigue = 61
+tension_from_high_fatigue = 5
+rest_fatigue = Array[int]([10, 20, 30])
+rest_tension = Array[int]([0, 5, 10])
 phase_last_weeks = Array[int]([50, 100])
 advance_until_alert_weeks = 60
 tournament_levels = Array[ExtResource("4")]([ExtResource("level_regional"), ExtResource("level_nacional"), ExtResource("level_mundial")])
