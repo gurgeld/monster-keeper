@@ -152,6 +152,10 @@ func _initialize() -> void:
 		"test_rounds_to_die_follows_the_spreadsheet_and_the_order_of_size",
 		"test_fight_result_draws_inside_the_5_percent_band",
 		"test_fight_margin",
+		"test_tournament_plays_15_fights_and_gives_2_1_0_points",
+		"test_tournament_tie_break_1_head_to_head",
+		"test_tournament_tie_break_2_margin_sum",
+		"test_tournament_tie_break_3_edition_seed",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3094,4 +3098,83 @@ func test_fight_margin() -> bool:
 	check(is_equal_approx(FightRules.margin(8.0, 12.0), -0.4), "the loser gets the negative margin")
 	check(FightRules.margin(5.0, 5.0) == 0.0, "equal values give margin 0")
 	check(FightRules.margin(0.0, 0.0) == 0.0, "0 and 0 give margin 0")
+	return true
+
+
+## The 15 bouts of a table of 6. Every pair draws with 10 and 10, except the
+## pairs in "changes" ("a-b": [r_a, r_b]).
+func make_bouts(changes: Dictionary) -> Array[Dictionary]:
+	var bouts: Array[Dictionary] = []
+	for a in 6:
+		for b in range(a + 1, 6):
+			var r: Array = changes.get("%d-%d" % [a, b], [10.0, 10.0])
+			bouts.append({"a": a, "b": b, "r_a": r[0], "r_b": r[1]})
+	return bouts
+
+
+func test_tournament_plays_15_fights_and_gives_2_1_0_points() -> bool:
+	# Dragon i beats every dragon after it, except 4 and 5, which draw.
+	var changes := {}
+	for a in 6:
+		for b in range(a + 1, 6):
+			changes["%d-%d" % [a, b]] = [20.0, 10.0]
+	changes["4-5"] = [10.0, 10.0]
+	var table := TournamentTable.standings(make_bouts(changes), 1, 0.05)
+	check(table["points"] == [10, 8, 6, 4, 1, 1], "win 2, draw 1, loss 0")
+	check(table["ranking"].slice(0, 4) == [0, 1, 2, 3], "more points go first")
+
+	var duelists: Array[Duelist] = []
+	for stat: int in [100, 300, 500, 700, 900, 200]:
+		duelists.append(Duelist.new([stat, stat, stat, stat, stat, stat], [1.0, 1.0, 1.0], 75))
+	var played := TournamentTable.play(duelists, 1, 0.05)
+	check(played["bouts"].size() == 15, "6 dragons play 15 fights")
+	for i in 6:
+		var fights: int = played["bouts"].filter(func(bout: Dictionary) -> bool: return bout["a"] == i or bout["b"] == i).size()
+		check(fights == 5, "dragon %d fights 5 times" % i)
+	var total := 0
+	for points: int in played["points"]:
+		total += points
+	check(total == 30, "15 fights give 30 points")
+	check(played["ranking"] == [4, 3, 2, 1, 5, 0], "the strongest dragon goes first")
+	return true
+
+
+func test_tournament_tie_break_1_head_to_head() -> bool:
+	# 0 beats 1 by a small margin and loses to 4; 1 beats 3 by a large margin.
+	# 0 and 1 end with 5 points; the margin sum of 1 is larger, but 0 beat 1.
+	var changes := {"0-1": [11.0, 10.0], "0-4": [10.0, 11.0], "1-3": [100.0, 10.0]}
+	var table := TournamentTable.standings(make_bouts(changes), 1, 0.05)
+	check(table["points"][0] == 5 and table["points"][1] == 5, "0 and 1 have the same points")
+	check(table["margin_sums"][1] > table["margin_sums"][0], "1 has the larger margin sum")
+	check(table["ranking"][0] == 4, "4 has the most points")
+	check(table["ranking"].find(0) < table["ranking"].find(1), "head to head puts 0 before 1")
+	return true
+
+
+func test_tournament_tie_break_2_margin_sum() -> bool:
+	# 0 and 1 draw (1 is a bit better, inside the band). 0 beats 2 by a large
+	# margin; 1 beats 3 by a small margin. Same points, same head to head.
+	var changes := {"0-1": [10.0, 10.4], "0-2": [100.0, 10.0], "1-3": [11.0, 10.0]}
+	var table := TournamentTable.standings(make_bouts(changes), 1, 0.05)
+	check(table["points"][0] == 6 and table["points"][1] == 6, "0 and 1 have the same points")
+	var expected_0 := FightRules.margin(10.0, 10.4) + 90.0 / 55.0
+	check(is_equal_approx(table["margin_sums"][0], expected_0), "the margin sum counts every fight, draws too")
+	check(table["ranking"].slice(0, 2) == [0, 1], "the larger margin sum puts 0 before 1")
+	return true
+
+
+func test_tournament_tie_break_3_edition_seed() -> bool:
+	# Every fight is a draw with equal values: points, head to head and margins are equal.
+	var bouts := make_bouts({})
+	var orders := {}
+	for edition_seed in [1, 2, 3, 4, 5]:
+		var ranking: Array = TournamentTable.standings(bouts, edition_seed, 0.05)["ranking"]
+		var numbers := ranking.map(func(i: int) -> int: return TournamentTable.seed_number(edition_seed, i))
+		var sorted_numbers := numbers.duplicate()
+		sorted_numbers.sort()
+		sorted_numbers.reverse()
+		check(numbers == sorted_numbers, "seed %d: the largest number goes first" % edition_seed)
+		check(ranking == TournamentTable.standings(bouts, edition_seed, 0.05)["ranking"], "the same seed gives the same order")
+		orders[ranking] = true
+	check(orders.size() > 1, "other seeds give other orders")
 	return true
