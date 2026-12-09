@@ -36,6 +36,7 @@ func _initialize() -> void:
 		"test_dragon_shows_bonus_resistances_and_power",
 		"test_dragons_only_rest_and_get_older",
 		"test_dragon_dies_in_week_300_and_goes_to_the_memorial",
+		"test_dragon_vitality_follows_the_age",
 		"test_rename_and_name_roll",
 		"test_pending_buttons_of_shop_and_eggs",
 		"test_no_free_egg_with_incubation_or_dragon",
@@ -552,6 +553,17 @@ func test_dragon_dies_in_week_300_and_goes_to_the_memorial() -> bool:
 	return true
 
 
+func test_dragon_vitality_follows_the_age() -> bool:
+	var dragon := Dragon.new()
+	dragon.genome = Genome.parse("0a")
+	dragon.stats.assign([40, 50, 60, 70, 80, 90])
+	var expected := {0: 0.0, 25: 65.0 * 0.75, 75: 65.0, 125: 65.0 * 0.9875, 300: 0.0}
+	for age: int in expected:
+		dragon.age = age
+		check(is_equal_approx(dragon.vitality(), expected[age]), "Vitalidade in week %d is %s (got %s)" % [age, expected[age], dragon.vitality()])
+	return true
+
+
 func test_rename_and_name_roll() -> bool:
 	var game := game_with_dragon(15)
 	var dragon: Dragon = game.dragons[0]
@@ -681,6 +693,7 @@ func test_life_alerts_come_once_each_until_the_death() -> bool:
 	var game := game_with_dragon(78)
 	var dragon: Dragon = game.dragons[0]
 	var name := dragon.name
+	var stats := dragon.stats.duplicate()
 	# Clicks of "Avançar até um aviso" until the dragon dies: [age after the click, alert kinds].
 	var stops := []
 	var texts := []
