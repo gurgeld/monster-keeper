@@ -155,6 +155,11 @@ func _initialize() -> void:
 		"test_egg_generator_gene_counts_follow_the_rarity",
 		"test_egg_generator_letters_do_not_repeat_in_a_grade",
 		"test_same_egg_generator_seed_gives_same_genome",
+		"test_training_gain_note_example",
+		"test_seven_trainings_each_sum_200_percent",
+		"test_training_general_factor",
+		"test_training_gain_never_negative",
+		"test_training_gain_stops_at_999",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3171,4 +3176,74 @@ func test_same_egg_generator_seed_gives_same_genome() -> bool:
 		genomes[text] = true
 	check(all_ok, "the same seed gives the same genome")
 	check(genomes.size() > 100, "other seeds give other genomes")
+	return true
+
+
+# --- Training gain (vault/llm/Treino semanal.md) ---
+
+const TRAINING_RULES_PATH := "res://data/training_rules.tres"
+
+
+func training_rules() -> TrainingRules:
+	return load(TRAINING_RULES_PATH) as TrainingRules
+
+
+func test_training_gain_note_example() -> bool:
+	var rules := training_rules()
+	var points: Array[int] = [100, 10, 10, 50, 10, 20]
+	var bonus: Array[float] = [1.3, 1.0, 1.0, 1.0, 1.0, 1.1]
+	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0)
+	check(gains[TrainingRules.Stat.GOLPE] == 28, "Golpe 100 pts, bonus 130% gains 28")
+	check(gains[TrainingRules.Stat.VELOCIDADE] == 18, "Velocidade 50 pts, bonus 100% gains 18")
+	check(gains[TrainingRules.Stat.INTELIGENCIA] == 13, "Inteligência 20 pts, bonus 110% gains 13")
+	check(gains[TrainingRules.Stat.MORDIDA] == 0, "Golpe training gives nothing to Mordida")
+	return true
+
+
+func test_seven_trainings_each_sum_200_percent() -> bool:
+	var rules := training_rules()
+	check(rules.modifiers.size() == 7, "there are 7 trainings")
+	for training in rules.modifiers.size():
+		var row := rules.modifiers[training]
+		check(row.size() == 6, "training %d has one Modificador per stat" % training)
+		var total := 0.0
+		for value in row:
+			check(value >= 0.0, "training %d has no negative Modificador" % training)
+			total += value
+		# The spreadsheet uses 0.333 and 0.667, so Geral sums 199.8%.
+		check(absf(total - 2.0) < 0.005, "training %d sums 200%%" % training)
+	return true
+
+
+func test_training_general_factor() -> bool:
+	var rules := training_rules()
+	check(absf(rules.general_factor(0, 0, 0, 0) - 1.0) < EPSILON, "neutral state gives 100%")
+	# Spreadsheet example: Fadiga 40%, Tensão 10%, Motivação 30%, Fome −20%.
+	# 0.79 × 1.1 × 1.0666… = 0.926933… (× 100 × 130% gives the M ≈ 120.5 of the spreadsheet)
+	check(absf(rules.general_factor(40, 10, 30, -20) - 0.926933) < 0.00001, "spreadsheet example")
+	check(absf(rules.general_factor(100, 100, 0, 0) - 0.1) < EPSILON, "Fadiga and Tensão 100 leave 10%")
+	check(rules.general_factor(100, 100, -100, 100) > 0.0, "worst state is still positive")
+	return true
+
+
+func test_training_gain_never_negative() -> bool:
+	var rules := training_rules()
+	var points: Array[int] = [999, 999, 999, 999, 999, 999]
+	var bonus: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+	var worst := rules.general_factor(100, 100, -100, 100)
+	for training in TrainingRules.Training.size():
+		for gain in rules.gains(training, points, bonus, worst):
+			check(gain >= 0, "training %d gives no negative gain" % training)
+	return true
+
+
+func test_training_gain_stops_at_999() -> bool:
+	var rules := training_rules()
+	var points: Array[int] = [995, 10, 10, 10, 10, 10]
+	var bonus: Array[float] = [1.7, 1.0, 1.0, 1.0, 1.0, 1.0]
+	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0)
+	check(gains[TrainingRules.Stat.GOLPE] == 4, "995 pts gains only 4: the excess is lost")
+	points[TrainingRules.Stat.GOLPE] = 999
+	gains = rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0)
+	check(gains[TrainingRules.Stat.GOLPE] == 0, "999 pts gains nothing")
 	return true
