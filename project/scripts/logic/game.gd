@@ -74,7 +74,7 @@ func new_entity_id() -> int:
 ## Plays the whole week in the fixed order of vault/Treino semanal.md and returns the report:
 ## {"week", "actions": [{"dragon", "action", "gains"}], "limits": [{"dragon", "attribute", "value"}],
 ## "births", "phase_changes", "last_weeks", "deaths", "diet_falls" (each a list of dragon IDs),
-## "ranch_eggs" (egg IDs),
+## "ranch_eggs" (egg IDs), "tournaments" (see _run_tournament),
 ## "shop_refreshed", "free_egg"}.
 ## "limits" has each Fadiga or Tensão (a Routine.Attribute) that got to its alert value this week.
 func advance_week() -> Dictionary:
