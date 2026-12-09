@@ -97,7 +97,7 @@ A rotina fica na mesma tela da ficha. De cima para baixo:
 
 - **Loja:** 5 ovos, com raça, sexo, preço, as letras e os aspectos dos 2 pais, e a semana da próxima troca. Ver [[Ovo]].
 - **Ovos:** os ovos guardados e o ovo em incubação. Botões Incubar (precisa de vaga livre) e Vender.
-- **Incubação:** primeiro, lançar a [[Palavra]]. Uma palavra do caderno mostra o efeito. Uma palavra fora do caderno mostra "efeito desconhecido", com Estudar e "Lançar sem estudar". Depois, 1 ajuste por semana (música, temperatura, umidade) e a cor do resultado da semana passada. Ver [[Personalidade]].
+- **Incubação:** primeiro, lançar a [[Encantamento|Palavra]]. Uma palavra do caderno mostra o efeito. Uma palavra fora do caderno mostra "efeito desconhecido", com Estudar e "Lançar sem estudar". Depois, 1 ajuste por semana (música, temperatura, umidade) e a cor do resultado da semana passada. Ver [[Personalidade]].
 - **Calendário:** as próximas edições, com nível, raça predominante, terceiro oponente, taxa de inscrição e prêmio. O botão Inscrever abre a **Inscrição**: raça e tipos dos 3 oponentes, faixa de stats do nível, monstro (com a obediência), estratégia e taxa. Ver [[Batalha]].
 - **Procriação:** os pares possíveis, com as letras dos 2 pais lado a lado e os aspectos. Um par bloqueado mostra o motivo. Botão "Conceber nesta semana". Ver [[Procriação]].
 - **Caderno de palavras:** as palavras com o efeito atual e os usos, e o campo para estudar.

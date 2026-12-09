@@ -15,7 +15,7 @@ O protótipo deve medir estes riscos: uma rotina que serve para todos os monstro
 Objetivo: testar a criação de monstro com genética e palavra.
 
 1. O jogador começa com 1000 de dinheiro e compra 1 de 5 ovos na loja ([[Ovo]]). Cada ovo mostra os pais fictícios.
-2. Na semana 1, começa a incubação: o jogador digita uma [[Palavra]].
+2. Na semana 1, começa a incubação: o jogador digita uma [[Encantamento|Palavra]].
 3. A incubação dura **4 semanas**, dentro das 52. O jogador passa cada semana com um clique.
 4. O ovo choca na semana 5. A tela revela o efeito da palavra. A taxa do filho vem dos alelos dos pais ([[Procriação]]).
 5. Da semana 5 à 52 (48 semanas), o jogador treina ([[Treino semanal]]).

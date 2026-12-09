@@ -7,7 +7,7 @@ Decidido no mapa de design (ticket "Economia") e revisto com as chances reais de
 ## Fontes e saídas
 
 - **Fontes:** só prêmios de torneio e vendas. Não existe renda semanal.
-- **Saídas:** ovos da loja, vagas, taxas de inscrição e estudo de palavras (ver [[Palavra]]).
+- **Saídas:** ovos da loja, vagas, taxas de inscrição e lançamento e estudo de palavras (ver [[Encantamento]]).
 - **Sem manutenção:** o rancho não custa dinheiro por semana.
 
 **Por quê só estas fontes:** todo dinheiro vem de uma decisão do jogador, e o calendário fixo limita a renda. O Regional grátis garante uma fonte para quem não tem dinheiro.
@@ -86,4 +86,4 @@ As regras que limitam a venda ficam em [[Progressão]], seção "Venda".
 ## Riscos a testar
 
 - **Modelo de renda:** o modelo usa as chances medidas na batalha ([[Batalha]], seção "Torneio") e as fases de idade ([[Treino semanal]]). O monstro luta só no nível atual, só com raça predominante favorável ou espelho. Um monstro da 1ª geração rende cerca de 3400 líquidos na vida (de 1500 a 5500), e um da geração seguinte cerca de 5200. Mais da metade chega na fase velha, com títulos do Mundial. As taxas levam cerca de 40% do bruto, mas a inscrição ainda dá lucro. O modelo não inclui a venda de ovos de prêmio, a volta ao Regional para ganhar dinheiro nem o estudo de palavras. Protótipo na branch `prototype/battle-balance`.
-- **Dinheiro sobrando:** no modelo, o jogador acumula de 11 a 23 mil até a semana 312, porque depois da 6ª vaga sobram poucas saídas. O estudo de palavras custa 100, sem limite, o que dá de 110 a 230 estudos com esta sobra (ver [[Palavra]]). Nada obriga o jogador a estudar, então o protótipo jogável deve medir se o dinheiro ainda sobra.
+- **Dinheiro sobrando:** no modelo, o jogador acumula de 11 a 23 mil até a semana 312, porque depois da 6ª vaga sobram poucas saídas. O estudo de palavras custa 100, sem limite, o que dá de 110 a 230 estudos com esta sobra (ver [[Encantamento]]). Nada obriga o jogador a estudar, então o protótipo jogável deve medir se o dinheiro ainda sobra.

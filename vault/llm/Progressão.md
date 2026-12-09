@@ -7,7 +7,7 @@ Como o jogo fica maior e mais difícil com o tempo. Parte de [[Visão geral]].
 - **Início:** o jogador não tem monstro. Ele compra um ovo em uma loja com 5 ovos (ver [[Ovo]] e [[Economia]]), tem um rancho mal equipado e compete em torneios regionais.
   *Mudança (ticket "Economia"):* antes, esta nota dizia "1 de 3 ovos". Com 3 ovos, a loja tem um par só em 42% das vezes.
 - **Com o tempo**, o jogador ganha:
-  - experiência para criar monstros melhores (ver [[Procriação]], [[Palavra]]);
+  - experiência para criar monstros melhores (ver [[Procriação]], [[Encantamento]]);
   - dinheiro para comprar equipamentos melhores (ver [[Treino semanal]]);
   - um rancho maior, com **vários monstros ao mesmo tempo**;
   - acesso a explorações e torneios mais difíceis (ver [[Batalha]]).

@@ -6,7 +6,7 @@ Plataforma: exportação HTML, publicada no GitHub Pages.
 
 ## Loop principal
 
-1. Criar monstro → [[Ovo]], [[Palavra]], [[Personalidade]] (incubação)
+1. Criar monstro → [[Ovo]], [[Encantamento]], [[Personalidade]] (incubação)
 2. Treinar e cuidar → [[Treino semanal]]
 3. Competir e explorar → [[Batalha]]
 4. Criar novos monstros para progredir → [[Procriação]]
