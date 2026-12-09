@@ -1,7 +1,7 @@
 ## One play session with dragons (spec #65). The game has no end.
 ## The UI only calls commands and reads the state.
-## For now dragons only rest: training, tournaments, breeding, the Encantamento and the end of
-## life come back in later tickets.
+## For now dragons only rest or conceive: training, tournaments and the Encantamento come back
+## in later tickets.
 class_name Game
 extends RefCounted
 
@@ -55,7 +55,7 @@ func new_entity_id() -> int:
 
 
 ## Plays the whole week in the fixed order of vault/Treino semanal.md and returns the report:
-## {"week", "births", "phase_changes", "last_weeks", "deaths" (each a list of dragon IDs),
+## {"week", "births", "phase_changes", "last_weeks", "deaths" (each a list of dragon IDs), "ranch_eggs" (egg IDs),
 ## "shop_refreshed", "free_egg"}.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
@@ -123,6 +123,8 @@ func week_alerts(report: Dictionary) -> Array[Dictionary]:
 	for dragon_id: int in report["last_weeks"]:
 		alerts.append({"kind": "last_weeks", "text": "Faltam %d semanas de vida para %s." % [rules.last_weeks_alert,
 			dragon_of(dragon_id).name]})
+	for i in report["ranch_eggs"].size():
+		alerts.append({"kind": "ranch_egg", "text": "Um ovo do rancho foi para os ovos guardados."})
 	for dragon_id: int in report["deaths"]:
 		alerts.append({"kind": "death", "text": "%s morreu." % memorial_of(dragon_id)["name"]})
 	return alerts
@@ -137,7 +139,17 @@ func pending() -> Array[Dictionary]:
 		items.append({"text": "Compre um ovo na loja", "button": "Loja", "screen": "shop", "highlight": false})
 	if not eggs.is_empty() and free_slots() > 0:
 		items.append({"text": "Ovo guardado e vaga livre", "button": "Incubar", "screen": "eggs", "highlight": false})
+	if _has_ready_pair():
+		items.append({"text": "Par pronto para procriar", "button": "Procriação", "screen": "breeding", "highlight": false})
 	return items
+
+
+func _has_ready_pair() -> bool:
+	for father in dragons:
+		for mother in dragons:
+			if breeding_block(father.id, mother.id) == "":
+				return true
+	return false
 
 
 ## Buys the egg at this position in the shop. The egg gets its ID and its genome now.
@@ -501,8 +513,8 @@ static func report_error(report: Dictionary) -> String:
 		return "O relatório não tem a semana, a troca da loja ou o ovo grátis."
 	if not _is_list_of(report.get("births"), _is_whole_number):
 		return "O relatório não tem a lista de nascimentos."
-	# A report from before the end of life has none of these lists.
-	for key: String in ["phase_changes", "last_weeks", "deaths"]:
+	# A report from before the end of life or the breeding has none of these lists.
+	for key: String in ["phase_changes", "last_weeks", "deaths", "ranch_eggs"]:
 		if not _is_list_of(report.get(key, []), _is_whole_number):
 			return "O campo \"%s\" do relatório não é uma lista de dragões." % key
 	if report.has("last_week") and not _is_whole_number(report["last_week"]):

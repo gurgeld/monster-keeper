@@ -56,6 +56,8 @@ func _initialize() -> void:
 		"test_sale_of_a_pregnant_mother_loses_the_egg",
 		"test_sale_of_a_parent_removes_the_mark",
 		"test_save_keeps_conceptions_gestation_and_recovery",
+		"test_pending_ready_pair",
+		"test_ranch_egg_is_an_alert",
 		"test_same_seed_and_commands_give_same_state",
 		"test_save_round_trip",
 		"test_invalid_save_is_detected",
@@ -1833,4 +1835,34 @@ func test_save_keeps_conceptions_gestation_and_recovery() -> bool:
 		check(loaded.to_dict() == game.to_dict(), "the weeks after loading give the same result in week %d" % game.week)
 	var mother := game.dragon_of(pair[2].id)
 	check(game.eggs.size() == 1 and mother.recovery_weeks == 2, "the last save was in the recovery")
+	return true
+
+
+func ready_pair_items(game: Game) -> Array[Dictionary]:
+	return game.pending().filter(func(item: Dictionary) -> bool: return item["screen"] == "breeding")
+
+
+func test_pending_ready_pair() -> bool:
+	var pair := game_with_pair(40)
+	var game: Game = pair[0]
+	pair[2].age = 50
+	check(ready_pair_items(game).is_empty(), "no ready pair with a mother of 50 weeks")
+	pair[2].age = 51
+	var items := ready_pair_items(game)
+	check(items.size() == 1 and items[0]["text"] == "Par pronto para procriar" and items[0]["button"] == "Procriação",
+		"a ready pair is a pending item that opens the breeding screen")
+	game.conceive(pair[1].id, pair[2].id)
+	check(ready_pair_items(game).is_empty(), "no ready pair after the conception is marked")
+	return true
+
+
+func test_ranch_egg_is_an_alert() -> bool:
+	var pair := game_with_pair(41)
+	var game: Game = pair[0]
+	game.conceive(pair[1].id, pair[2].id)
+	var report := game.advance_until_alert()
+	check(report["stop"] == "alert" and report["weeks"] == 9, "advance until an alert stops at the egg")
+	check(report["alerts"].any(func(alert: Dictionary) -> bool: return alert["kind"] == "ranch_egg"),
+		"the alert tells of the egg of the ranch")
+	check(Game.report_error(report) == "", "the Week screen can show the report")
 	return true
