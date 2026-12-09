@@ -1,11 +1,11 @@
 ## Prototype screens of the redesign with dragons: the Week screen and the "Mais" menu
 ## (vault/Fluxo de telas.md). The UI is built in code because it is temporary. It has no game rules.
-## The screen of the Calendar is hidden until its ticket brings it back.
 extends Control
 
 const RULES_PATH := "res://data/rules.tres"
 ## Screen ID → title, in the order of the "Mais" menu.
 const SCREENS := {
+	"calendar": "Calendário",
 	"shop": "Loja",
 	"eggs": "Ovos",
 	"notebook": "Caderno de palavras",
@@ -130,6 +130,8 @@ func show_week() -> void:
 		for dragon_id: Variant in last_report["diet_falls"]:
 			add_label("Sem dinheiro para a dieta de %s: a dieta agora é Pouca." % dragon_name(int(dragon_id))) \
 				.add_theme_color_override("font_color", Color.ORANGE)
+		for result: Dictionary in last_report.get("tournaments", []):
+			add_tournament_card(result)
 		for dragon_id: Variant in last_report.get("deaths", []):
 			add_death_card(int(dragon_id))
 		var ranch_eggs: int = last_report.get("ranch_eggs", []).size()
@@ -155,8 +157,11 @@ func show_week() -> void:
 	for dragon in game.dragons:
 		var row := HBoxContainer.new()
 		content.add_child(row)
-		var action := Game.CONCEPTION if not game.conception_of(dragon.id).is_empty() \
-			else dragon.routine.action_for(dragon.fatigue, dragon.tension)
+		var action := dragon.routine.action_for(dragon.fatigue, dragon.tension)
+		if game.entry_this_week(dragon.id):
+			action = Game.TOURNAMENT
+		elif not game.conception_of(dragon.id).is_empty():
+			action = Game.CONCEPTION
 		add_label("%s (%s) — %s — esta semana: %s" % [dragon.name, SEX_NAMES[dragon.sex], power_text(dragon.genome),
 			action_name(action)], 16, row)
 		add_button("Ficha", show_sheet.bind(dragon.id), row)
@@ -177,6 +182,8 @@ func show_week() -> void:
 func open_pending(item: Dictionary) -> void:
 	if item["screen"] == "sheet":
 		show_sheet(item["dragon"])
+	elif item["screen"] == "entry":
+		show_entry(item["week"], item["level"], item["dragon"])
 	else:
 		show_screen(item["screen"])
 
@@ -200,6 +207,8 @@ func add_report_actions(actions: Array) -> void:
 		var text := "descansou"
 		if action == Game.CONCEPTION:
 			text = "concebeu"
+		elif action == Game.TOURNAMENT:
+			text = "lutou no torneio"
 		elif action != Routine.REST:
 			var gains := PackedStringArray()
 			for stat in STAT_NAMES.size():
@@ -218,6 +227,8 @@ func dragon_name(dragon_id: int) -> String:
 func action_name(action: int) -> String:
 	if action == Game.CONCEPTION:
 		return "Conceber"
+	if action == Game.TOURNAMENT:
+		return "Torneio"
 	return "Descansar" if action == Routine.REST else "Treino %s" % TRAINING_NAMES[action]
 
 
@@ -871,6 +882,8 @@ func on_sell_dragon(dragon_id: int, then: Callable) -> void:
 
 func show_screen(screen: String) -> void:
 	match screen:
+		"calendar":
+			show_calendar()
 		"shop":
 			show_shop()
 		"eggs":
@@ -885,3 +898,101 @@ func show_screen(screen: String) -> void:
 			show_memorial()
 		"game":
 			show_game_screen()
+
+
+# --- Calendar, entry and tournament result (vault/llm/Batalha.md, Torneio) ---
+
+## The next editions, with level, fee, prizes and the entered dragon.
+func show_calendar() -> void:
+	clear_content()
+	add_label(SCREENS["calendar"], 28)
+	add_label("Dinheiro: %d" % game.money)
+	show_refusal()
+	for edition: Dictionary in game.calendar():
+		var level: TournamentLevel = game.rules.tournament_levels[edition["level"]]
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		var text := "Semana %d — %s — taxa %d — prêmio %d / %d" % [edition["week"], level.name, level.entry_fee,
+			level.champion_prize, level.runner_up_prize]
+		var entry := game.entry_of(edition["week"], edition["level"])
+		if not entry.is_empty():
+			text += " — inscrito: %s" % dragon_name(entry["dragon"])
+		add_label(text, 16, row)
+		add_button("Inscrição" if not entry.is_empty() else "Inscrever",
+			show_entry.bind(edition["week"], edition["level"]), row)
+	add_button("Voltar", show_week).grab_focus()
+
+
+## The level and the stat range of the opponents; the opponents stay hidden, because the fight has no
+## roll (vault/llm/Batalha.md, O que o jogador vê). No strategy. dragon_id, when in the ranch, is the
+## dragon the picker shows first.
+func show_entry(edition_week: int, level_index: int, dragon_id := 0) -> void:
+	if not game.calendar().has({"week": edition_week, "level": level_index}):
+		show_calendar()
+		return
+	var level: TournamentLevel = game.rules.tournament_levels[level_index]
+	clear_content()
+	add_label("Inscrição: %s, semana %d" % [level.name, edition_week], 28)
+	add_label("Dinheiro: %d   Taxa: %d   Prêmio: campeão %d, vice %d" % [game.money, level.entry_fee,
+		level.champion_prize, level.runner_up_prize])
+	show_refusal()
+	var stat_range := game.level_stat_range(level_index)
+	add_label("5 oponentes com stats de %d a %d." % [stat_range[0], stat_range[1]])
+	var entry := game.entry_of(edition_week, level_index)
+	if not entry.is_empty():
+		add_label("Inscrito: %s" % dragon_name(entry["dragon"]), 22)
+		add_button("Cancelar inscrição (devolve %d)" % entry["fee"], func() -> void:
+			on_entry_command(game.cancel_entry(edition_week, level_index), edition_week, level_index))
+	elif game.dragons.is_empty():
+		add_label("Você não tem dragão para inscrever.")
+	else:
+		var names: Array[String] = []
+		for dragon in game.dragons:
+			names.append("%s (%s, Vitalidade %d)" % [dragon.name, game.rules.tournament_levels[dragon.level].name,
+				roundi(dragon.vitality())])
+		var picker := add_options(names, maxi(game.dragons.find(game.dragon_of(dragon_id)), 0), content)
+		add_button("Inscrever (taxa %d)" % level.entry_fee, func() -> void:
+			on_entry_command(game.enter_tournament(game.dragons[picker.selected].id, edition_week, level_index),
+				edition_week, level_index))
+	add_button("Voltar", show_calendar).grab_focus()
+
+
+func on_entry_command(result: String, edition_week: int, level_index: int) -> void:
+	refusal = result
+	if refusal == "":
+		save_now()
+	show_entry(edition_week, level_index)
+
+
+## The place, the prize, the table of 6 and the stats and resistances of each opponent.
+## A report read from the save has floats, not ints.
+func add_tournament_card(result: Dictionary) -> void:
+	var dragon := dragon_name(int(result["dragon"]))
+	var level: TournamentLevel = game.rules.tournament_levels[int(result["level"])]
+	var card := PanelContainer.new()
+	content.add_child(card)
+	var box := VBoxContainer.new()
+	card.add_child(box)
+	add_label("%s — %s: %dº lugar" % [level.name, dragon, int(result["place"]) + 1], 24, box)
+	var prize := "Prêmio: %d" % int(result["prize"]) if int(result["prize"]) > 0 else "Sem prêmio."
+	if int(result["egg"]) > 0:
+		prize += " e um ovo de torneio (nos ovos guardados)"
+	add_label(prize, 16, box)
+	if result["level_up"]:
+		add_label("%s subiu para o %s!" % [dragon, game.rules.tournament_levels[int(result["level"]) + 1].name], 16, box) \
+			.add_theme_color_override("font_color", Color.GOLD)
+	if int(result["motivation_change"]) != 0:
+		add_label("Motivação %+d." % int(result["motivation_change"]), 16, box)
+	add_label("Tabela", 20, box)
+	for i in result["table"].size():
+		var fighter := int(result["table"][i]["fighter"])
+		var who := dragon if fighter == 0 else "Oponente %d" % fighter
+		add_label("%dº %s — %d pontos" % [i + 1, who, int(result["table"][i]["points"])], 16, box)
+	add_label("Oponentes", 20, box)
+	for i in result["opponents"].size():
+		var opponent: Dictionary = result["opponents"][i]
+		var stats := PackedStringArray()
+		for stat in STAT_NAMES.size():
+			stats.append("%s %d" % [STAT_NAMES[stat], int(opponent["stats"][stat])])
+		add_label("Oponente %d: %s" % [i + 1, "  ".join(stats)], 16, box)
+		add_label("    %s" % resistance_text(Genome.parse(opponent["genome"])), 14, box)

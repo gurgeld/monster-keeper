@@ -84,7 +84,7 @@ func advance_week() -> Dictionary:
 	# A tournament entry comes before the conception (vault/llm/Batalha.md, Inscrição).
 	var decided: Array[int] = []
 	for dragon in dragons:
-		if _entry_this_week(dragon.id):
+		if entry_this_week(dragon.id):
 			decided.append(TOURNAMENT)
 		elif not conception_of(dragon.id).is_empty():
 			decided.append(CONCEPTION)
@@ -473,7 +473,8 @@ func cancel_entry(edition_week: int, level: int) -> String:
 	return ""
 
 
-func _entry_this_week(dragon_id: int) -> bool:
+## True when the dragon has an entry in the week to play: the tournament is its action.
+func entry_this_week(dragon_id: int) -> bool:
 	return entries.any(func(entry: Dictionary) -> bool: return entry["week"] == week and entry["dragon"] == dragon_id)
 
 
@@ -616,7 +617,7 @@ func breeding_block(father_id: int, mother_id: int) -> String:
 	for parent: Dragon in [father, mother]:
 		if not conception_of(parent.id).is_empty():
 			return "%s já tem uma concepção marcada nesta semana." % parent.name
-		if _entry_this_week(parent.id):
+		if entry_this_week(parent.id):
 			return "%s está inscrito em um torneio nesta semana." % parent.name
 	if mother.age + 1 > rules.mother_last_conception_week:
 		return "%s passou da semana %d de vida, a última concepção da mãe." % [mother.name,
