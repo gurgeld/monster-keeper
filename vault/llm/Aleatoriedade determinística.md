@@ -21,4 +21,4 @@ Decidido no mapa de design (ticket "Saves"). Ver [[Save]].
 
 **Mudança no código:** a versão 3 do protótipo usa a seed por evento em `Game` e `Egg`. Antes, `game.gd` usava um único gerador.
 
-Usado em: [[Ovo]], [[Palavra]], [[Personalidade]], [[Mutação]], [[Procriação]], [[Economia]] (troca da loja).
+Usado em: [[Ovo]], [[Encantamento]], [[Personalidade]], [[Mutação]], [[Procriação]], [[Economia]] (troca da loja).

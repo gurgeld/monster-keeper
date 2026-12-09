@@ -53,19 +53,20 @@ _Evitar_: cruzamento, reprodução.
 **Recuperação**: as 3 semanas depois da saída do ovo, em que a mãe não procria. Ver [[Procriação]].
 _Evitar_: descanso (é uma ação da semana), espera (é da habilidade).
 
-**Palavra**: encantamento de 3 a 7 letras lançado no início da incubação. Muda a taxa de ganho de 2 stats. Não é genética. Ver [[Palavra]].
+**Encantamento**: passo opcional do início da incubação. O jogador lança uma palavra sobre o ovo, e a palavra põe 1 gene no genoma. No máximo 1 por ovo. Ver [[Encantamento]].
 
-**Ponto (de palavra)**: unidade do efeito da palavra. 1 ponto = 0,05 na taxa de ganho.
+**Palavra**: as 5 letras que o jogador lança no Encantamento. No mesmo save, a mesma palavra dá sempre a mesma base. Ver [[Encantamento]].
 
-**Uso (de palavra)**: cada ovo em que o jogador lança a palavra, no início da incubação. O estudo não conta como uso. Ver [[Palavra]].
+**Base (do encantamento)**: resultado que a palavra escolhe numa tabela com pesos (ex.: `1atq`). Define o grau e o alvo do gene: uma letra exata, um grupo ou `gen` (qualquer letra). Ver [[Encantamento]].
 
-**Estudo (de palavra)**: compra imediata do conhecimento do efeito de uma palavra, por 100 de dinheiro. Coloca a palavra no caderno e não conta como uso. Ver [[Palavra]].
+**Grupo (de letras)**: `res` (Res. Golpe, Res. Mordida, Res. Fogo), `atq` (Golpe, Mordida, Fogo) ou `esp` (Velocidade, Precisão, Inteligência). Ver [[Encantamento]].
+
+**Uso (de palavra)**: cada ovo em que o jogador lança a palavra. O estudo não conta como uso. Ver [[Encantamento]].
+
+**Estudo (de palavra)**: compra do conhecimento da base de uma palavra, sem ovo. Coloca a palavra no caderno e não conta como uso. Ver [[Encantamento]].
 _Evitar_: teste, pesquisa.
 
-**Desgaste (da palavra)**: queda permanente do efeito da palavra a cada uso, no save inteiro. Não muda monstros que já nasceram. Ver [[Palavra]].
-_Evitar_: efeito recessivo (faz pensar em genética, e a palavra não é genética).
-
-**Caderno de palavras**: lista das palavras já usadas ou estudadas, com os 2 stats afetados, o número de usos e a força atual. Ver [[Palavra]].
+**Caderno de palavras**: lista das palavras já lançadas ou estudadas, com a base e o número de usos. Ver [[Encantamento]].
 
 **Incubação**: as 4 semanas de espera até o ovo chocar. O ovo ocupa 1 vaga. Ver [[Ovo]].
 

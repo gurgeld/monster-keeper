@@ -9,7 +9,7 @@ O save é uma **foto do estado atual**, em JSON. O jogo não guarda a lista de a
 **Guarda:**
 
 - **Partida:** seed da partida (como texto), semana, dinheiro, vagas, calendário de torneios e loja.
-- **Caderno de palavras:** cada palavra normalizada já usada ou estudada, com o número de usos. Uma palavra só estudada tem 0 usos. Ver [[Palavra]].
+- **Caderno de palavras:** cada palavra normalizada já lançada ou estudada, com a base e o número de usos. Uma palavra só estudada tem 0 usos. Ver [[Encantamento]].
 - **Monstros vivos:** ID fixo, sexo, raça, stats, alelos, taxas de ganho, aspectos, atributos de estado, idade, nível, habilidades liberadas, rotina, inscrição em torneio, vitórias, títulos, palavra e força da palavra. Na mãe, também a gestação e a recuperação. Ver [[Procriação]].
 - **Ovos:** raça, sexo, seed, dados dos pais (cópia) e, se estiver em incubação, o estado da incubação.
 - **Memorial:** os registros dos monstros mortos.

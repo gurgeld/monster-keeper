@@ -1,6 +1,6 @@
 # Personalidade
 
-Inclui a incubação, que é a parte da criação de monstro que molda a personalidade. Junto com [[Ovo]] e [[Palavra]]. Parte de [[Visão geral]].
+Inclui a incubação, que é a parte da criação de monstro que molda a personalidade. Junto com [[Ovo]] e [[Encantamento|Palavra]]. Parte de [[Visão geral]].
 
 **Papel no design:** o cuidado na incubação **molda a personalidade**.
 
@@ -82,7 +82,7 @@ A regra sempre tem saída: em todos os 27.360 casos possíveis, a mãe tem pelo 
 - **Umidade:** muito seco, seco, médio, úmido, muito úmido.
 - Temperatura e umidade formam uma grade de 25 combinações e escolhem o lado do par.
 
-**Por quê a relação é por save:** o jogador aprende ao longo da partida, como acontece com a [[Palavra]]. Se a relação mudasse em cada ovo, encontrar o par certo poderia gastar todos os testes.
+**Por quê a relação é por save:** o jogador aprende ao longo da partida, como acontece com a [[Encantamento|Palavra]]. Se a relação mudasse em cada ovo, encontrar o par certo poderia gastar todos os testes.
 
 ### Perfil do ovo
 
