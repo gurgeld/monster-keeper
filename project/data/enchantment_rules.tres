@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="EnchantmentRules" format=3]
+
+[ext_resource type="Script" path="res://scripts/logic/enchantment_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+bases = PackedStringArray("0gen", "0res", "0atq", "0esp", "0a", "0b", "0c", "0d", "0e", "0f", "0g", "0h", "0i", "1gen", "1res", "1atq", "1esp", "1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h", "1i", "2gen", "2res", "2atq", "2esp", "2a", "2b", "2c", "2d", "2e", "2f", "2g", "2h", "2i")
+weights = PackedInt32Array(81, 27, 27, 27, 9, 9, 9, 9, 9, 9, 9, 9, 9, 27, 9, 9, 9, 3, 3, 3, 3, 3, 3, 3, 3, 3, 9, 3, 3, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1)

@@ -172,6 +172,18 @@ func _initialize() -> void:
 		"test_training_general_factor",
 		"test_training_gain_never_negative",
 		"test_training_gain_stops_at_999",
+		"test_enchantment_word_normalization",
+		"test_enchantment_hash_follows_the_spreadsheet",
+		"test_enchantment_key_comes_from_the_game_seed",
+		"test_enchantment_base_table",
+		"test_enchantment_base_grades_follow_the_weights",
+		"test_enchantment_exact_gene_enters",
+		"test_enchantment_exact_gene_already_present_uses_its_group",
+		"test_enchantment_group_base",
+		"test_enchantment_gen_base",
+		"test_enchantment_full_group_uses_any_free_letter",
+		"test_enchantment_full_grade_changes_nothing",
+		"test_same_enchantment_seed_gives_same_gene",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3439,4 +3451,162 @@ func test_training_gain_stops_at_999() -> bool:
 	points[TrainingRules.Stat.GOLPE] = 999
 	gains = rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0)
 	check(gains[TrainingRules.Stat.GOLPE] == 0, "999 pts gains nothing")
+	return true
+
+
+# --- Enchantment (vault/llm/Encantamento.md) ---
+
+const ENCHANTMENT_RULES_PATH := "res://data/enchantment_rules.tres"
+
+
+func enchantment_rules() -> EnchantmentRules:
+	return load(ENCHANTMENT_RULES_PATH) as EnchantmentRules
+
+
+func test_enchantment_word_normalization() -> bool:
+	check(EnchantmentRules.normalize_word("maçãs") == "MACAS", "maçãs = MACAS")
+	check(EnchantmentRules.normalize_word("Filha") == "FILHA", "lower case becomes upper case")
+	check(EnchantmentRules.normalize_word("ÉÀÔÜÍ") == "EAOUI", "accents are removed")
+	for word: String in ["FILH4", "FI HA", "FIL-A", "FILH", "FILHAS", "", " FILHA", "ÆBCDE"]:
+		check(EnchantmentRules.normalize_word(word) == "", "'%s' is refused" % word)
+	return true
+
+
+func test_enchantment_hash_follows_the_spreadsheet() -> bool:
+	# Word + key pairs of the research (etc/research/planilha.md, Encantamento K4).
+	check(absf(EnchantmentRules.word_hash("FILHA", 771446360) - 0.12768159) < 1e-7, "FILHA + 771446360 = 12.77%")
+	check(absf(EnchantmentRules.word_hash("XFEWA", 746434082) - 0.01973576) < 1e-7, "XFEWA + 746434082 = 1.97%")
+	var values := {}
+	var all_in_range := true
+	for first in 26:
+		for second in 26:
+			for third in 26:
+				var word := String.chr(65 + first) + String.chr(65 + second) + String.chr(65 + third) + "AA"
+				var value := EnchantmentRules.word_hash(word, 771446360)
+				values[value] = true
+				if value < 0.0 or value >= 1.0:
+					all_in_range = false
+	check(values.size() == 26 * 26 * 26, "different words give different numbers (permutation)")
+	check(all_in_range, "the number is in [0, 1)")
+	return true
+
+
+func test_enchantment_key_comes_from_the_game_seed() -> bool:
+	var keys := {}
+	var all_ok := true
+	for game_seed in 200:
+		var key := EnchantmentRules.key(game_seed)
+		if key < 100000000 or key > 999999999 or key != EnchantmentRules.key(game_seed):
+			all_ok = false
+		keys[key] = true
+	check(all_ok, "the key has 9 digits and the same game seed gives the same key")
+	check(keys.size() > 190, "other game seeds give other keys")
+	return true
+
+
+func test_enchantment_base_table() -> bool:
+	var rules := enchantment_rules()
+	check(rules.bases.size() == 39 and rules.weights.size() == 39, "the table has 39 bases")
+	var total := 0
+	for weight in rules.weights:
+		total += weight
+	check(total == 351, "the weights sum 351 (got %d)" % total)
+	check(rules.base(0.12768159) == "0gen", "the spreadsheet example: 12.77% gives 0gen")
+	check(rules.base(0.0) == "0gen", "0 gives the first base")
+	check(rules.base(81.5 / 351.0) == "0res", "just after 81/351 comes 0res")
+	check(rules.base(0.9999) == "2i", "near 1 gives the last base")
+	return true
+
+
+func test_enchantment_base_grades_follow_the_weights() -> bool:
+	var rules := enchantment_rules()
+	var counts: Array[int] = [0, 0, 0]
+	var words := 20000
+	for i in words:
+		var word := ""
+		var n := i * 593
+		for position in 5:
+			word += String.chr(65 + n % 26)
+			n /= 26
+		counts[int(rules.base(EnchantmentRules.word_hash(word, EnchantmentRules.key(7)))[0])] += 1
+	# Weights per grade: 81 + 3×27 + 9×9 = 243, 27 + 3×9 + 9×3 = 81, 9 + 3×3 + 9×1 = 27.
+	# Note: Encantamento.md says 66.7/25.6/7.7%, but the weights give 69.2/23.1/7.7%.
+	var expected: Array[float] = [243.0 / 351.0, 81.0 / 351.0, 27.0 / 351.0]
+	for grade in 3:
+		var share := counts[grade] / float(words)
+		check(absf(share - expected[grade]) < 0.01, "grade %d comes out near %s (got %s)" % [grade, expected[grade], share])
+	return true
+
+
+## The genes that the base adds to the genome with seeds 0 to 99 (1 text per different result).
+func enchantment_added_genes(genome_text: String, base: String) -> Dictionary:
+	var genome := Genome.parse(genome_text)
+	var added := {}
+	for seed_value in 100:
+		var result := EnchantmentRules.apply(genome, base, seed_value)
+		var text := result.to_text()
+		for i in range(0, text.length(), 2):
+			if not genome_text.contains(text.substr(i, 2)):
+				added[text.substr(i, 2)] = true
+		if result.size() != genome.size() + 1:
+			added["size %d" % result.size()] = true
+	return added
+
+
+func test_enchantment_exact_gene_enters() -> bool:
+	var result := EnchantmentRules.apply(Genome.parse("0f0i1a1d1f2c2h"), "0c", 1)
+	check(result.to_text() == "0c0f0i1a1d1f2c2h", "the spreadsheet example: + 0c in canonical order (got %s)" % result.to_text())
+	return true
+
+
+func test_enchantment_exact_gene_already_present_uses_its_group() -> bool:
+	var added := enchantment_added_genes("1a", "1a")
+	check(added.keys().all(func(gene: String) -> bool: return gene in ["1b", "1c"]) and added.size() == 2,
+		"1a on a genome with 1a adds 1b or 1c (got %s)" % [added.keys()])
+	return true
+
+
+func test_enchantment_group_base() -> bool:
+	var added := enchantment_added_genes("0f0i1a1d2c2h", "1atq")
+	check(added.keys().all(func(gene: String) -> bool: return gene in ["1e", "1f"]) and added.size() == 2,
+		"1atq adds a free letter of d, e, f in grade 1 (got %s)" % [added.keys()])
+	return true
+
+
+func test_enchantment_gen_base() -> bool:
+	var added := enchantment_added_genes("0f0i1a1d2c2h", "1gen")
+	var free := ["1b", "1c", "1e", "1f", "1g", "1h", "1i"]
+	check(added.keys().all(func(gene: String) -> bool: return gene in free) and added.size() > 4,
+		"1gen adds any free letter of grade 1 (got %s)" % [added.keys()])
+	check(added.has("1f"), "1gen can give the spreadsheet example 0f0i1a1d1f2c2h")
+	return true
+
+
+func test_enchantment_full_group_uses_any_free_letter() -> bool:
+	var free := ["1d", "1e", "1f", "1g", "1h", "1i"]
+	var by_group := enchantment_added_genes("1a1b1c", "1res")
+	check(by_group.keys().all(func(gene: String) -> bool: return gene in free) and by_group.size() > 3,
+		"1res with a full group adds any free letter of grade 1 (got %s)" % [by_group.keys()])
+	var by_letter := enchantment_added_genes("1a1b1c", "1b")
+	check(by_letter.keys().all(func(gene: String) -> bool: return gene in free) and by_letter.size() > 3,
+		"1b with a full group adds any free letter of grade 1 (got %s)" % [by_letter.keys()])
+	return true
+
+
+func test_enchantment_full_grade_changes_nothing() -> bool:
+	var text := "0a0b0c0d0e0f0g0h0i1a"
+	for base: String in ["0gen", "0atq", "0e"]:
+		check(EnchantmentRules.apply(Genome.parse(text), base, 3).to_text() == text,
+			"%s on a full grade 0 changes nothing" % base)
+	return true
+
+
+func test_same_enchantment_seed_gives_same_gene() -> bool:
+	var genome := Genome.parse("0f0i1a1d2c2h")
+	var all_ok := true
+	for seed_value in 50:
+		if EnchantmentRules.apply(genome, "0gen", seed_value).to_text() != EnchantmentRules.apply(genome, "0gen", seed_value).to_text():
+			all_ok = false
+	check(all_ok, "the same seed gives the same gene")
+	check(genome.to_text() == "0f0i1a1d2c2h", "apply does not change the given genome")
 	return true
