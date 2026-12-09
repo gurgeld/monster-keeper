@@ -924,7 +924,7 @@ func show_calendar() -> void:
 
 
 ## The level and the stat range of the opponents; the opponents stay hidden, because the fight has no
-## roll (vault/llm/Batalha.md, O que o jogador vê). No strategy. dragon_id, when in the ranch, is the
+## roll (vault/llm/Batalha.md, O que o jogador vê). dragon_id, when in the ranch, is the
 ## dragon the picker shows first.
 func show_entry(edition_week: int, level_index: int, dragon_id := 0) -> void:
 	if not game.calendar().has({"week": edition_week, "level": level_index}):

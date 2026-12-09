@@ -63,6 +63,8 @@ func _initialize() -> void:
 		"test_save_round_trip",
 		"test_invalid_save_is_detected",
 		"test_full_cycle_from_shop_to_sale",
+		"test_one_cycle_buy_hatch_train_fight_breed",
+		"test_age_changes_neither_training_gain_nor_stats",
 		"test_training_week_follows_the_note_example",
 		"test_training_gain_uses_the_state_of_the_start_of_the_week",
 		"test_training_adds_fatigue_and_tension_with_high_fatigue",
@@ -924,6 +926,64 @@ func test_full_cycle_from_shop_to_sale() -> bool:
 	var money := game.money
 	check(game.sell_dragon(sold.id) == "" and game.money == money + 100, "sell 1 dragon of the Regional for 100")
 	check(game.dragons.size() == 1 and game.free_slots() == 2, "1 dragon stays in the ranch")
+	return true
+
+
+## One cycle of the game only through the commands of Game: buy 2 eggs, hatch, train, enter a
+## tournament, breed (spec #65, ticket #76).
+func test_one_cycle_buy_hatch_train_fight_breed() -> bool:
+	var game := new_game(76)
+	game.money += 5000
+	for sex: Dragon.Sex in [Dragon.Sex.MALE, Dragon.Sex.FEMALE]:
+		while not game.shop.any(func(egg: Egg) -> bool: return egg.sex == sex):
+			game.advance_week()
+		check(game.buy_egg(game.shop.find_custom(func(egg: Egg) -> bool: return egg.sex == sex)) == "",
+			"buy an egg of each sex")
+	for egg: Egg in game.eggs.duplicate():
+		check(game.start_incubation(egg.id) == "", "start the incubation")
+	for i in game.rules.incubation_weeks:
+		game.advance_week()
+	check(game.dragons.size() == 2 and game.eggs.is_empty(), "the 2 eggs hatch after 4 weeks")
+	var father: Dragon = game.dragons.filter(func(d: Dragon) -> bool: return d.sex == Dragon.Sex.MALE)[0]
+	var mother: Dragon = game.dragons.filter(func(d: Dragon) -> bool: return d.sex == Dragon.Sex.FEMALE)[0]
+
+	var stats := father.stats.duplicate()
+	check(game.set_routine(father.id, [GOLPE_TRAINING] as Array[int], [] as Array[Dictionary]) == "", "set a training")
+	game.advance_week()
+	check(father.stats[0] > stats[0], "the training raises Golpe")
+
+	var edition: Dictionary = game.calendar().filter(func(e: Dictionary) -> bool: return e["level"] == REGIONAL)[0]
+	check(game.enter_tournament(father.id, edition["week"], REGIONAL) == "", "enter the next Regional")
+	var result := {}
+	while result.is_empty():
+		var report := game.advance_week()
+		if not report["tournaments"].is_empty():
+			result = report["tournaments"][0]
+	check(result["table"].size() == 6, "the tournament has 6 dragons")
+
+	while mother.age < game.rules.breeding_min_age:
+		game.advance_week()
+	check(game.conceive(father.id, mother.id) == "", "the pair conceives")
+	for i in game.rules.gestation_weeks:
+		game.advance_week()
+	check(game.eggs.size() >= 1 and game.eggs.any(func(egg: Egg) -> bool: return egg.origin == "ranch"),
+		"the ranch egg is in the stored eggs")
+	return true
+
+
+func test_age_changes_neither_training_gain_nor_stats() -> bool:
+	var young := game_with_example_dragon(77)
+	var old := game_with_example_dragon(77)
+	old.dragons[0].age = 200
+	for game: Game in [young, old]:
+		game.set_routine(game.dragons[0].id, [GOLPE_TRAINING] as Array[int], [] as Array[Dictionary])
+	check(young.advance_week()["actions"][0]["gains"] == old.advance_week()["actions"][0]["gains"],
+		"a dragon of 200 weeks gets the same gain as a young dragon")
+	var stats := old.dragons[0].stats.duplicate()
+	old.set_routine(old.dragons[0].id, [Routine.REST] as Array[int], [] as Array[Dictionary])
+	for i in 20:
+		old.advance_week()
+	check(old.dragons[0].stats == stats, "in Velhice the stats do not go down")
 	return true
 
 
