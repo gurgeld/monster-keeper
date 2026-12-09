@@ -11,6 +11,10 @@ extends Resource
 ## Each opponent gets a number of training weeks in this range.
 @export var training_weeks_min: int = 5
 @export var training_weeks_max: int = 25
+## Rarity of the genome of each opponent (vault/llm/Batalha.md, Oponentes).
+@export var opponent_rarity: EggRarity
+## Rarity of the fictitious parents of the egg of the champion (vault/llm/Batalha.md, Prêmio).
+@export var egg_rarity: EggRarity
 @export var entry_fee: int = 0
 @export var champion_prize: int = 0
 @export var runner_up_prize: int = 0

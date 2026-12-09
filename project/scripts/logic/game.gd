@@ -1,12 +1,20 @@
 ## One play session with dragons (spec #65). The game has no end.
 ## The UI only calls commands and reads the state.
-## Tournaments come back in a later ticket.
 class_name Game
 extends RefCounted
 
 ## The action of a dragon with a marked conception: no gain and no change of Fadiga or Tensão
 ## (vault/llm/Procriação.md). The other actions are Routine actions.
 const CONCEPTION := -2
+## The action of a dragon with an entry this week (Routine.REST and TrainingRules.Training are the others).
+const TOURNAMENT := -3
+const OPPONENT_COUNT := 5
+## An opponent has the age factor 1, as any age in the Auge (vault/llm/Batalha.md, Oponentes).
+const OPPONENT_AGE := 75
+## The fixed routine of an opponent: the 6 stat trainings in order, with no Geral.
+const OPPONENT_TRAININGS: Array[int] = [TrainingRules.Training.GOLPE, TrainingRules.Training.MORDIDA,
+	TrainingRules.Training.FOGO, TrainingRules.Training.VELOCIDADE, TrainingRules.Training.PRECISAO,
+	TrainingRules.Training.INTELIGENCIA]
 
 var rules: GameRules
 ## Every roll gets its own seed from this one (vault/Aleatoriedade determinística.md).
@@ -29,6 +37,9 @@ var dragons: Array[Dragon] = []
 ## Caderno de palavras: normalized word -> {"base", "uses"}. A studied word has 0 uses
 ## (vault/llm/Encantamento.md).
 var notebook := {}
+## Tournament entries: {"week", "level", "dragon": ID, "fee": money paid}. 1 dragon per edition,
+## and 1 edition per dragon per week (vault/llm/Batalha.md, Inscrição).
+var entries: Array[Dictionary] = []
 ## Conceptions marked for the week the player will pass: [father ID, mother ID] each.
 ## A mark ends when the week passes (vault/llm/Procriação.md).
 var conceptions: Array[Array] = []
@@ -63,23 +74,26 @@ func new_entity_id() -> int:
 ## Plays the whole week in the fixed order of vault/Treino semanal.md and returns the report:
 ## {"week", "actions": [{"dragon", "action", "gains"}], "limits": [{"dragon", "attribute", "value"}],
 ## "births", "phase_changes", "last_weeks", "deaths", "diet_falls" (each a list of dragon IDs),
-## "ranch_eggs" (egg IDs),
+## "ranch_eggs" (egg IDs), "tournaments" (see _run_tournament),
 ## "shop_refreshed", "free_egg"}.
 ## "limits" has each Fadiga or Tensão (a Routine.Attribute) that got to its alert value this week.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
 	# 1. Decide each dragon's action, with the values of the start of the week: a marked
 	# conception first, then the routine. The conception does not move the routine.
-	# Hook for the tournament (#73): an entry comes before the conception.
+	# A tournament entry comes before the conception (vault/llm/Batalha.md, Inscrição).
 	var decided: Array[int] = []
 	for dragon in dragons:
-		if not conception_of(dragon.id).is_empty():
+		if entry_this_week(dragon.id):
+			decided.append(TOURNAMENT)
+		elif not conception_of(dragon.id).is_empty():
 			decided.append(CONCEPTION)
 		else:
 			decided.append(dragon.routine.take_action(dragon.fatigue, dragon.tension))
 	# 2. Run the actions.
 	var start := dragons.map(func(dragon: Dragon) -> Array[int]: return [dragon.fatigue, dragon.tension])
 	report["actions"] = _run_actions(decided)
+	report["tournaments"] = _run_tournaments()
 	report["limits"] = _limits_reached(start)
 	_do_conceptions()
 	# 3. Age:
@@ -157,6 +171,13 @@ func week_alerts(report: Dictionary) -> Array[Dictionary]:
 		alerts.append({"kind": "ranch_egg", "text": "Um ovo do rancho foi para os ovos guardados."})
 	for dragon_id: int in report["deaths"]:
 		alerts.append({"kind": "death", "text": "%s morreu." % memorial_of(dragon_id)["name"]})
+	for result: Dictionary in report["tournaments"]:
+		alerts.append({"kind": "tournament", "text": "Resultado do torneio %s: %dº lugar." % [
+			rules.tournament_levels[result["level"]].name, result["place"] + 1]})
+	for dragon in dragons:
+		for edition in _open_editions_of(dragon, week + 1, week + 1):
+			alerts.append({"kind": "tournament_next_week", "text": "%s na próxima semana sem inscrição de %s." % [
+				rules.tournament_levels[edition["level"]].name, dragon.name]})
 	return alerts
 
 
@@ -178,9 +199,26 @@ func pending() -> Array[Dictionary]:
 				return rule["attribute"] == Routine.Attribute.FATIGUE):
 			items.append({"text": "%s tem Fadiga %d e nenhuma regra de Fadiga" % [dragon.name, dragon.fatigue],
 				"button": "Rotina", "screen": "sheet", "highlight": false, "dragon": dragon.id})
+		for edition in _open_editions_of(dragon, week, week + 1):
+			items.append({"text": "%s na semana %d sem inscrição de %s" % [rules.tournament_levels[edition["level"]].name,
+				edition["week"], dragon.name], "button": "Inscrever", "screen": "entry", "highlight": false,
+				"dragon": dragon.id, "week": edition["week"], "level": edition["level"]})
 	if _has_ready_pair():
 		items.append({"text": "Par pronto para procriar", "button": "Procriação", "screen": "breeding", "highlight": false})
 	return items
+
+
+## The editions from first_week to last_week at the level of the dragon that have no entry, in weeks
+## with no entry of the dragon (vault/llm/Fluxo de telas.md, Torneio sem inscrição).
+func _open_editions_of(dragon: Dragon, first_week: int, last_week: int) -> Array[Dictionary]:
+	var open: Array[Dictionary] = []
+	for edition in calendar():
+		if edition["week"] < first_week or edition["week"] > last_week or edition["level"] != dragon.level:
+			continue
+		if entry_of(edition["week"], edition["level"]).is_empty() and not entries.any(
+				func(entry: Dictionary) -> bool: return entry["week"] == edition["week"] and entry["dragon"] == dragon.id):
+			open.append(edition)
+	return open
 
 
 func _has_ready_pair() -> bool:
@@ -260,6 +298,7 @@ func sell_dragon(dragon_id: int) -> String:
 	money += dragon_sale_price(dragon)
 	# The mark ends, and the egg of a pregnant mother is lost (vault/llm/Procriação.md).
 	conceptions.erase(conception_of(dragon_id))
+	_cancel_entries_of(dragon_id)
 	dragons.erase(dragon)
 	return ""
 
@@ -373,6 +412,196 @@ func set_diet(dragon_id: int, diet: int) -> String:
 	return ""
 
 
+## The next tournament editions: {"week", "level"}, in order of week and level. An edition happens
+## in each week that is a multiple of the level interval (vault/llm/Batalha.md, Níveis e calendário).
+## The calendar is fixed, so it comes from the week and does not go in the save.
+func calendar() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for edition_week in range(week, week + rules.calendar_weeks):
+		for level in rules.tournament_levels.size():
+			if edition_week % rules.tournament_levels[level].interval_weeks == 0:
+				list.append({"week": edition_week, "level": level})
+	return list
+
+
+## The entry of this edition, or {} when no dragon is in it.
+func entry_of(edition_week: int, level: int) -> Dictionary:
+	for entry in entries:
+		if entry["week"] == edition_week and entry["level"] == level:
+			return entry
+	return {}
+
+
+## Enters a dragon in an edition of the calendar, at its level or below, and pays the fee.
+## Returns "" on success, or the reason for the refusal.
+func enter_tournament(dragon_id: int, edition_week: int, level: int) -> String:
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	if not calendar().has({"week": edition_week, "level": level}):
+		return "Esta edição não está no calendário."
+	if level > dragon.level:
+		return "Nível acima do dragão: %s está no %s." % [dragon.name, rules.tournament_levels[dragon.level].name]
+	if not entry_of(edition_week, level).is_empty():
+		return "Esta edição já tem um dragão inscrito."
+	if entries.any(func(entry: Dictionary) -> bool: return entry["week"] == edition_week and entry["dragon"] == dragon_id):
+		return "Este dragão já está inscrito em um torneio nesta semana."
+	# The dragon has 1 action per week (vault/llm/Procriação.md).
+	if edition_week == week and not conception_of(dragon_id).is_empty():
+		return "Este dragão tem uma concepção marcada nesta semana."
+	var fee := rules.tournament_levels[level].entry_fee
+	if money < fee:
+		return "Dinheiro insuficiente: a taxa é %d e você tem %d." % [fee, money]
+	money -= fee
+	entries.append({"week": edition_week, "level": level, "dragon": dragon_id, "fee": fee})
+	return ""
+
+
+## Cancels every entry of a dragon and gives the fees back (sale, death).
+func _cancel_entries_of(dragon_id: int) -> void:
+	for entry: Dictionary in entries.filter(func(entry: Dictionary) -> bool: return entry["dragon"] == dragon_id):
+		cancel_entry(entry["week"], entry["level"])
+
+
+## Cancels an entry and gives the fee back. Returns "" on success, or the reason for the refusal.
+func cancel_entry(edition_week: int, level: int) -> String:
+	var entry := entry_of(edition_week, level)
+	if entry.is_empty():
+		return "Esta edição não tem dragão inscrito."
+	money += entry["fee"]
+	entries.erase(entry)
+	return ""
+
+
+## True when the dragon has an entry in the week to play: the tournament is its action.
+func entry_this_week(dragon_id: int) -> bool:
+	return entries.any(func(entry: Dictionary) -> bool: return entry["week"] == week and entry["dragon"] == dragon_id)
+
+
+## Runs the tournaments of this week that have an entry. The entries go away.
+func _run_tournaments() -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	for entry: Dictionary in entries.filter(func(entry: Dictionary) -> bool: return entry["week"] == week):
+		entries.erase(entry)
+		results.append(_run_tournament(entry["level"], dragon_of(entry["dragon"])))
+	return results
+
+
+## 6 dragons, everyone against everyone (vault/llm/Batalha.md, Torneio). The dragon of the player
+## is fighter 0 and fights with its age of the start of the week. Returns {"week", "level", "dragon",
+## "place" (0 = champion), "table": [{"fighter", "points"}] in order of place,
+## "opponents": [{"genome", "stats"}] (fighter i + 1), "wins", "prize", "egg" (ID or 0), "title",
+## "level_up", "motivation_change"}.
+func _run_tournament(level: int, dragon: Dragon) -> Dictionary:
+	var level_data := rules.tournament_levels[level]
+	var edition_seed := event_seed(game_seed, week, level, "tournament_edition")
+	var duelists: Array[Duelist] = [dragon.duelist()]
+	var opponents: Array[Dictionary] = []
+	for i in OPPONENT_COUNT:
+		var opponent := _opponent(level_data, event_seed(edition_seed, 0, i, "tournament_opponent"))
+		duelists.append(opponent.duelist())
+		opponents.append({"genome": opponent.genome.to_text(), "stats": opponent.stats})
+	var played := TournamentTable.play(duelists, edition_seed, rules.fight_balance.draw_band)
+	var ranking: Array[int] = played["ranking"]
+	var table: Array[Dictionary] = []
+	for fighter in ranking:
+		table.append({"fighter": fighter, "points": played["points"][fighter]})
+	var place := ranking.find(0)
+	var wins := 0
+	for bout: Dictionary in played["bouts"]:
+		if bout["a"] == 0 and FightRules.result(bout["r_a"], bout["r_b"], rules.fight_balance.draw_band) == FightRules.X_WINS:
+			wins += 1
+	dragon.wins += wins
+
+	var prize := 0
+	var egg_id := 0
+	var level_up := false
+	if place == 0:
+		prize = level_data.champion_prize
+		dragon.titles += 1
+		# Only at its current level: the prize egg and the next level (vault/llm/Batalha.md, Prêmio).
+		if level == dragon.level:
+			egg_id = _give_prize_egg(level_data)
+			if dragon.level < rules.tournament_levels.size() - 1:
+				dragon.level += 1
+				level_up = true
+	elif place == 1:
+		prize = level_data.runner_up_prize
+	money += prize
+
+	# Motivação: once per tournament, title + and last place − (vault/llm/Atributos de estado.md).
+	var change := 0
+	if place == 0 or place == ranking.size() - 1:
+		change = roundi(rules.motivation_step * (1.0 + absi(dragon.motivation) / 100.0))
+		if place != 0:
+			change = -change
+	var motivation := clampi(dragon.motivation + change, Dragon.MIN_MOTIVATION, Dragon.MAX_MOTIVATION)
+	change = motivation - dragon.motivation
+	dragon.motivation = motivation
+	return {"week": week, "level": level, "dragon": dragon.id, "place": place, "table": table,
+		"opponents": opponents, "wins": wins, "prize": prize, "egg": egg_id, "title": place == 0,
+		"level_up": level_up, "motivation_change": change}
+
+
+## An opponent of a level: a genome of the level rarity, stats from the hatch range, and the training
+## weeks of the level in the fixed routine, with the state attributes at 0 (vault/llm/Batalha.md, Oponentes).
+func _opponent(level_data: TournamentLevel, opponent_seed: int) -> Dragon:
+	var opponent := Dragon.new()
+	opponent.genome = EggGenerator.generate(level_data.opponent_rarity, event_seed(opponent_seed, 0, 0, "genome"))
+	opponent.age = OPPONENT_AGE
+	var rng := RandomNumberGenerator.new()
+	rng.seed = event_seed(opponent_seed, 0, 0, "stats")
+	for stat in TrainingRules.Stat.size():
+		opponent.stats.append(rng.randi_range(rules.initial_stat_min, rules.initial_stat_max))
+	var bonus: Array[float] = []
+	for stat in TrainingRules.Stat.size():
+		bonus.append(opponent.bonus(stat))
+	var weeks := rng.randi_range(level_data.training_weeks_min, level_data.training_weeks_max)
+	opponent.stats = _trained(opponent.stats, bonus, weeks)
+	return opponent
+
+
+## The stats after this many weeks of the fixed routine of the opponents, with Fator geral 1.
+func _trained(stats: Array[int], bonus: Array[float], weeks: int) -> Array[int]:
+	var result := stats.duplicate()
+	for i in weeks:
+		var gains := rules.training_rules.gains(OPPONENT_TRAININGS[i % OPPONENT_TRAININGS.size()], result, bonus, 1.0)
+		for stat in gains.size():
+			result[stat] += gains[stat]
+	return result
+
+
+## [lowest, highest] stat an opponent of this level can have, for the entry screen: the lowest
+## hatch stats with no gene after the fewest weeks, and the highest hatch stats with the highest
+## Bônus after the most weeks.
+func level_stat_range(level: int) -> Array[int]:
+	var level_data := rules.tournament_levels[level]
+	var lowest_stats: Array[int] = []
+	var highest_stats: Array[int] = []
+	var no_bonus: Array[float] = []
+	var top_bonus: Array[float] = []
+	var top := 1.0
+	for intensity: float in Genome.INTENSITIES:
+		top += intensity
+	for stat in TrainingRules.Stat.size():
+		lowest_stats.append(rules.initial_stat_min)
+		highest_stats.append(rules.initial_stat_max)
+		no_bonus.append(1.0)
+		top_bonus.append(top)
+	return [_trained(lowest_stats, no_bonus, level_data.training_weeks_min).min(),
+		_trained(highest_stats, top_bonus, level_data.training_weeks_max).max()]
+
+
+## The egg of a champion at its level: fictitious parents with the rarity of the level. It goes to the stored eggs.
+func _give_prize_egg(level_data: TournamentLevel) -> int:
+	var egg_id := new_entity_id()
+	var egg := _roll_egg(level_data.egg_rarity, event_seed(game_seed, week, egg_id, "tournament_egg"), "tournament")
+	egg.id = egg_id
+	egg.conceive()
+	eggs.append(egg)
+	return egg_id
+
+
 ## Returns "" if this pair can conceive in this week, or the reason it cannot
 ## (vault/llm/Procriação.md, Par and Idade). Relatives can breed.
 func breeding_block(father_id: int, mother_id: int) -> String:
@@ -388,7 +617,8 @@ func breeding_block(father_id: int, mother_id: int) -> String:
 	for parent: Dragon in [father, mother]:
 		if not conception_of(parent.id).is_empty():
 			return "%s já tem uma concepção marcada nesta semana." % parent.name
-		# Hook for the tournament (#73): a dragon with an entry in this week cannot conceive.
+		if entry_this_week(parent.id):
+			return "%s está inscrito em um torneio nesta semana." % parent.name
 	if mother.age + 1 > rules.mother_last_conception_week:
 		return "%s passou da semana %d de vida, a última concepção da mãe." % [mother.name,
 			rules.mother_last_conception_week]
@@ -435,7 +665,7 @@ func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 		if decided[i] == CONCEPTION:
 			entries.append({"dragon": dragon.id, "action": CONCEPTION, "gains": gains})
 			continue
-		if decided[i] != Routine.REST:
+		if decided[i] != Routine.REST and decided[i] != TOURNAMENT:
 			gains = _training_gains(dragon, decided[i])
 		for stat in gains.size():
 			dragon.stats[stat] += gains[stat]
@@ -511,6 +741,7 @@ func _advance_ages(report: Dictionary) -> void:
 			continue
 		memorial.append({"id": dragon.id, "name": dragon.name, "stats": dragon.stats.duplicate(),
 			"wins": dragon.wins, "titles": dragon.titles})
+		_cancel_entries_of(dragon.id)
 		dragons.erase(dragon)
 		deaths.append(dragon.id)
 	report["phase_changes"] = phase_changes
@@ -625,6 +856,7 @@ func to_dict() -> Dictionary:
 		"notebook": notebook.duplicate(true),
 		"memorial": memorial.duplicate(true),
 		"conceptions": conceptions.duplicate(true),
+		"entries": entries.duplicate(true),
 	}
 
 
@@ -653,6 +885,10 @@ static func dict_error(data: Dictionary) -> String:
 	# A save from before the breeding has no "conceptions".
 	if not _is_list_of(data.get("conceptions", []), _is_conception):
 		return "O campo \"conceptions\" não é uma lista de pares."
+	# A save from before the tournament has no "entries".
+	if not _is_list_of(data.get("entries", []), func(entry: Variant) -> bool:
+			return _has_whole_numbers(entry, ["week", "level", "dragon", "fee"])):
+		return "O campo \"entries\" não é uma lista de inscrições completas."
 	return ""
 
 
@@ -714,12 +950,31 @@ static func report_error(report: Dictionary) -> String:
 	for key: String in ["phase_changes", "last_weeks", "deaths", "ranch_eggs"]:
 		if not _is_list_of(report.get(key, []), _is_whole_number):
 			return "O campo \"%s\" do relatório não é uma lista de dragões." % key
+	# A report from before the tournament has no "tournaments".
+	if not _is_list_of(report.get("tournaments", []), _is_tournament_result):
+		return "O relatório não tem os resultados de torneio completos."
 	if report.has("last_week") and not _is_whole_number(report["last_week"]):
 		return "O relatório não tem a última semana."
 	if report.has("stop") and not (report["stop"] is String and _is_whole_number(report.get("weeks"))
 			and _is_list_of(report.get("alerts"), _is_alert)):
 		return "O relatório não tem os avisos completos."
 	return ""
+
+
+static func _is_tournament_result(result: Variant) -> bool:
+	if not (_has_whole_numbers(result, ["week", "level", "dragon", "place", "wins", "prize", "egg",
+			"motivation_change"]) and result.get("title") is bool and result.get("level_up") is bool):
+		return false
+	return _is_list_of(result.get("table"), _is_table_row) and _is_list_of(result.get("opponents"), _is_opponent)
+
+
+static func _is_table_row(row: Variant) -> bool:
+	return _has_whole_numbers(row, ["fighter", "points"])
+
+
+static func _is_opponent(opponent: Variant) -> bool:
+	return opponent is Dictionary and Genome.is_valid_text(opponent.get("genome")) \
+		and _is_list_of(opponent.get("stats"), _is_whole_number)
 
 
 static func _is_alert(alert: Variant) -> bool:
@@ -761,4 +1016,7 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 			"wins": int(record["wins"]), "titles": int(record["titles"])})
 	for pair: Array in data.get("conceptions", []):
 		game.conceptions.append([int(pair[0]), int(pair[1])])
+	for entry: Dictionary in data.get("entries", []):
+		game.entries.append({"week": int(entry["week"]), "level": int(entry["level"]), "dragon": int(entry["dragon"]),
+			"fee": int(entry["fee"])})
 	return game
