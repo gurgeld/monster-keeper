@@ -10,7 +10,7 @@ enum Status { OK, NEWER, INVALID, CANNOT_MIGRATE }
 const CURRENT_VERSION := 2
 ## Version 1 is the old design (monsters with breeds). It cannot become a dragon save
 ## (vault/llm/Save.md, Migração impossível).
-const OLD_DESIGN_TEXT := "Este save é do design antigo (monstros com raças) e não abre nesta versão do jogo."
+const OLD_DESIGN_TEXT := "Este save é do design antigo e não abre nesta versão do jogo."
 
 
 ## migrations()[i] takes a save from version i + 1 to version i + 2. A step that cannot
