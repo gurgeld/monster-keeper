@@ -80,10 +80,12 @@ O dono do projeto é o Daniel, que tem experiência em engenharia de dados mas *
 project/   código do jogo (projeto Godot)
 vault/     vault do Obsidian: documentação e design
 etc/       todo o restante (assets brutos, referências, scripts auxiliares, exports)
+docs/agents/  configuração das skills de engenharia (issue tracker, labels, domínio)
 ```
 
 - Código vai **somente** em `project/`. Documentação vai em `vault/`. Qualquer outra coisa vai em `etc/`.
 - Não crie arquivos na raiz do repositório além do `CLAUDE.md` e de arquivos de configuração do git.
+- `docs/agents/` é exceção: as skills de engenharia esperam a configuração nesse caminho.
 
 ## Design do jogo
 
@@ -128,3 +130,17 @@ Mecânicas com aleatoriedade (rolagem de ovo, efeito de palavra, mutação, hera
 
 - Commits pequenos, uma mudança lógica por commit, mensagem curta no imperativo.
 - Não faça push, force push nem reescreva o histórico sem pedido explícito.
+
+## Agent skills
+
+### Issue tracker
+
+Issues do GitHub em `gurgeld/monster-keeper`, sempre via `gh api` (REST). Tickets antigos ficam no Linear como histórico. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Os 5 labels padrão (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: um `GLOSSARY.md` e `docs/adr/` na raiz. See `docs/agents/domain.md`.
