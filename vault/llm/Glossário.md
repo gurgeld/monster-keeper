@@ -41,6 +41,11 @@ _Evitar_: nível (é do torneio), qualidade, tipo.
 **Taxa de inscrição**: dinheiro que o jogador paga para inscrever um monstro no Nacional ou no Mundial. Ver [[Economia]].
 _Evitar_: "taxa" sozinha (é a taxa de ganho).
 
+**Procriação**: regra que cria o genoma de um ovo a partir do genoma do pai e da mãe. Vale para todo ovo, também com pais fictícios. Ver [[Procriação]].
+_Evitar_: cruzamento, reprodução.
+
+**Combinação (da procriação)**: uma das 9 formas de juntar partes dos pais (metade α, metade β ou genoma completo de cada um). Cada uma tem probabilidade fixa: 16%, 8% ou 4%. Ver [[Procriação]].
+
 **Concepção**: semana em que um par do rancho procria. Usa a ação da semana dos 2 pais. Ver [[Procriação]].
 
 **Gestação**: as 9 semanas entre a concepção e a saída do ovo. A mãe pode treinar e competir. Ver [[Procriação]].
