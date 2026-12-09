@@ -52,6 +52,9 @@ func _initialize() -> void:
 		"test_mother_waits_3_weeks_after_the_egg_and_father_does_not_wait",
 		"test_1_conception_per_dragon_per_week",
 		"test_mother_last_conception_is_in_week_291_of_life",
+		"test_conception_fixes_the_egg_and_the_father_can_leave",
+		"test_sale_of_a_pregnant_mother_loses_the_egg",
+		"test_sale_of_a_parent_removes_the_mark",
 		"test_same_seed_and_commands_give_same_state",
 		"test_save_round_trip",
 		"test_invalid_save_is_detected",
@@ -1757,4 +1760,53 @@ func test_mother_last_conception_is_in_week_291_of_life() -> bool:
 		game.advance_week()
 	check(game.eggs.size() == 1 and mother.age == 299 and game.dragon_of(mother.id) != null,
 		"the egg comes in week 299 of life, before the death of the mother")
+	return true
+
+
+func test_conception_fixes_the_egg_and_the_father_can_leave() -> bool:
+	var a: Array = game_with_pair(36)
+	var b: Array = game_with_pair(36)
+	for pair: Array in [a, b]:
+		pair[0].conceive(pair[1].id, pair[2].id)
+		pair[0].advance_week()
+	# In game a the father is sold, in game b he dies.
+	check(a[0].sell_dragon(a[1].id) == "", "the father can be sold during the gestation")
+	b[1].age = 299
+	for pair: Array in [a, b]:
+		for i in 8:
+			pair[0].advance_week()
+	check(b[0].dragon_of(b[1].id) == null, "the father of game b died")
+	check(a[0].eggs.size() == 1 and b[0].eggs.size() == 1, "the egg comes after the sale or the death of the father")
+	check(a[0].eggs[0].to_dict() == b[0].eggs[0].to_dict(), "the egg is the same egg in the 2 games")
+	check(a[0].eggs[0].father.to_text() == b[1].genome.to_text(), "the egg keeps the genome of the father")
+	return true
+
+
+func test_sale_of_a_pregnant_mother_loses_the_egg() -> bool:
+	var pair := game_with_pair(37)
+	var game: Game = pair[0]
+	var father: Dragon = pair[1]
+	var mother: Dragon = pair[2]
+	check(game.sale_warning(mother.id) == "", "no warning for a mother with no gestation")
+	game.conceive(father.id, mother.id)
+	game.advance_week()
+	check(game.sale_warning(father.id) == "", "no warning for the father")
+	check(game.sale_warning(mother.id) != "", "a warning for a pregnant mother")
+	check(game.sell_dragon(mother.id) == "", "the pregnant mother can be sold")
+	for i in 10:
+		game.advance_week()
+	check(game.eggs.is_empty(), "the egg is lost")
+	return true
+
+
+func test_sale_of_a_parent_removes_the_mark() -> bool:
+	var pair := game_with_pair(38)
+	var game: Game = pair[0]
+	var father: Dragon = pair[1]
+	var mother: Dragon = pair[2]
+	game.conceive(father.id, mother.id)
+	game.sell_dragon(father.id)
+	check(game.conception_of(mother.id).is_empty(), "the sale of the father removes the mark of the mother")
+	game.advance_week()
+	check(mother.gestation_week == 0, "the mother is not pregnant")
 	return true

@@ -207,8 +207,18 @@ func sell_dragon(dragon_id: int) -> String:
 	if dragons.size() == 1 and eggs.is_empty() and incubations.is_empty():
 		return "Você não pode vender o último dragão quando não tem ovo."
 	money += dragon_sale_price(dragon)
+	# The mark ends, and the egg of a pregnant mother is lost (vault/llm/Procriação.md).
+	conceptions.erase(conception_of(dragon_id))
 	dragons.erase(dragon)
 	return ""
+
+
+## The warning of the sale confirmation, or "" with no warning.
+func sale_warning(dragon_id: int) -> String:
+	var dragon := dragon_of(dragon_id)
+	if dragon == null or dragon.gestation_week == 0:
+		return ""
+	return "%s está grávida: o ovo se perde com a venda." % dragon.name
 
 
 func free_slots() -> int:
