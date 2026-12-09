@@ -165,6 +165,13 @@ func _initialize() -> void:
 		"test_enchantment_key_comes_from_the_game_seed",
 		"test_enchantment_base_table",
 		"test_enchantment_base_grades_follow_the_weights",
+		"test_enchantment_exact_gene_enters",
+		"test_enchantment_exact_gene_already_present_uses_its_group",
+		"test_enchantment_group_base",
+		"test_enchantment_gen_base",
+		"test_enchantment_full_group_uses_any_free_letter",
+		"test_enchantment_full_grade_changes_nothing",
+		"test_same_enchantment_seed_gives_same_gene",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3335,4 +3342,78 @@ func test_enchantment_base_grades_follow_the_weights() -> bool:
 	for grade in 3:
 		var share := counts[grade] / float(words)
 		check(absf(share - expected[grade]) < 0.01, "grade %d comes out near %s (got %s)" % [grade, expected[grade], share])
+	return true
+
+
+## The genes that the base adds to the genome with seeds 0 to 99 (1 text per different result).
+func enchantment_added_genes(genome_text: String, base: String) -> Dictionary:
+	var genome := Genome.parse(genome_text)
+	var added := {}
+	for seed_value in 100:
+		var result := EnchantmentRules.apply(genome, base, seed_value)
+		var text := result.to_text()
+		for i in range(0, text.length(), 2):
+			if not genome_text.contains(text.substr(i, 2)):
+				added[text.substr(i, 2)] = true
+		if result.size() != genome.size() + 1:
+			added["size %d" % result.size()] = true
+	return added
+
+
+func test_enchantment_exact_gene_enters() -> bool:
+	var result := EnchantmentRules.apply(Genome.parse("0f0i1a1d1f2c2h"), "0c", 1)
+	check(result.to_text() == "0c0f0i1a1d1f2c2h", "the spreadsheet example: + 0c in canonical order (got %s)" % result.to_text())
+	return true
+
+
+func test_enchantment_exact_gene_already_present_uses_its_group() -> bool:
+	var added := enchantment_added_genes("1a", "1a")
+	check(added.keys().all(func(gene: String) -> bool: return gene in ["1b", "1c"]) and added.size() == 2,
+		"1a on a genome with 1a adds 1b or 1c (got %s)" % [added.keys()])
+	return true
+
+
+func test_enchantment_group_base() -> bool:
+	var added := enchantment_added_genes("0f0i1a1d2c2h", "1atq")
+	check(added.keys().all(func(gene: String) -> bool: return gene in ["1e", "1f"]) and added.size() == 2,
+		"1atq adds a free letter of d, e, f in grade 1 (got %s)" % [added.keys()])
+	return true
+
+
+func test_enchantment_gen_base() -> bool:
+	var added := enchantment_added_genes("0f0i1a1d2c2h", "1gen")
+	var free := ["1b", "1c", "1e", "1f", "1g", "1h", "1i"]
+	check(added.keys().all(func(gene: String) -> bool: return gene in free) and added.size() > 4,
+		"1gen adds any free letter of grade 1 (got %s)" % [added.keys()])
+	check(added.has("1f"), "1gen can give the spreadsheet example 0f0i1a1d1f2c2h")
+	return true
+
+
+func test_enchantment_full_group_uses_any_free_letter() -> bool:
+	var free := ["1d", "1e", "1f", "1g", "1h", "1i"]
+	var by_group := enchantment_added_genes("1a1b1c", "1res")
+	check(by_group.keys().all(func(gene: String) -> bool: return gene in free) and by_group.size() > 3,
+		"1res with a full group adds any free letter of grade 1 (got %s)" % [by_group.keys()])
+	var by_letter := enchantment_added_genes("1a1b1c", "1b")
+	check(by_letter.keys().all(func(gene: String) -> bool: return gene in free) and by_letter.size() > 3,
+		"1b with a full group adds any free letter of grade 1 (got %s)" % [by_letter.keys()])
+	return true
+
+
+func test_enchantment_full_grade_changes_nothing() -> bool:
+	var text := "0a0b0c0d0e0f0g0h0i1a"
+	for base: String in ["0gen", "0atq", "0e"]:
+		check(EnchantmentRules.apply(Genome.parse(text), base, 3).to_text() == text,
+			"%s on a full grade 0 changes nothing" % base)
+	return true
+
+
+func test_same_enchantment_seed_gives_same_gene() -> bool:
+	var genome := Genome.parse("0f0i1a1d2c2h")
+	var all_ok := true
+	for seed_value in 50:
+		if EnchantmentRules.apply(genome, "0gen", seed_value).to_text() != EnchantmentRules.apply(genome, "0gen", seed_value).to_text():
+			all_ok = false
+	check(all_ok, "the same seed gives the same gene")
+	check(genome.to_text() == "0f0i1a1d2c2h", "apply does not change the given genome")
 	return true

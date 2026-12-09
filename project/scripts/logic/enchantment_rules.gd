@@ -13,6 +13,7 @@ const ACCENTS := {
 	"Ú": "U", "Ù": "U", "Û": "U", "Ü": "U",
 	"Ç": "C", "Ñ": "N", "Ý": "Y",
 }
+const GROUPS := {"res": "abc", "atq": "def", "esp": "ghi", "gen": Genome.LETTERS}
 
 ## The bases: grade + target. The target is a letter (`1h`), a group (`res`, `atq`, `esp`) or `gen`.
 @export var bases: PackedStringArray
@@ -70,3 +71,44 @@ func base(roll: float) -> String:
 		if cumulative < roll * total:
 			index += 1
 	return bases[mini(index, bases.size() - 1)]
+
+
+## The genome with the gene of the base (vault/llm/Encantamento.md, Gene). roll_seed (the event
+## seed of the egg) chooses the letter when the base does not give it. A base with a letter that
+## the genome already has uses the group of the letter. A full group uses any free letter of the
+## grade. A full grade changes nothing.
+static func apply(genome: Genome, base_code: String, roll_seed: int) -> Genome:
+	var grade := base_code[0]
+	var target := base_code.substr(1)
+	var present := genome.to_text()
+	if target.length() == 1 and not _has(present, grade + target):
+		return genome.union(Genome.parse(grade + target))
+	var group: String = GROUPS.get(target, "")
+	if group == "":
+		for key_of_group: String in GROUPS:
+			if GROUPS[key_of_group].contains(target):
+				group = GROUPS[key_of_group]
+				break
+	var free := _free_letters(present, grade, group)
+	if free == "":
+		free = _free_letters(present, grade, Genome.LETTERS)
+	if free == "":
+		return genome
+	var rng := RandomNumberGenerator.new()
+	rng.seed = roll_seed
+	return genome.union(Genome.parse(grade + free[rng.randi_range(0, free.length() - 1)]))
+
+
+static func _has(genome_text: String, gene: String) -> bool:
+	for i in range(0, genome_text.length(), 2):
+		if genome_text.substr(i, 2) == gene:
+			return true
+	return false
+
+
+static func _free_letters(genome_text: String, grade: String, letters: String) -> String:
+	var free := ""
+	for letter in letters:
+		if not _has(genome_text, grade + letter):
+			free += letter
+	return free
