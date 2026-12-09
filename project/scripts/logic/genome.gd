@@ -21,6 +21,16 @@ static func parse(text: String) -> Genome:
 	return genome
 
 
+## True when parse can read the text: pairs of a grade (0–2) and a letter (a–i).
+static func is_valid_text(text: Variant) -> bool:
+	if not text is String or text.length() % 2 != 0:
+		return false
+	for i in range(0, text.length(), 2):
+		if not text[i] in "012" or not LETTERS.contains(text[i + 1]):
+			return false
+	return true
+
+
 func to_text() -> String:
 	var text := ""
 	for code: int in _codes:

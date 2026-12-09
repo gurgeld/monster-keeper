@@ -1,82 +1,30 @@
 [gd_resource type="Resource" script_class="GameRules" format=3]
 
 [ext_resource type="Script" path="res://scripts/logic/game_rules.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/logic/breed.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/logic/aspect.gd" id="3"]
-[ext_resource type="Resource" path="res://data/breeds/tatuco.tres" id="breed_tatuco"]
-[ext_resource type="Resource" path="res://data/breeds/vulpi.tres" id="breed_vulpi"]
-[ext_resource type="Resource" path="res://data/breeds/runoxa.tres" id="breed_runoxa"]
-[ext_resource type="Resource" path="res://data/aspects/esforcado.tres" id="aspect_esforcado"]
-[ext_resource type="Resource" path="res://data/aspects/preguicoso.tres" id="aspect_preguicoso"]
-[ext_resource type="Resource" path="res://data/aspects/rebelde.tres" id="aspect_rebelde"]
-[ext_resource type="Resource" path="res://data/aspects/leal.tres" id="aspect_leal"]
-[ext_resource type="Resource" path="res://data/aspects/calmo.tres" id="aspect_calmo"]
-[ext_resource type="Resource" path="res://data/aspects/ansioso.tres" id="aspect_ansioso"]
-[ext_resource type="Resource" path="res://data/aspects/robusto.tres" id="aspect_robusto"]
-[ext_resource type="Resource" path="res://data/aspects/sensivel.tres" id="aspect_sensivel"]
+[ext_resource type="Resource" path="res://data/rarities/shop.tres" id="rarity_shop"]
+[ext_resource type="Resource" path="res://data/rarities/free_egg.tres" id="rarity_free_egg"]
 [ext_resource type="Script" path="res://scripts/logic/tournament_level.gd" id="4"]
 [ext_resource type="Resource" path="res://data/tournament_levels/regional.tres" id="level_regional"]
 [ext_resource type="Resource" path="res://data/tournament_levels/nacional.tres" id="level_nacional"]
 [ext_resource type="Resource" path="res://data/tournament_levels/mundial.tres" id="level_mundial"]
-[ext_resource type="Resource" path="res://data/battle_rules.tres" id="battle_rules"]
 
 [resource]
 script = ExtResource("1")
 starting_money = 1000
 starting_slots = 3
 slot_prices = Array[int]([1000, 2000, 4000])
-breeds = Array[ExtResource("2")]([ExtResource("breed_tatuco"), ExtResource("breed_vulpi"), ExtResource("breed_runoxa")])
-aspects = Array[ExtResource("3")]([ExtResource("aspect_esforcado"), ExtResource("aspect_preguicoso"), ExtResource("aspect_rebelde"), ExtResource("aspect_leal"), ExtResource("aspect_calmo"), ExtResource("aspect_ansioso"), ExtResource("aspect_robusto"), ExtResource("aspect_sensivel")])
 shop_size = 5
 shop_refresh_weeks = 4
-shop_allele_min = -0.1
-shop_allele_max = 0.1
-free_egg_allele_min = -0.1
-free_egg_allele_max = 0.0
-egg_base_price = 650
-egg_price_per_quality = 1250.0
+shop_rarity = ExtResource("rarity_shop")
+free_egg_rarity = ExtResource("rarity_free_egg")
 egg_min_price = 400
 egg_max_price = 900
 egg_sale_share = 0.2
-old_monster_sale_share = 0.5
+old_dragon_sale_share = 0.5
 incubation_weeks = 4
-word_wear = 0.75
-word_study_price = 100
-incubation_pairs = Array[String](["esforcado", "preguicoso", "rebelde", "leal", "calmo", "ansioso", "robusto", "sensivel"])
-incubation_grid_size = 5
-incubation_start_temperature = 2
-incubation_start_humidity = 2
-incubation_zone_radius = 1
-monster_names = Array[String](["Bolota", "Faísca", "Trovão", "Pipoca", "Brasa", "Nuvem", "Tufão", "Pedrinha", "Chispa", "Garoa", "Rabisco", "Tição", "Cometa", "Fubá", "Jabuti", "Mandioca", "Pitoco", "Quindim", "Ventania", "Zabumba", "Cacau", "Granizo", "Farofa", "Biscoito", "Relâmpago", "Sereno", "Tapioca", "Coral", "Pimenta", "Orvalho"])
-routine_max_steps = 8
-routine_max_rules = 3
-phase_last_weeks = Array[int]([40, 110])
-phase_training_factors = Array[float]([1.25, 1.0, 0.5])
-tournament_levels = Array[ExtResource("4")]([ExtResource("level_regional"), ExtResource("level_nacional"), ExtResource("level_mundial")])
-battle_rules = ExtResource("battle_rules")
-calendar_weeks = 12
-tournament_fatigue = 20
-stress_after_win = -10
-stress_after_loss = 15
-obedience_base = 40
-obedience_intelligence_divisor = 5.0
-obedience_intelligence_max = 40.0
-obedience_young = -10
-obedience_stress_divisor = 4.0
-obedience_fatigue_limit = 60
-obedience_fatigue_divisor = 2.0
-obedience_max = 100
-lifespan_weeks = 156
-life_warning_weeks = 8
-decline_first_week = 114
-decline_interval_weeks = 4
-decline_share = 0.02
-stress_fatigue_limit = 60
-stress_from_hard_training = 10
-stress_removed_by_rest = 10
-pending_fatigue = 80
-alert_fatigue = 80
-alert_stress = 70
+initial_stat_min = 10
+initial_stat_max = 30
+dragon_names = Array[String](["Bolota", "Faísca", "Trovão", "Pipoca", "Brasa", "Nuvem", "Tufão", "Pedrinha", "Chispa", "Garoa", "Rabisco", "Tição", "Cometa", "Fubá", "Jabuti", "Mandioca", "Pitoco", "Quindim", "Ventania", "Zabumba", "Cacau", "Granizo", "Farofa", "Biscoito", "Relâmpago", "Sereno", "Tapioca", "Coral", "Pimenta", "Orvalho"])
+phase_last_weeks = Array[int]([50, 100])
 advance_until_alert_weeks = 60
-gestation_weeks = 9
-recovery_weeks = 3
+tournament_levels = Array[ExtResource("4")]([ExtResource("level_regional"), ExtResource("level_nacional"), ExtResource("level_mundial")])

@@ -12,6 +12,4 @@ training_weeks_max = 110
 entry_fee = 400
 champion_prize = 1500
 runner_up_prize = 600
-egg_allele_min = 0.1
-egg_allele_max = 0.3
-monster_sale_price = 800
+dragon_sale_price = 800

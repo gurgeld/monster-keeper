@@ -1,107 +1,98 @@
-## An egg: a breed, a sex, a father and a mother (vault/llm/Ovo.md).
+## An egg: a sex, a father and a mother, and the genome they give (vault/llm/Ovo.md).
+## Every roll of an egg comes from its own seed, so the egg is the same in any week.
 class_name Egg
 extends RefCounted
 
-## Newborn initial stats: breed base ±10% (vault/llm/Stats.md).
-const INITIAL_STAT_VARIATION := 0.1
-const PARENT_ASPECT_COUNT := 3
-
 ## Fixed ID in the game. 0 while the egg is in the shop.
 var id := 0
-var breed: Breed
-var sex: Monster.Sex
-var father: Monster
-var mother: Monster
+var sex := Dragon.Sex.MALE
+## Rolled when the egg appears: Game.event_seed of its origin.
+var egg_seed := 0
+## Where the egg comes from: "shop" or "free" (later also "tournament" and "ranch").
+var origin := ""
+## Genomes of the 2 parents. The player sees only their bonus and power.
+var father: Genome
+var mother: Genome
+## Created by the breeding rule when the player gets the egg (null in the shop).
+## Hidden from the player until the hatch.
+var genome: Genome
 ## Shop price. The sale price comes from it (vault/llm/Economia.md).
-var price: int
+var price := 0
+## Weeks of incubation left. 0 for an egg that is not in incubation.
+var weeks_left := 0
 
 
-## Creates an egg from two fictitious parents of the breed. Each allele is the breed base
-## × (1 + a factor from allele_min to allele_max). rng is the generator of one roll.
-static func from_random_parents(egg_breed: Breed, rng: RandomNumberGenerator,
-		allele_min: float, allele_max: float, aspects: Array[Aspect]) -> Egg:
+## An egg with 2 fictitious parents of this rarity and a 50/50 sex. No genome yet.
+static func from_fictitious_parents(rarity: EggRarity, new_seed: int, egg_origin: String) -> Egg:
 	var egg := Egg.new()
-	egg.breed = egg_breed
-	egg.sex = rng.randi_range(0, 1) as Monster.Sex
-	egg.father = _random_parent(egg_breed, Monster.Sex.MALE, rng, allele_min, allele_max, aspects)
-	egg.mother = _random_parent(egg_breed, Monster.Sex.FEMALE, rng, allele_min, allele_max, aspects)
+	egg.egg_seed = new_seed
+	egg.origin = egg_origin
+	egg.sex = egg._rng("sex").randi_range(0, 1) as Dragon.Sex
+	egg.father = EggGenerator.generate(rarity, egg.roll_seed("father"))
+	egg.mother = EggGenerator.generate(rarity, egg.roll_seed("mother"))
 	return egg
 
 
-## Mean of the two parents' growth rate sums.
-func expected_quality() -> float:
-	var total := 0.0
-	for i in Monster.STAT_COUNT:
-		total += father.growth_rates[i] + mother.growth_rates[i]
-	return total / 2.0
+## The seed of one roll of this egg. kind is a fixed text, for example "sex".
+func roll_seed(kind: String) -> int:
+	return Game.event_seed(egg_seed, 0, 0, kind)
 
 
-## Creates the newborn: one allele from each parent per stat, plus the word modifier.
-func hatch(word_effect: WordEffect, hatch_seed: int) -> Monster:
+## Creates the genome from the parents (vault/llm/Procriação.md).
+func conceive() -> void:
+	genome = Breeding.child_genome(father, mother, roll_seed("breeding"))
+
+
+func mean_parent_power() -> float:
+	return (father.power() + mother.power()) / 2.0
+
+
+## The newborn: the genome of the egg, each trainable stat from stat_min to stat_max, and a name
+## from the list (vault/llm/Ovo.md, Genoma, sexo e stats do ovo).
+func hatch(stat_min: int, stat_max: int, names: Array[String]) -> Dragon:
+	var dragon := Dragon.new()
+	dragon.id = id
+	dragon.sex = sex
+	dragon.genome = genome
+	var rng := _rng("initial_stats")
+	for i in TrainingRules.Stat.size():
+		dragon.stats.append(rng.randi_range(stat_min, stat_max))
+	dragon.name = names[_rng("name").randi_range(0, names.size() - 1)]
+	return dragon
+
+
+func _rng(kind: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hatch_seed
-	var child := Monster.new()
-	child.breed = breed
-	child.sex = sex
-	for i in Monster.STAT_COUNT:
-		var a := father.alleles_a[i] if rng.randi() % 2 == 0 else father.alleles_b[i]
-		var b := mother.alleles_a[i] if rng.randi() % 2 == 0 else mother.alleles_b[i]
-		child.alleles_a.append(a)
-		child.alleles_b.append(b)
-		child.growth_rates.append((a + b) / 2.0 + word_effect.modifier(i))
-	for i in Monster.STAT_COUNT:
-		var variation := rng.randf_range(1.0 - INITIAL_STAT_VARIATION, 1.0 + INITIAL_STAT_VARIATION)
-		child.stats.append(roundi(breed.initial_stats[i] * variation))
-	return child
+	rng.seed = roll_seed(kind)
+	return rng
 
 
-## A copy of the egg for the save, with copies of the parents (vault/llm/Save.md).
+## A copy of the egg for the save. Genomes go as canonical text; the seed as text, because
+## JSON numbers are floats and lose digits (vault/llm/Save.md).
 func to_dict() -> Dictionary:
 	return {
 		"id": id,
-		"breed": breed.id,
 		"sex": sex,
+		"seed": str(egg_seed),
+		"origin": origin,
+		"father": father.to_text(),
+		"mother": mother.to_text(),
+		"genome": genome.to_text() if genome != null else null,
 		"price": price,
-		"father": father.to_dict(),
-		"mother": mother.to_dict(),
+		"weeks_left": weeks_left,
 	}
 
 
-static func from_dict(data: Dictionary, rules: GameRules) -> Egg:
+static func from_dict(data: Dictionary) -> Egg:
 	var egg := Egg.new()
 	egg.id = int(data["id"])
-	egg.breed = rules.breed_by_id(data["breed"])
-	egg.sex = int(data["sex"]) as Monster.Sex
+	egg.sex = int(data["sex"]) as Dragon.Sex
+	egg.egg_seed = String(data["seed"]).to_int()
+	egg.origin = data["origin"]
+	egg.father = Genome.parse(data["father"])
+	egg.mother = Genome.parse(data["mother"])
+	if data["genome"] != null:
+		egg.genome = Genome.parse(data["genome"])
 	egg.price = int(data["price"])
-	egg.father = Monster.from_dict(data["father"], rules)
-	egg.mother = Monster.from_dict(data["mother"], rules)
+	egg.weeks_left = int(data["weeks_left"])
 	return egg
-
-
-static func _random_parent(parent_breed: Breed, parent_sex: Monster.Sex, rng: RandomNumberGenerator,
-		allele_min: float, allele_max: float, aspects: Array[Aspect]) -> Monster:
-	var parent := Monster.new()
-	parent.breed = parent_breed
-	parent.sex = parent_sex
-	for i in Monster.STAT_COUNT:
-		var base: float = parent_breed.growth_rates[i]
-		var a := base * (1.0 + rng.randf_range(allele_min, allele_max))
-		var b := base * (1.0 + rng.randf_range(allele_min, allele_max))
-		parent.alleles_a.append(a)
-		parent.alleles_b.append(b)
-		parent.growth_rates.append((a + b) / 2.0)
-	parent.aspects = _random_aspects(rng, aspects)
-	return parent
-
-
-## 3 different aspects, none opposite to another. After each pick, the aspect and its
-## opposite leave the pool, so the pool never runs out (8 aspects, at most 2 removed per pick).
-static func _random_aspects(rng: RandomNumberGenerator, aspects: Array[Aspect]) -> Array[Aspect]:
-	var pool := aspects.duplicate()
-	var chosen: Array[Aspect] = []
-	for i in PARENT_ASPECT_COUNT:
-		var aspect: Aspect = pool[rng.randi_range(0, pool.size() - 1)]
-		chosen.append(aspect)
-		pool = pool.filter(func(other: Aspect) -> bool:
-			return other.id != aspect.id and other.id != aspect.opposite_id)
-	return chosen
