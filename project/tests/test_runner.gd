@@ -144,6 +144,10 @@ func _initialize() -> void:
 		"test_advance_until_alert_stops_at_60_weeks",
 		"test_advance_until_alert_stops_when_the_ranch_is_empty",
 		"test_full_cycle_from_shop_to_memorial",
+		"test_genome_text_is_canonical_and_has_no_repeated_gene",
+		"test_genome_alpha_and_beta_halves",
+		"test_genetic_bonus_of_trainable_stats_and_resistances",
+		"test_power_of_a_genome",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -2984,4 +2988,51 @@ func test_full_cycle_from_shop_to_memorial() -> bool:
 	check(game.memorial.any(func(record: Dictionary) -> bool: return record["wins"] == mother.wins and record["id"] == mother.id),
 		"the memorial keeps the wins of the mother")
 	check(game.eggs.has(child), "the child egg stays in the stored eggs after the death of the parents")
+	return true
+
+
+# --- Genome, breeding and egg generator (vault/llm/Genoma.md, Procriação.md, Ovo.md) ---
+
+func test_genome_text_is_canonical_and_has_no_repeated_gene() -> bool:
+	var genome := Genome.parse("2h0f2c0h0a0f")
+	check(genome.to_text() == "0a0f0h2c2h", "genome text is in canonical order (got %s)" % genome.to_text())
+	check(genome.size() == 5, "a repeated gene counts 1 time")
+	check(Genome.parse("").to_text() == "" and Genome.parse("").size() == 0, "empty genome")
+	return true
+
+
+func test_genome_alpha_and_beta_halves() -> bool:
+	var genome := Genome.parse("0a0f0h2c2h")
+	check(genome.alpha().to_text() == "0a0f0h", "alpha of 0a0f0h2c2h is 0a0f0h")
+	check(genome.beta().to_text() == "2c2h", "beta of 0a0f0h2c2h is 2c2h")
+	var one := Genome.parse("1d")
+	check(one.alpha().to_text() == "1d" and one.beta().to_text() == "1d", "with 1 gene, beta = alpha")
+	var empty := Genome.parse("")
+	check(empty.alpha().size() == 0 and empty.beta().size() == 0, "an empty genome has empty halves")
+	return true
+
+
+func test_genetic_bonus_of_trainable_stats_and_resistances() -> bool:
+	var empty := Genome.parse("")
+	for letter in Genome.LETTERS.length():
+		check(is_equal_approx(empty.bonus(letter), 1.0), "no genes give a bonus of 100%% (letter %d)" % letter)
+	var genome := Genome.parse("0d1d2d0e1e0c1c2c0a")
+	check(is_equal_approx(genome.bonus(Genome.LETTERS.find("d")), 1.7), "Golpe 10+20+40% gives 170%")
+	check(is_equal_approx(genome.bonus(Genome.LETTERS.find("e")), 1.3), "Mordida 10+20% gives 130%")
+	check(is_equal_approx(genome.bonus(Genome.LETTERS.find("f")), 1.0), "Fogo without genes gives 100%")
+	check(absf(genome.bonus(Genome.LETTERS.find("c")) - 0.5882) < EPSILON,
+		"Res. Fogo 10+20+40% gives 1/1.7 = about 59%")
+	check(absf(genome.bonus(Genome.LETTERS.find("a")) - 0.9091) < EPSILON, "Res. Golpe 10% gives 1/1.1")
+	return true
+
+
+func test_power_of_a_genome() -> bool:
+	check(is_equal_approx(Genome.parse("").power(), 0.0), "an empty genome has power 0%")
+	check(is_equal_approx(Genome.parse("0a1a2a").power(), 7.0 / 63.0), "0a1a2a has power 7/63")
+	var full := ""
+	for grade in 3:
+		for letter in Genome.LETTERS:
+			full += "%d%s" % [grade, letter]
+	check(Genome.parse(full).size() == 27, "the full genome has 27 genes")
+	check(is_equal_approx(Genome.parse(full).power(), 1.0), "a genome of 27 genes has power 100%")
 	return true
