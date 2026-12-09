@@ -12,7 +12,7 @@ Decidido no mapa do redesign (ticket "Atributos de estado: como Fadiga, Tensão,
 |---|---|---|---|
 | Fadiga | 0 a 100 | treino, torneio, descanso | ganho do treino de 0 até −40% |
 | Tensão | 0 a 100 | treino ou torneio com Fadiga alta, descanso longo | ganho do treino de 0 até −50% |
-| Motivação | −100 a +100 | vitórias e derrotas | ganho do treino de −33% até +33% |
+| Motivação | −100 a +100 | título e último lugar em torneio | ganho do treino de −33% até +33% |
 | Fome | −100 a +100 | dieta | ganho do treino de +33% até −33% |
 
 A fórmula do efeito está em [[Treino semanal]], seção "Ganho do treino".
@@ -57,19 +57,21 @@ A pressão acumulada. Ela sobe e desce devagar.
 
 ## Motivação
 
-O ânimo do dragão. Só as lutas mudam o valor.
+O ânimo do dragão. Só o resultado final de um torneio muda o valor, 1 vez por torneio.
 
 ```
-vitória: +ROUND(10 × (1 + |Motivação| ÷ 100))
-derrota: −ROUND(10 × (1 + |Motivação| ÷ 100))
-empate:  0
+campeão (1º):      +ROUND(10 × (1 + |Motivação| ÷ 100))
+último lugar (6º): −ROUND(10 × (1 + |Motivação| ÷ 100))
+2º a 5º:           0
 ```
 
-- O valor muda devagar perto de 0 e mais rápido perto de +100 ou −100. Exemplos: com 0, uma derrota tira 10. Com 80, uma derrota tira 18. Com −80, uma vitória dá 18.
-- Cada luta conta, mas o jogo aplica a soma só no fim do torneio. As lutas do torneio usam a Motivação do início.
+- O valor muda devagar perto de 0 e mais rápido perto de +100 ou −100. Exemplos: com 0, o 6º lugar tira 10. Com 80, o 6º lugar tira 18. Com −80, o título dá 18.
+- O jogo aplica a mudança no fim do torneio.
+
+*Mudança (ticket "Torneio: formato, oponentes, calendário e empate"):* antes, cada luta mudava a Motivação (vitória +, derrota −, empate 0), e o jogo aplicava a soma no fim do torneio. Com 6 dragões, cada um faz 5 lutas, e um só torneio podia mudar a Motivação em até 90. *Decisão do Daniel:* a Motivação muda por título. Só o último lugar perde, porque com 6 dragões a Motivação cairia em quase todo torneio se todo lugar sem título perdesse.
 - A Motivação **não volta a 0** sozinha com o tempo.
 
-**Por quê:** a luta afeta o treino sem que os atributos de estado entrem na luta. Um dragão muito motivado tem mais a perder.
+**Por quê:** o torneio afeta o treino sem que os atributos de estado entrem na luta. Um dragão muito motivado tem mais a perder.
 
 ## Fome
 
