@@ -317,47 +317,37 @@ Exemplo da planilha: `0f0i1a1d2c2h` + `1gen` → `0f0i1a1d1f2c2h` (sorteou `1f`)
 
 Calcula quantos pontos de stat um treino dá, com retorno decrescente.
 
+*Releitura (2026-12-09, ticket #48):* Daniel mudou a aba. O "Bonus Treino" saiu, o Bônus genético passou a ser uma coluna por stat, e a tabela de treinos (agora "Modificador") entrou no cálculo. Esta seção descreve a aba nova. A regra do jogo está em `vault/llm/Treino semanal.md`.
+
 ### Parâmetros ajustáveis (azul)
 
 | Célula | Significado | Valor atual |
 |---|---|---|
-| C2 | Bonus Treino | 100% |
-| C3 | Bonus Genético | 130% |
-| C4 | Fadiga | 40% |
-| C5 | Tensão | 10% |
-| C6 | Motivação | 30% |
-| C7 | Fome | −20% |
+| C3 | Fadiga | 40% |
+| C4 | Tensão | 10% |
+| C5 | Motivação | 30% |
+| C6 | Fome | −20% |
+| C17 | Treino Escolhido (1 a 7) | 1 |
+| C20:C25 | Bonus (Bônus genético de cada stat) | 100%, 100%, 110%, 120%, 100%, 130% |
+| D20:D25 | Antes (pontos atuais de cada stat) | 508, 508, 598, 281, 598, 598 |
 
-Fórmulas (vermelho): L4 (array até L26) e O4:O54. Atenção: O4 (= 10, ponto inicial da simulação) é um número digitado, mas está em vermelho. Outras: K4:K26 e N4:N54 (cinza: tabelas de pontos e nº de treinos); B10:I16 (cinza: tabela "Bonus de Treino").
+Fórmulas (vermelho): C7, F20:G25, L3 (array até L25). Atenção: E20:E25 (Modificador do treino escolhido) está em vermelho, mas tem os números do Treino 1 digitados, não uma busca pelo C17. Cinza: tabela Modificador (C10:I15) e tabela de pontos K3:K25.
 
-Todos os números de exemplo abaixo (M ≈ 120,5, ganhos, simulação) valem só com os valores atuais dos parâmetros.
+Todos os números de exemplo abaixo valem só com os valores atuais dos parâmetros.
 
-### Multiplicador M
+### Fator Geral (C7)
 
 ```
-M = 100 × BonusTreino × BonusGenético
-      × (1 − (Fadiga × 2/5 + Tensão × 1/2))
-      × (1 + Motivação × 1/3)
-      × (1 − Fome × 1/3)
+FatorGeral = (1 − (Fadiga × 2/5 + Tensão × 1/2))
+           × (1 + Motivação × 1/3)
+           × (1 − Fome × 1/3)
 ```
 
-Com os valores de exemplo: M ≈ 120,5.
+Original: `=(1-(($C$3*2/5)+($C$4*1/2)))*(1+($C$5*1/3))*(1-($C$6*1/3))`. Com os valores de exemplo: 92,69%.
 
-### Ganho por treino (L4:L26)
+### Tabela Modificador (B9:I15, cinza)
 
-- `ganho = ROUND(M / raiz_cúbica(pontos_atuais))`
-- Original (L4): `=ARRAYFORMULA(ROUND((100*$C$2*$C$3*(1-(($C$4*2/5)+($C$5*1/2)))*(1+($C$6*1/3))*(1-($C$7*1/3)))/POWER(K4:K26;1/3);0))`
-- K4:K26 = tabela de pontos atuais: 1, 10, 50, 100, 150 … 950, 999, 1000. Exemplo: com 1 ponto o ganho é 121; com 1000 pontos o ganho é 12.
-
-### Simulação de treinos seguidos (N4:O54)
-
-- Começa com 10 pontos (O4, digitado).
-- Cada treino: `pontos = pontos + ROUND(M / raiz_cúbica(pontos))`. Original (O5): `=O4+ROUND((...)/POWER(O4;1/3)-0;0)`.
-- Resultado exemplo: 1 treino → 66; 10 → 271; 50 → 863.
-
-### Tabela "Bonus de Treino" (B10:I16)
-
-Quanto cada treino dá a cada stat (fração do ganho):
+Quanto cada treino dá a cada stat. Cada coluna soma 200%.
 
 | Stat | T1 | T2 | T3 | T4 | T5 | T6 | T7 |
 |---|---|---|---|---|---|---|---|
@@ -368,18 +358,27 @@ Quanto cada treino dá a cada stat (fração do ganho):
 | Precisão | 0 | 0,667 | 0,333 | 0,333 | 0,667 | 1 | 0,333 |
 | Inteligência | 0,333 | 0 | 0,667 | 0,333 | 0,333 | 0,667 | 1 |
 
-**Esta tabela não é usada por nenhuma fórmula.** Ela é cinza (nem parâmetro nem fórmula). Ela é só informação.
+### Ganho por stat (B19:G25)
+
+- `ganho(stat) = ROUND(100 × FatorGeral × Bonus(stat) / raiz_cúbica(Antes(stat)) × Modificador(stat); 0)`
+- Original (F20): `=ROUND((100*$C$7*C20)/POWER(D20;1/3)*E20;0)`. Depois (G20): `=D20+F20`.
+- Cada stat usa os próprios pontos e o próprio Bônus. O arredondamento acontece uma vez por stat.
+- Exemplo (Treino 1): Golpe 508 → +12; Velocidade 281 → +11; Inteligência 598 → +5; os outros, +0.
+
+### Curva (K2:L25)
+
+- `L3 = ARRAYFORMULA(ROUND((100*C7)/POWER(K3:K25;1/3);0))`: ganho com Bônus 100% e Modificador 100%, para os pontos da tabela K (1, 10, 50, 100 … 999, 1000). Exemplo: 1 ponto → 93; 10 pontos → 43.
+
+### Simulação de treinos seguidos (N3:O53)
+
+- Começa com 10 pontos (O3, digitado).
+- **Quebrada:** O4 em diante mostra `#REF!`. A fórmula ainda aponta para a linha do Bonus Treino apagada e para o antigo `$C$2`.
 
 ### Pontos abertos
 
-1. Como a tabela "Bonus de Treino" se aplica? Hipótese: ganho do stat = fração × ganho calculado com os pontos **daquele** stat. A planilha não confirma.
-2. Não há treino de Res. Golpe / Res. Mordida / Res. Fogo. Como as resistências mudam?
-3. "Bonus Genético" é um parâmetro de teste. No jogo, ele vem do "Bônus" da aba Procriação (por stat)? E para Res. (Bônus < 100%)?
-4. "Bonus Treino" é um parâmetro de teste (equipamento?). No jogo, de onde vem este valor?
-5. Pela fórmula, Fome negativa **aumenta** o ganho e Fome positiva reduz (fator 1 − Fome/3). O valor atual (−20%) é só exemplo. Qual é a faixa válida de Fome e qual sinal é "com fome"?
-6. Fadiga, Tensão, Motivação e Fome são parâmetros de teste. A planilha não diz como mudam a cada semana (excesso sem descanso → doença, estresse, frustração).
-7. Se Fadiga × 2/5 + Tensão × 1/2 > 1, o ganho fica negativo. Qual é a faixa válida destes parâmetros?
-8. A tabela de pontos vai até 999/1000. Existe teto de stat?
+Resolvidos no ticket #48 (ver `vault/llm/Treino semanal.md`): uso da tabela de treinos, origem do Bônus genético, Bonus Treino (saiu; sem equipamentos por enquanto), faixas e sinal dos atributos de estado, teto 999. As resistências não são treinadas (ticket #44).
+
+1. Como Fadiga, Tensão, Motivação e Fome mudam a cada semana? A planilha só mostra o efeito delas no treino.
 
 ---
 
@@ -535,11 +534,11 @@ Respondidas pela convenção de cores (removidas): "tier 2 nunca sai no ovo" (de
 2. O genoma do ovo deve ser ordenado antes do corte α/β? (O corte depende da ordem.)
 3. Palavra de 3 a 7 letras: como adaptar o hash, que hoje só aceita 5 letras A–Z?
 4. A palavra só adiciona genes. Onde ficam as "penalidades"?
-5. Como a tabela "Bonus de Treino" (7 treinos × 6 stats, cinza, sem uso) entra no cálculo? Como as resistências crescem?
-6. No jogo, de onde vêm "Bonus Genético" e "Bonus Treino"? Qual é a faixa válida e o sinal de Fome, Fadiga e Tensão? Como Fadiga/Tensão/Motivação/Fome mudam a cada semana?
+5. ~~Como a tabela "Bonus de Treino" entra no cálculo? Como as resistências crescem?~~ Resolvida: a aba nova usa a tabela Modificador (ticket #48); as resistências não são treinadas (ticket #44).
+6. ~~De onde vêm "Bonus Genético" e "Bonus Treino"? Faixa e sinal de Fome, Fadiga e Tensão?~~ Resolvida no ticket #48. Ainda aberta: como Fadiga/Tensão/Motivação/Fome mudam a cada semana?
 7. Batalha: fim da luta (Vitalidade 0, vencedor, limite de rounds), ordem de ataque, obediência, estratégia, habilidades de raça.
 8. Rótulos "Dano Recebido X/Y" trocados?
 9. Fator de idade 0 na semana 300 = morte?
 10. Raça, incubação (temperatura, umidade, música), mutação e herança de stats ("linhagem") não existem na planilha.
 11. Possível erro de intervalo em Procriação!O14 (O3:O9 em vez de O3:O11).
-12. As tabelas cinza (pesos do Encantamento F4:F42, intensidades Q3:S29, tabela de treinos B10:I16) são dados fixos de design ou também ajustáveis? E as células vermelhas com número digitado (probabilidades 16/8/4% em Procriação!H3:H11, ponto inicial 10 em Treino!O4) são mesmo regra fixa?
+12. As tabelas cinza (pesos do Encantamento F4:F42, intensidades Q3:S29, tabela de treinos, hoje Modificador C10:I15) são dados fixos de design ou também ajustáveis? E as células vermelhas com número digitado (probabilidades 16/8/4% em Procriação!H3:H11, ponto inicial 10 em Treino!O3) são mesmo regra fixa?

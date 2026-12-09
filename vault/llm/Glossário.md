@@ -81,7 +81,7 @@ _Evitar_: perfil de combinação.
 
 **Aspecto oposto**: aspecto que não pode existir no mesmo monstro que o seu par (ex.: Rebelde e Leal). Ver [[Personalidade]].
 
-**Atributo de estado**: variável que muda durante a vida do monstro e afeta treinos e batalhas: fadiga, estresse e obediência. Não é stat. Ver [[Atributos de estado]].
+**Atributo de estado**: variável que muda durante a vida do dragão e afeta o treino: Fadiga, Tensão, Motivação e Fome. Não é stat. Ver [[Atributos de estado]].
 _Evitar_: estado mental, humor.
 
 **Obediência**: atributo de estado de 0 a 100, calculado na hora com Inteligência, fase de idade, aspectos, estresse e fadiga. Decide se o monstro segue a estratégia e, abaixo de 50, se pula a ação. Ver [[Atributos de estado]] e [[Batalha]].
@@ -91,10 +91,21 @@ _Evitar_: postura, tática.
 
 **Mutação**: bônus raro rolado no ovo, não herdado. Ver [[Mutação]].
 
-**Fadiga**: atributo de 0 a 100. Sobe com treino, desce com descanso, reduz o ganho do treino. Acima de 60, também reduz a obediência. Ver [[Treino semanal]].
+**Fadiga**: atributo de estado de 0 a 100%. Cansaço do dragão. Reduz o ganho do treino até −40%. Ver [[Treino semanal]].
 
-**Estresse**: atributo de 0 a 100. Pressão acumulada: sobe devagar com treino cansado e derrota, desce com descanso e vitória. Só reduz a obediência. Ver [[Atributos de estado]].
-_Evitar_: tensão, nervosismo.
+**Tensão**: atributo de estado de 0 a 100%. Reduz o ganho do treino até −50%. Substitui o antigo estresse. Ver [[Treino semanal]].
+_Evitar_: estresse, nervosismo.
+
+**Motivação**: atributo de estado de −100% a +100%. Muda o ganho do treino de −33% a +33%. Ver [[Treino semanal]].
+
+**Fome**: atributo de estado de −100% a +100%. Positiva = com fome (o ganho do treino cai até −33%); negativa = bem alimentado (o ganho sobe até +33%). Ver [[Treino semanal]].
+
+**Treino**: uma das 7 opções de treino da semana (Golpe, Mordida, Fogo, Geral, Velocidade, Precisão, Inteligência; nomes provisórios). Dá pontos a 2 ou mais stats. Ver [[Treino semanal]].
+
+**Modificador (do treino)**: a parte do ganho que um treino dá a um stat (0%, 33,3%, 66,7% ou 100%). Cada treino soma 200%. Ver [[Treino semanal]].
+_Evitar_: fração, bônus de treino.
+
+**Fator geral**: número que junta o efeito dos 4 atributos de estado no ganho do treino. É igual para os 6 stats. Ver [[Treino semanal]].
 
 **Torneio**: evento de pontos corridos com 4 monstros. O jogador inscreve um monstro, que faz 3 lutas e pode ganhar prêmio. Ver [[Batalha]].
 _Evitar_: campeonato.
@@ -140,11 +151,11 @@ _Evitar_: elemento.
 **Fase (de idade)**: jovem (semanas 1 a 40), auge (41 a 110) ou velho (111 a 156). Muda o ganho do treino pelo fator da fase. Ver [[Treino semanal]].
 _Evitar_: estágio, idade (para a fase).
 
-**Fator da fase**: número que multiplica o ganho do treino: 1,25 no jovem, 1,0 no auge, 0,5 no velho. Ver [[Treino semanal]].
+**Fator da fase** *(design antigo, a revisar)*: número que multiplicava o ganho do treino: 1,25 no jovem, 1,0 no auge, 0,5 no velho. Não está no ganho do redesign. Ver [[Treino semanal]].
 
 **Queda da velhice**: na fase velha, cada stat perde 2% a cada 4 semanas. Ver [[Treino semanal]].
 
-**Semana de treino**: medida do balanceamento. 1 semana sobe cada stat em cerca de 1 × a taxa de ganho, com a rotina de 3 treinos e 1 descanso e o treino dividido por igual. Define a força dos oponentes. Ver [[Batalha]].
+**Semana de treino** *(design antigo, a revisar)*: medida do balanceamento. 1 semana sobe cada stat em cerca de 1 × a taxa de ganho, com a rotina de 3 treinos e 1 descanso e o treino dividido por igual. Define a força dos oponentes. Ver [[Batalha]].
 
 **Rancho**: lugar dos monstros do jogador. Ver [[Progressão]].
 
@@ -153,7 +164,7 @@ _Evitar_: slot.
 
 **Rotina**: plano de ações de um monstro, com uma lista que se repete e regras. O jogo executa a rotina quando a semana passa. Ver [[Treino semanal]].
 
-**Regra (da rotina)**: condição da rotina, na forma "se a fadiga ou o estresse for N ou mais, fazer a ação X". Ver [[Treino semanal]].
+**Regra (da rotina)**: condição da rotina, na forma "se o atributo de estado X for N ou mais, fazer a ação Y". Ver [[Treino semanal]].
 
 **Fase (de idade)**: um dos 3 períodos da vida do monstro: jovem, auge e velho. Cada fase muda o ganho do treino. Ver [[Treino semanal]].
 _Evitar_: estágio, era.
