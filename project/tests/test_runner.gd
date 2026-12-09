@@ -151,6 +151,10 @@ func _initialize() -> void:
 		"test_breeding_joins_the_halves_of_the_combination",
 		"test_breeding_combinations_follow_16_8_4_percent",
 		"test_same_breeding_seed_gives_same_child",
+		"test_gene_count_probabilities_follow_the_spreadsheet",
+		"test_egg_generator_gene_counts_follow_the_rarity",
+		"test_egg_generator_letters_do_not_repeat_in_a_grade",
+		"test_same_egg_generator_seed_gives_same_genome",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3089,4 +3093,82 @@ func test_same_breeding_seed_gives_same_child() -> bool:
 		children[child.to_text()] = true
 	check(all_ok, "the same seed gives the same child")
 	check(children.size() > 1, "other seeds give other children")
+	return true
+
+
+const SHOP_RARITY_PATH := "res://data/rarities/shop.tres"
+
+
+func genes_of_grade(genome: Genome, grade: int) -> int:
+	var text := genome.to_text()
+	var count := 0
+	for i in range(0, text.length(), 2):
+		if int(text[i]) == grade:
+			count += 1
+	return count
+
+
+func test_gene_count_probabilities_follow_the_spreadsheet() -> bool:
+	var rarity := load(SHOP_RARITY_PATH) as EggRarity
+	# Values of the spreadsheet tab "Gerador de Ovo" (K4:M13) with the shop rarity.
+	var expected := [
+		{0: 0.004, 1: 0.054, 2: 0.242, 3: 0.399, 4: 0.242, 5: 0.054, 6: 0.004, 7: 0.0},
+		{0: 0.054, 1: 0.243, 2: 0.401, 3: 0.243, 4: 0.054, 5: 0.004, 6: 0.0},
+		{0: 1.0, 1: 0.0},
+	]
+	for grade in 3:
+		var probabilities := EggGenerator.count_probabilities(rarity, grade)
+		check(probabilities.size() == 10, "grade %d has probabilities for 0 to 9 genes" % grade)
+		var total := 0.0
+		for p: float in probabilities:
+			total += p
+		check(is_equal_approx(total, 1.0), "grade %d probabilities sum to 100%%" % grade)
+		for n: int in expected[grade]:
+			check(absf(probabilities[n] - expected[grade][n]) < 0.001,
+				"grade %d, %d genes: %s (got %s)" % [grade, n, expected[grade][n], probabilities[n]])
+	return true
+
+
+func test_egg_generator_gene_counts_follow_the_rarity() -> bool:
+	var rarity := load(SHOP_RARITY_PATH) as EggRarity
+	var rolls := 5000
+	for grade in 3:
+		var counts: Array[int] = []
+		counts.resize(10)
+		counts.fill(0)
+		for seed_value in rolls:
+			counts[genes_of_grade(EggGenerator.generate(rarity, seed_value), grade)] += 1
+		var probabilities := EggGenerator.count_probabilities(rarity, grade)
+		var all_ok := true
+		for n in 10:
+			if absf(counts[n] / float(rolls) - probabilities[n]) > 0.02:
+				all_ok = false
+		check(all_ok, "grade %d gene counts follow the rarity curve (got %s)" % [grade, counts])
+	return true
+
+
+func test_egg_generator_letters_do_not_repeat_in_a_grade() -> bool:
+	# Mean 4.5 with a small deviation: always 9 genes in each grade.
+	var rarity := EggRarity.new()
+	rarity.means = [4.5, 4.5, 4.5]
+	rarity.deviations = [0.1, 0.1, 0.1]
+	var all_ok := true
+	for seed_value in 100:
+		if EggGenerator.generate(rarity, seed_value).size() != 27:
+			all_ok = false
+	check(all_ok, "9 genes in each grade use the 9 letters: 27 genes, no letter repeats")
+	return true
+
+
+func test_same_egg_generator_seed_gives_same_genome() -> bool:
+	var rarity := load(SHOP_RARITY_PATH) as EggRarity
+	var all_ok := true
+	var genomes := {}
+	for seed_value in 200:
+		var text := EggGenerator.generate(rarity, seed_value).to_text()
+		if text != EggGenerator.generate(rarity, seed_value).to_text():
+			all_ok = false
+		genomes[text] = true
+	check(all_ok, "the same seed gives the same genome")
+	check(genomes.size() > 100, "other seeds give other genomes")
 	return true
