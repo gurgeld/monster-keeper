@@ -27,5 +27,7 @@ initial_stat_max = 30
 dragon_names = Array[String](["Bolota", "Faísca", "Trovão", "Pipoca", "Brasa", "Nuvem", "Tufão", "Pedrinha", "Chispa", "Garoa", "Rabisco", "Tição", "Cometa", "Fubá", "Jabuti", "Mandioca", "Pitoco", "Quindim", "Ventania", "Zabumba", "Cacau", "Granizo", "Farofa", "Biscoito", "Relâmpago", "Sereno", "Tapioca", "Coral", "Pimenta", "Orvalho"])
 life_weeks = 300
 phase_last_weeks = Array[int]([50, 100])
+phase_names = Array[String](["Filhote", "Auge", "Velhice"])
+last_weeks_alert = 8
 advance_until_alert_weeks = 60
 tournament_levels = Array[ExtResource("4")]([ExtResource("level_regional"), ExtResource("level_nacional"), ExtResource("level_mundial")])

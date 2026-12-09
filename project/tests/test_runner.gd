@@ -45,6 +45,7 @@ func _initialize() -> void:
 		"test_advance_until_alert_stops_at_hatch",
 		"test_advance_until_alert_stops_at_60_weeks",
 		"test_advance_until_alert_stops_when_the_ranch_is_empty",
+		"test_life_alerts_come_once_each_until_the_death",
 		"test_same_seed_and_commands_give_same_state",
 		"test_save_round_trip",
 		"test_invalid_save_is_detected",
@@ -660,6 +661,8 @@ func test_advance_until_alert_stops_at_hatch() -> bool:
 
 func test_advance_until_alert_stops_at_60_weeks() -> bool:
 	var game := game_with_dragon(76)
+	# In the Velhice, far from the alert of the last weeks: no life alert in 60 weeks.
+	game.dragons[0].age = 110
 	var report := game.advance_until_alert()
 	check(report["stop"] == "limit" and report["weeks"] == 60 and report["week"] == 5 and report["last_week"] == 64
 		and game.week == 65, "with no alert, the click stops after 60 weeks")
@@ -671,6 +674,27 @@ func test_advance_until_alert_stops_when_the_ranch_is_empty() -> bool:
 	var report := game.advance_until_alert()
 	check(report["stop"] == "empty_ranch" and report["weeks"] == 1 and alert_kinds(report).is_empty(),
 		"with no dragon and no egg in incubation, the click stops after 1 week")
+	return true
+
+
+func test_life_alerts_come_once_each_until_the_death() -> bool:
+	var game := game_with_dragon(78)
+	var dragon: Dragon = game.dragons[0]
+	var name := dragon.name
+	# Clicks of "Avançar até um aviso" until the dragon dies: [age after the click, alert kinds].
+	var stops := []
+	var texts := []
+	for click in 10:
+		var report := game.advance_until_alert()
+		stops.append([dragon.age, alert_kinds(report)])
+		for alert: Dictionary in report["alerts"]:
+			texts.append(alert["text"])
+		if not game.dragons.has(dragon):
+			break
+	check(stops == [[51, ["phase"]], [101, ["phase"]], [161, []], [221, []], [281, []], [292, ["last_weeks"]], [300, ["death"]]],
+		"alerts: Auge at 51, Velhice at 101, 8 weeks left at 292, death at 300, 1 time each (got %s)" % [stops])
+	check(texts == ["%s entrou na fase Auge." % name, "%s entrou na fase Velhice." % name,
+		"Faltam 8 semanas de vida para %s." % name, "%s morreu." % name], "alert texts (got %s)" % [texts])
 	return true
 
 
