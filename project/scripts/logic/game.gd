@@ -171,6 +171,13 @@ func week_alerts(report: Dictionary) -> Array[Dictionary]:
 		alerts.append({"kind": "ranch_egg", "text": "Um ovo do rancho foi para os ovos guardados."})
 	for dragon_id: int in report["deaths"]:
 		alerts.append({"kind": "death", "text": "%s morreu." % memorial_of(dragon_id)["name"]})
+	for result: Dictionary in report["tournaments"]:
+		alerts.append({"kind": "tournament", "text": "Resultado do torneio %s: %dº lugar." % [
+			rules.tournament_levels[result["level"]].name, result["place"] + 1]})
+	for dragon in dragons:
+		for edition in _open_editions_of(dragon, week + 1, week + 1):
+			alerts.append({"kind": "tournament_next_week", "text": "%s na próxima semana sem inscrição de %s." % [
+				rules.tournament_levels[edition["level"]].name, dragon.name]})
 	return alerts
 
 
@@ -192,9 +199,26 @@ func pending() -> Array[Dictionary]:
 				return rule["attribute"] == Routine.Attribute.FATIGUE):
 			items.append({"text": "%s tem Fadiga %d e nenhuma regra de Fadiga" % [dragon.name, dragon.fatigue],
 				"button": "Rotina", "screen": "sheet", "highlight": false, "dragon": dragon.id})
+		for edition in _open_editions_of(dragon, week, week + 1):
+			items.append({"text": "%s na semana %d sem inscrição de %s" % [rules.tournament_levels[edition["level"]].name,
+				edition["week"], dragon.name], "button": "Inscrever", "screen": "entry", "highlight": false,
+				"dragon": dragon.id, "week": edition["week"], "level": edition["level"]})
 	if _has_ready_pair():
 		items.append({"text": "Par pronto para procriar", "button": "Procriação", "screen": "breeding", "highlight": false})
 	return items
+
+
+## The editions from first_week to last_week at the level of the dragon that have no entry, in weeks
+## with no entry of the dragon (vault/llm/Fluxo de telas.md, Torneio sem inscrição).
+func _open_editions_of(dragon: Dragon, first_week: int, last_week: int) -> Array[Dictionary]:
+	var open: Array[Dictionary] = []
+	for edition in calendar():
+		if edition["week"] < first_week or edition["week"] > last_week or edition["level"] != dragon.level:
+			continue
+		if entry_of(edition["week"], edition["level"]).is_empty() and not entries.any(
+				func(entry: Dictionary) -> bool: return entry["week"] == edition["week"] and entry["dragon"] == dragon.id):
+			open.append(edition)
+	return open
 
 
 func _has_ready_pair() -> bool:
@@ -274,6 +298,7 @@ func sell_dragon(dragon_id: int) -> String:
 	money += dragon_sale_price(dragon)
 	# The mark ends, and the egg of a pregnant mother is lost (vault/llm/Procriação.md).
 	conceptions.erase(conception_of(dragon_id))
+	_cancel_entries_of(dragon_id)
 	dragons.erase(dragon)
 	return ""
 
@@ -421,12 +446,21 @@ func enter_tournament(dragon_id: int, edition_week: int, level: int) -> String:
 		return "Esta edição já tem um dragão inscrito."
 	if entries.any(func(entry: Dictionary) -> bool: return entry["week"] == edition_week and entry["dragon"] == dragon_id):
 		return "Este dragão já está inscrito em um torneio nesta semana."
+	# The dragon has 1 action per week (vault/llm/Procriação.md).
+	if edition_week == week and not conception_of(dragon_id).is_empty():
+		return "Este dragão tem uma concepção marcada nesta semana."
 	var fee := rules.tournament_levels[level].entry_fee
 	if money < fee:
 		return "Dinheiro insuficiente: a taxa é %d e você tem %d." % [fee, money]
 	money -= fee
 	entries.append({"week": edition_week, "level": level, "dragon": dragon_id, "fee": fee})
 	return ""
+
+
+## Cancels every entry of a dragon and gives the fees back (sale, death).
+func _cancel_entries_of(dragon_id: int) -> void:
+	for entry: Dictionary in entries.filter(func(entry: Dictionary) -> bool: return entry["dragon"] == dragon_id):
+		cancel_entry(entry["week"], entry["level"])
 
 
 ## Cancels an entry and gives the fee back. Returns "" on success, or the reason for the refusal.
@@ -454,7 +488,7 @@ func _run_tournaments() -> Array[Dictionary]:
 
 ## 6 dragons, everyone against everyone (vault/llm/Batalha.md, Torneio). The dragon of the player
 ## is fighter 0 and fights with its age of the start of the week. Returns {"week", "level", "dragon",
-## "place" (0 = champion), "table": [{"fighter", "points", "margin_sum"}] in order of place,
+## "place" (0 = champion), "table": [{"fighter", "points"}] in order of place,
 ## "opponents": [{"genome", "stats"}] (fighter i + 1), "wins", "prize", "egg" (ID or 0), "title",
 ## "level_up", "motivation_change"}.
 func _run_tournament(level: int, dragon: Dragon) -> Dictionary:
@@ -470,7 +504,7 @@ func _run_tournament(level: int, dragon: Dragon) -> Dictionary:
 	var ranking: Array[int] = played["ranking"]
 	var table: Array[Dictionary] = []
 	for fighter in ranking:
-		table.append({"fighter": fighter, "points": played["points"][fighter], "margin_sum": played["margin_sums"][fighter]})
+		table.append({"fighter": fighter, "points": played["points"][fighter]})
 	var place := ranking.find(0)
 	var wins := 0
 	for bout: Dictionary in played["bouts"]:
@@ -706,6 +740,7 @@ func _advance_ages(report: Dictionary) -> void:
 			continue
 		memorial.append({"id": dragon.id, "name": dragon.name, "stats": dragon.stats.duplicate(),
 			"wins": dragon.wins, "titles": dragon.titles})
+		_cancel_entries_of(dragon.id)
 		dragons.erase(dragon)
 		deaths.append(dragon.id)
 	report["phase_changes"] = phase_changes
@@ -820,6 +855,7 @@ func to_dict() -> Dictionary:
 		"notebook": notebook.duplicate(true),
 		"memorial": memorial.duplicate(true),
 		"conceptions": conceptions.duplicate(true),
+		"entries": entries.duplicate(true),
 	}
 
 
@@ -848,6 +884,10 @@ static func dict_error(data: Dictionary) -> String:
 	# A save from before the breeding has no "conceptions".
 	if not _is_list_of(data.get("conceptions", []), _is_conception):
 		return "O campo \"conceptions\" não é uma lista de pares."
+	# A save from before the tournament has no "entries".
+	if not _is_list_of(data.get("entries", []), func(entry: Variant) -> bool:
+			return _has_whole_numbers(entry, ["week", "level", "dragon", "fee"])):
+		return "O campo \"entries\" não é uma lista de inscrições completas."
 	return ""
 
 
@@ -909,12 +949,31 @@ static func report_error(report: Dictionary) -> String:
 	for key: String in ["phase_changes", "last_weeks", "deaths", "ranch_eggs"]:
 		if not _is_list_of(report.get(key, []), _is_whole_number):
 			return "O campo \"%s\" do relatório não é uma lista de dragões." % key
+	# A report from before the tournament has no "tournaments".
+	if not _is_list_of(report.get("tournaments", []), _is_tournament_result):
+		return "O relatório não tem os resultados de torneio completos."
 	if report.has("last_week") and not _is_whole_number(report["last_week"]):
 		return "O relatório não tem a última semana."
 	if report.has("stop") and not (report["stop"] is String and _is_whole_number(report.get("weeks"))
 			and _is_list_of(report.get("alerts"), _is_alert)):
 		return "O relatório não tem os avisos completos."
 	return ""
+
+
+static func _is_tournament_result(result: Variant) -> bool:
+	if not (_has_whole_numbers(result, ["week", "level", "dragon", "place", "wins", "prize", "egg",
+			"motivation_change"]) and result.get("title") is bool and result.get("level_up") is bool):
+		return false
+	return _is_list_of(result.get("table"), _is_table_row) and _is_list_of(result.get("opponents"), _is_opponent)
+
+
+static func _is_table_row(row: Variant) -> bool:
+	return _has_whole_numbers(row, ["fighter", "points"])
+
+
+static func _is_opponent(opponent: Variant) -> bool:
+	return opponent is Dictionary and Genome.is_valid_text(opponent.get("genome")) \
+		and _is_list_of(opponent.get("stats"), _is_whole_number)
 
 
 static func _is_alert(alert: Variant) -> bool:
@@ -956,4 +1015,7 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 			"wins": int(record["wins"]), "titles": int(record["titles"])})
 	for pair: Array in data.get("conceptions", []):
 		game.conceptions.append([int(pair[0]), int(pair[1])])
+	for entry: Dictionary in data.get("entries", []):
+		game.entries.append({"week": int(entry["week"]), "level": int(entry["level"]), "dragon": int(entry["dragon"]),
+			"fee": int(entry["fee"])})
 	return game
