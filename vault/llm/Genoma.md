@@ -52,4 +52,6 @@ As intensidades dos genes do mesmo stat **se somam** (`soma`).
 - O jogador vê a lista de genes, o Bônus genético de cada stat em % e o Poder.
   **Por quê:** a procriação é um quebra-cabeça de metades. Sem esta informação, o jogador não pode planejar.
 - Resistência: a tela mostra a **redução de dano** (`1 − valor`, ex.: "Res. Fogo: −29% de dano"). Assim, um número maior é melhor, como nos outros stats. O cálculo usa o multiplicador.
+- **Exceção: o genoma de um ovo fica oculto até o ovo chocar.** Dos pais fictícios, o jogador vê só o Bônus de cada stat e o Poder. Ver [[Ovo]].
+  **Mudança (ticket "Ovo"):** antes, tudo era visível. A compra de um ovo passa a ter risco.
 - Mais tarde, a [[Progressão]] pode esconder parte desta informação no início (por exemplo, com uma árvore de habilidades ou um item que dá mais informação). Por agora, tudo aparece.
