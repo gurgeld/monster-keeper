@@ -1,46 +1,84 @@
 # Ovo
 
-Parte da criação de monstro, junto com [[Palavra]] e [[Personalidade|incubação]]. Os três substituem o CD do original. Parte de [[Visão geral]].
+Origem de todo dragão. Parte de [[Visão geral]]. Ver também [[Genoma]] e [[Procriação]].
 
-**Papel no design:** o ovo dá **previsibilidade e agência**. O jogador sabe de antemão o que pode nascer.
+Fonte: planilha "Monster-keeper", aba [Gerador de Ovo](https://docs.google.com/spreadsheets/d/1XDiiDKyTIqaXwTNObGGCCd47liUELokw-iiyuxR69nU/edit). Se esta nota e a planilha forem diferentes, a planilha vence.
 
-## Decidido
+Decidido no mapa de design (ticket "Ovo: como o genoma inicial é sorteado").
 
-- O ovo define a **raça**. Ver [[Raças]].
-- O jogador consegue ovos de 5 formas:
-  - compra em uma loja (no início do jogo, é a única forma);
-  - encontra em expedições;
-  - ganha em torneios (só o campeão, no nível atual dele; a raça é a do campeão e a qualidade sobe com o nível, ver [[Batalha]]);
-  - gera procriando monstros (ver [[Procriação]]).
-- **Todo ovo tem pai e mãe.** Ovos que não vêm de procriação (comprados, achados, ganhos) são gerados a partir de um pai e uma mãe **fictícios**. Assim existe uma regra só para criar monstros: a [[Procriação]].
-- **Pais fictícios:** mesma raça do ovo. Cada alelo = base da raça × um fator sorteado com [[Aleatoriedade determinística]]. Na loja e no Regional, o fator vai de −10% a +10%. No Nacional e no Mundial, a faixa é maior (tabela em [[Procriação]], seção "Limite da linhagem"). No ovo grátis, vai de −10% a 0%. Cada um tem 3 aspectos diferentes e sem opostos, sorteados da lista em [[Personalidade]].
-  *Mudança (ticket "Procriação"):* antes, todo pai fictício usava ±10%. A qualidade do ovo de torneio não tinha definição, e a linhagem ficava só 10% acima da base.
-- Todo ovo tem **sexo**, sorteado na criação com 50% para cada lado. O jogador vê o sexo em qualquer lugar onde vê o ovo. Ver [[Procriação]].
-- O jogador vê só as informações dos pais do ovo (raça, taxas, os 3 aspectos de cada um etc.). O resultado é probabilístico.
-- A rolagem do ovo também decide a [[Mutação]].
-- Stats iniciais do recém-nascido: base da raça ±10% (ver [[Stats]]).
+**Mudança:** esta nota substitui a versão antiga, que usava raças, aspectos de personalidade e taxas com letras. Agora só há dragões, e a variação vem do genoma.
 
-## Ovos e vagas
+## Origens do ovo
+
+- O jogador consegue ovos de 4 formas: compra na loja (no início do jogo, é a única forma), encontra em expedições, ganha em torneios e gera com a procriação no rancho.
+- **Todo ovo tem pai e mãe.** O genoma do ovo sempre vem da regra da [[Procriação]].
+  - Ovo do rancho: os pais são 2 dragões do jogador.
+  - Outros ovos (loja, expedição, torneio): os pais são **pais fictícios**.
+
+## Pai fictício
+
+- Um pai fictício tem só **genoma** e **sexo**. Não tem stats treinados, idade nem nome.
+- Cada ovo tem 1 pai e 1 mãe fictícios. Os 2 usam a mesma raridade, e cada um é sorteado à parte.
+- O jogo sorteia os pais fictícios quando o ovo aparece (troca da loja, prêmio do torneio, achado na expedição).
+
+## Gerador de Ovo
+
+O Gerador de Ovo cria o genoma de um pai fictício:
+
+1. Para cada grau (0, 1, 2), o jogo sorteia o **número de genes** (0 a 9). A probabilidade de cada número segue uma curva normal discreta: `densidade normal(n − 4,5; média; desvio)`, normalizada para somar 100%.
+2. Para cada grau, o jogo sorteia as **letras** sem repetição dentro do grau. Graus diferentes podem ter a mesma letra (ex.: `0a` e `1a`).
+3. O genoma fica na **ordem canônica** (ver [[Genoma]]).
+
+## Raridade
+
+- A **raridade** de um ovo é o conjunto das 6 variáveis da curva: média e desvio de cada grau. Ela é um dado de balanceamento, não uma regra fixa.
+- Cada origem de ovo pode ter uma raridade própria. Exemplo: um torneio usa uma raridade com médias maiores, e os pais têm mais genes e genes de grau mais alto.
+- **Raridade inicial (loja):** os valores atuais da planilha.
+
+  | Grau | Média | Desvio | Resultado típico |
+  |---|---|---|---|
+  | 0 | −1,5 | 1 | 3 genes (±1) |
+  | 1 | −2,5 | 1 | 2 genes (±1) |
+  | 2 | −20 | 1 | nenhum |
+
+- As outras raridades e os números delas ficam em [[Economia]] e [[Progressão]].
+
+## O que o jogador vê
+
+- De cada pai fictício: o **Bônus genético de cada stat** (em %) e o **Poder**. O jogador não vê a lista de genes.
+- O **genoma do ovo fica oculto até o ovo chocar**. Isto vale para todos os ovos, também os do rancho. Ver [[Genoma]].
+- **Por quê:** o jogador escolhe pelos pais, mas o resultado tem risco. Um ovo barato pode dar um dragão muito bom, ou não. Mais tarde, a [[Progressão]] pode mostrar mais informação (por exemplo, os genes dos pais).
+
+## Genoma, sexo e stats do ovo
+
+- O jogo cria o genoma do ovo com a regra da [[Procriação]] **na compra** (ou quando o jogador ganha ou acha o ovo). Ovo do rancho: na concepção.
+- O **sexo** do ovo é sorteado quando o ovo é criado: 50% para cada lado. O jogador vê o sexo em qualquer lugar onde vê o ovo.
+- **Stats iniciais:** quando o ovo choca, cada um dos 6 stats treináveis recebe um número inteiro de 10 a 30, com probabilidade igual para cada valor. Cada stat é sorteado à parte. O genoma não muda este número. As resistências vêm do genoma (ver [[Stats]]).
+- Todos os sorteios usam a seed por evento, com o ID do ovo (ver [[Aleatoriedade determinística]]). O resultado fica fixo: comprar em outra semana ou carregar o save não muda o ovo.
+
+## Preço na loja
+
+- O preço sobe com a **média do Poder dos 2 pais**. A fórmula fica em [[Economia]].
+- **Mudança:** antes, o preço dependia das letras de taxa dos pais.
+
+## Incubação, ovos e vagas
 
 Decidido no mapa de design (ticket "Rancho"). Ver [[Progressão]].
 
+- A incubação é uma espera de **4 semanas**. Não tem controles (temperatura, umidade e música saíram do design).
 - O jogador guarda ovos **sem limite e sem prazo**. O ovo guardado não ocupa vaga.
-- Para começar a incubação, o jogador precisa de 1 vaga livre. O ovo em incubação ocupa essa vaga até chocar, durante 4 semanas. Ver [[Personalidade]].
-- Vários ovos podem ficar em incubação ao mesmo tempo, 1 por vaga livre. O monstro que nasce fica com o ID do ovo e com a vaga dele. *Leitura da regra na versão 3* (ticket DAN-32): o vault não limitava a 1 ovo, e a vaga já é o limite.
-- O jogador pode vender um ovo guardado. Ele não pode vender um ovo em incubação. Ver [[Progressão]], seção "Venda". O preço fica em [[Economia]].
+- Para começar a incubação, o jogador precisa de 1 vaga livre. O ovo em incubação ocupa essa vaga até chocar.
+- Vários ovos podem ficar em incubação ao mesmo tempo, 1 por vaga livre. O dragão que nasce fica com o ID do ovo e com a vaga dele.
+- O jogador pode vender um ovo guardado. Ele não pode vender um ovo em incubação. O preço fica em [[Economia]].
 
 **Por quê:** o jogador nunca perde um ovo por falta de vaga, e a vaga continua a ser um limite real.
 
-## Loja (versão 2 do protótipo)
+## Loja
 
-- O jogo começa com **1000** de dinheiro.
-- A loja mostra **5 ovos**, de raças sorteadas entre as [[Raças]]. Podem repetir.
-- Para cada ovo, o jogador vê raça, preço e as letras de taxa do pai e da mãe.
-- **Preço** depende da qualidade esperada: q = média da soma das taxas dos dois pais.
-  Preço = 650 + (q − 6,0) × 1250, arredondado para dezena, limitado a **400–900**.
-- O jogador compra quantos ovos quiser, se tiver dinheiro. A loja troca os ovos não comprados a cada 4 semanas (semanas 5, 9, 13…). Ver [[Economia]].
-  *Mudança (ticket "Economia"):* antes, o jogador comprava 1 ovo. Para formar um par, ele precisa comprar mais de um.
+- A loja mostra **5 ovos**. O jogador compra quantos ovos quiser, se tiver dinheiro.
+- A loja troca os ovos não comprados a cada 4 semanas (semanas 5, 9, 13…). Ver [[Economia]].
+- O dinheiro inicial e os preços ficam em [[Economia]].
 
-## Em aberto
+## Fora desta nota
 
-- Ovos de "qualidade" diferente em lojas diferentes?
+- **Mutação:** a versão antiga dizia que a rolagem do ovo decidia a mutação. A [[Mutação]] ainda vai ser repensada.

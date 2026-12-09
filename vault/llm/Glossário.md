@@ -27,9 +27,12 @@ _Evitar_: taxa de ganho, facilidade.
 
 **Poder**: indicador da qualidade do genoma, de 0% a 100%. Ver [[Genoma]].
 
-**Ovo**: origem de todo monstro. Tem raça, pai e mãe. Ver [[Ovo]].
+**Ovo**: origem de todo dragão. Tem pai, mãe e sexo. O genoma dele fica oculto até chocar. Ver [[Ovo]].
 
-**Pai fictício**: pai ou mãe gerado pelo jogo para um ovo que não veio de procriação (loja, expedição, torneio).
+**Pai fictício**: pai ou mãe gerado pelo jogo para um ovo que não veio do rancho (loja, expedição, torneio). Tem só genoma e sexo. Ver [[Ovo]].
+
+**Raridade (do ovo)**: conjunto dos valores que o Gerador de Ovo usa para criar os pais fictícios. Uma raridade maior dá pais com genes melhores. Ver [[Ovo]].
+_Evitar_: nível (é do torneio), qualidade, tipo.
 
 **Loja**: lugar onde o jogador compra ovos. Mostra 5 ovos e troca os não comprados a cada 4 semanas. Ver [[Economia]].
 
@@ -59,7 +62,7 @@ _Evitar_: efeito recessivo (faz pensar em genética, e a palavra não é genéti
 
 **Caderno de palavras**: lista das palavras já usadas ou estudadas, com os 2 stats afetados, o número de usos e a força atual. Ver [[Palavra]].
 
-**Incubação**: período entre lançar a palavra e o ovo chocar. Também é onde se forma 1 aspecto de personalidade. Ver [[Personalidade]].
+**Incubação**: as 4 semanas de espera até o ovo chocar. O ovo ocupa 1 vaga. Ver [[Ovo]].
 
 **Balança**: regra da incubação em que a música escolhe um par de aspectos, e a temperatura e a umidade escolhem o lado do par. Ver [[Personalidade]].
 
