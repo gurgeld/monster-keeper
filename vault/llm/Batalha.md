@@ -1,15 +1,80 @@
 # Batalha
 
-Parte de [[Visão geral]].
+Parte de [[Visão geral]]. Ver também [[Stats]] e [[Genoma]].
+
+Fonte: planilha "Monster-keeper", abas [Batalha](https://docs.google.com/spreadsheets/d/1XDiiDKyTIqaXwTNObGGCCd47liUELokw-iiyuxR69nU/edit#gid=2101965751) e [Vitalidade](https://docs.google.com/spreadsheets/d/1XDiiDKyTIqaXwTNObGGCCd47liUELokw-iiyuxR69nU/edit). Se esta nota e a planilha disserem coisas diferentes, a planilha vence.
+
+**Mudança (redesign com dragões, ticket "Batalha e Vitalidade: regras da simulação"):** antes, a luta era uma simulação em ticks, com habilidades de raça, tipos de dano, estratégia e obediência. Agora a luta é **um cálculo**: o jogo compara a resistência de cada dragão na luta com as fórmulas da planilha. Não há rounds, sorteios nem escolhas do jogador. O design antigo está no fim desta nota, para revisão.
 
 ## Decidido
+
+- A luta é **1 contra 1** e é um **cálculo**, sem rounds. O mesmo par de dragões, com os mesmos stats e a mesma idade, dá sempre o mesmo resultado.
+- O jogador não escolhe nada. A tela mostra só o resultado: vencedor ou empate.
+- A luta usa só os **stats**, as **resistências** e a **idade**. Os [[Atributos de estado]] (Fadiga, Tensão, Motivação, Fome) não mudam a luta. A obediência saiu.
+- Cada luta começa com a **Vitalidade cheia**. Não há ferimento nem cura entre lutas.
+
+## Cálculo da luta
+
+As fórmulas vêm da aba Batalha. X ataca Y; o cálculo de Y contra X é igual.
+
+1. **Acerto** (Precisão P de X contra Velocidade V de Y):
+   - Se P ≥ V: `acerto = min(98%; 59,4% + 38,6% × (P − V) / V)`
+   - Se P < V: `acerto = max(36%; 59,4% − 46,8% × (V − P) / V)`
+2. **Dano de cada ataque** (Golpe, Mordida, Fogo): `dano = ROUND(ataque de X × resistência de Y ao mesmo tipo / 10)`.
+3. **Chance de cada ataque** (Inteligência de X):
+   - O ataque de maior dano: `(1 + 2 × Int / 1000) / 3`.
+   - Cada um dos outros: `(1 − Int / 1000) / 3`.
+   - Se 2 ataques empatam no maior dano, os 2 recebem a chance do maior. A média ponderada abaixo divide pela soma das chances, então o resultado continua válido.
+4. **Dano Médio** de X = média dos 3 danos, ponderada pelas chances, × acerto.
+5. **Rounds2die** de X = Vitalidade de X ÷ Dano Médio de Y. É o número estimado de rounds que X aguenta.
+
+## Vencedor e empate
+
+- Vence o dragão com o **maior Rounds2die**.
+- **Empate:** se a diferença entre os 2 Rounds2die é menor que **5% da média dos dois**, a luta empata. Com os dois valores iguais (por exemplo, 0 e 0), a luta também empata.
+  - Em fórmula: empate se `|R_X − R_Y| < 0,05 × (R_X + R_Y) / 2`, ou se `R_X = R_Y`.
+  - O valor 5% é inicial, para ajustar no balanceamento.
+
+**Por quê um cálculo:** decisão do Daniel. Por enquanto, o jogador só precisa saber quem venceu. Uma luta round a round, com registro, pode voltar mais tarde (mapa: "Estratégia na batalha").
+
+**Por quê uma faixa de empate:** sem sorteio, uma diferença muito pequena decidiria a luta. A faixa de 5% trata dragões quase iguais como iguais.
+
+## Vitalidade
+
+`Vitalidade = média(Golpe, Mordida, Fogo, Velocidade, Precisão, Inteligência) × fator de idade`
+
+- As resistências não entram na média.
+- A idade conta em semanas desde o nascimento (quando o ovo choca).
+- O fator de idade segue a curva da aba Vitalidade. Em cada trecho de 50 semanas, `u` vai de 0 a 1:
+
+| Semanas | Fator | Início → fim |
+|---|---|---|
+| 0 | 0 | 0 |
+| 1–50 | `1 − (1 − s/50)²` | 0,04 → 1 (crescimento) |
+| 51–100 | 1 | 1 (auge) |
+| 101–150 | `1 − 0,05u²` | 1 → 0,95 |
+| 151–200 | `0,95 − 0,05u − 0,05u²` | 0,95 → 0,85 |
+| 201–250 | `0,85 − 0,15u − 0,05u²` | 0,85 → 0,65 |
+| 251–300 | `0,65 − 0,25u − 0,4u²` | 0,65 → 0 |
+| > 300 | 0 | 0 |
+
+- Consequência aceita: um dragão recém-nascido tem Vitalidade perto de 0 e perde quase toda luta. Uma idade mínima para lutar, se existir, é regra do Torneio.
+- Se a semana 300 é a morte, isso é decidido em "Vida do dragão".
+
+**Ordem de grandeza** (não é regra): com os 6 stats iguais e o fator de idade 1, a Vitalidade é igual ao valor do ataque, e o Rounds2die fica perto de `16,8 / resistência`. Com resistência 100%, ≈17; com a resistência mínima (≈59%), ≈28. A escala dos stats quase não muda esta conta.
+
+## Design antigo (a revisar)
+
+As partes abaixo vêm do design antigo (monstros, raças, ticks, habilidades). O Torneio depende de decisões ainda abertas no mapa do redesign ("Torneio", "Economia", "Progressão"). Não use como regra até essa revisão.
+
+### Decidido (design antigo)
 
 - O jogador é o **treinador**, não o lutador. A batalha é uma simulação. O monstro decide as ações.
 - O jogador só define a estratégia antes da batalha.
 - Se o monstro segue a estratégia depende de **obediência, Inteligência, estresse, fadiga** e outros atributos.
 - As habilidades de cada raça escalam com stats diferentes (ver [[Raças]]).
 
-## Formato da simulação
+### Formato da simulação
 
 Decidido no mapa de design (ticket "Formato da simulação de batalha").
 
@@ -19,7 +84,7 @@ Decidido no mapa de design (ticket "Formato da simulação de batalha").
 - **Fim da luta:** Vida zero, ou limite de ticks. No limite, vence quem tem mais Vida em %. Empate exato é sorteado pela seed ([[Aleatoriedade determinística]]).
 - **Vida não persiste.** Cada luta começa com Vida cheia. Não há ferimento entre lutas.
 
-### Ações
+#### Ações
 
 - O monstro só usa **habilidades**. Todo golpe é uma habilidade.
 - A lista de habilidades de cada raça e a regra para liberar cada uma estão em [[Raças]].
@@ -30,7 +95,7 @@ Decidido no mapa de design (ticket "Formato da simulação de batalha").
 - O monstro **pode pular a ação** por desobediência. A fadiga age por meio da obediência. Ver a seção "Estratégia e obediência".
 - **Defesa e esquiva são passivas**: reagem ao golpe do oponente. Não existe ação "Defender".
 
-### Papel dos stats
+#### Papel dos stats
 
 | Stat | Papel na luta |
 |---|---|
@@ -44,7 +109,7 @@ Decidido no mapa de design (ticket "Formato da simulação de batalha").
 - **Esquiva** não é stat. Vem da Velocidade do defensor contra a Precisão do atacante.
 - Cada habilidade escala com um stat. O stat que a fortalece e o tipo de dano são escolhas separadas da habilidade.
 
-### Tipos de dano
+#### Tipos de dano
 
 - 3 tipos: **cortante, perfurante, impactante**. Todo golpe tem 1 tipo.
 - Cada raça tem 1 resistência, 1 fraqueza e 1 tipo neutro, **fixos pela raça** (sem herança). Fraco ×1,5, neutro ×1,0, resistente ×0,5.
@@ -58,7 +123,7 @@ Decidido no mapa de design (ticket "Formato da simulação de batalha").
 
 **Fora de escopo:** elementos e tabela de tipos estilo Pokémon; times; ferimento persistente.
 
-### Decisões do protótipo
+#### Decisões do protótipo
 
 Decidido no mapa de design (ticket "Protótipo de batalha simulada no terminal"). As habilidades e fórmulas do protótipo eram provisórias, então os percentuais mostram só tendências.
 
@@ -73,11 +138,11 @@ Decidido no mapa de design (ticket "Protótipo de batalha simulada no terminal")
 
 **Por quê manter ×1,5 e ×0,5:** com pesos menores, o ciclo entre as raças se quebrou no teste, e o Tatuço passou a vencer a Runoxa e a empatar com o Vulpi. Isso tira o sentido de escolher a raça certa. O custo é que a raça errada quase sempre perde com o mesmo treino: a raça favorecida vence de 85% a 100%. Com 25% a mais em todos os stats, a raça em desvantagem vence cerca de 55% a 75% (ver "Números da luta"). O jogador vê a raça predominante no calendário e pode se preparar.
 
-## Estratégia e obediência
+### Estratégia e obediência
 
 Decidido no mapa de design (ticket "Estratégia antes da luta e obediência"). Os números são iniciais, para ajustar no balanceamento. A fórmula da obediência está em [[Atributos de estado]].
 
-### Estratégia
+#### Estratégia
 
 - O jogador escolhe **1 estratégia por edição**, na inscrição, e pode mudar até o clique que passa a semana. O jogo sugere a última estratégia usada pelo monstro.
 - Há 3 estratégias: **Equilibrada**, **Ataque** e **Guarda**.
@@ -108,7 +173,7 @@ Decidido no mapa de design (ticket "Estratégia antes da luta e obediência"). O
 
 **Fora desta versão:** estratégias de Velocidade e Precisão. As 3 estratégias já criam a decisão. A revisão ficou para o balanceamento, porque antes a Velocidade dominava a luta. Agora ela não domina, e mesmo assim essas estratégias não são necessárias.
 
-### O que acontece a cada ação
+#### O que acontece a cada ação
 
 O jogo verifica a obediência quando chega a vez do monstro, pela seed ([[Aleatoriedade determinística]]):
 
@@ -122,7 +187,7 @@ O jogo verifica a obediência quando chega a vez do monstro, pela seed ([[Aleato
 
 **Por quê a ação pulada conta para a espera:** o monstro já perde a ação. Atrasar também as habilidades dobraria o castigo.
 
-### Oponentes
+#### Oponentes
 
 - Os oponentes **não têm obediência**. Sempre usam a Equilibrada e nunca pulam ações.
 - Na inscrição, o jogador vê a **raça e os tipos de dano dos 3 oponentes**, e a faixa de stats do nível. Os stats de cada oponente ficam escondidos.
@@ -135,17 +200,17 @@ O jogo verifica a obediência quando chega a vez do monstro, pela seed ([[Aleato
 
 **Fora de escopo:** foco em uma habilidade escolhida pelo jogador; uma estratégia para cada oponente.
 
-## Torneio
+### Torneio
 
 Decidido no mapa de design (ticket "Torneio e níveis"). Os números são iniciais, para ajustar no balanceamento. Os níveis ficam em [[Progressão]].
 
-### Formato
+#### Formato
 
 - **Pontos corridos com 4 monstros:** o monstro do jogador e 3 oponentes. Todos lutam contra todos, então o monstro do jogador faz 3 lutas.
 - **Lutas entre oponentes:** o jogo simula estas lutas pela seed ([[Aleatoriedade determinística]]). O jogador vê só o resultado na tabela.
 - **Tabela:** cada vitória vale 1 ponto. O desempate usa a maior soma de Vida restante em %. Se o empate continuar, a seed decide.
 
-### Calendário
+#### Calendário
 
 - O calendário é **fixo** e o jogador vê as próximas edições com antecedência.
 - Cada nível tem seu intervalo: Regional a cada 4 semanas, Nacional a cada 8, Mundial a cada 12.
@@ -153,7 +218,7 @@ Decidido no mapa de design (ticket "Torneio e níveis"). Os números são inicia
   **Por quê:** é a regra mais simples, e o jogador prevê as datas sem olhar o calendário.
 - Cada edição tem uma **raça predominante**, que aparece no calendário. 2 dos 3 oponentes são dessa raça. O terceiro é sorteado pela seed entre todas as raças.
 
-### Oponentes
+#### Oponentes
 
 - O jogo gera os oponentes pela seed. Cada nível tem uma faixa fixa de stats, que não acompanha a força do jogador.
 - O jogador sabe a raça predominante pelo calendário. O que mais ele vê sobre os oponentes está na seção "Estratégia e obediência".
@@ -168,26 +233,26 @@ Decidido no mapa de design (ticket "Torneio e níveis"). Os números são inicia
 **Por quê estas faixas:** com elas, a 1ª geração chega ao Mundial no fim do auge. Com as fases de idade, ela ganha o 1º título Mundial entre as semanas 96 e 108. Com taxas 20% maiores, a próxima geração ganha por volta da semana 84. Ver [[Treino semanal]], seção "Números das fases".
   *Mudança (ticket "Números das fases de idade"):* antes, o modelo não tinha as fases de idade, e a próxima geração não tinha sido simulada.
 
-### Inscrição
+#### Inscrição
 
 - O jogador inscreve **1 monstro por edição**. Em semanas com mais de um nível, monstros diferentes podem lutar em níveis diferentes.
 - O prazo vai até o clique que passa a semana do torneio.
 - O Regional é **grátis**. Nacional e Mundial cobram taxa na inscrição.
 - Cancelar antes desse clique, ou vender o monstro inscrito, devolve a taxa.
 
-### Prêmio
+#### Prêmio
 
 - O campeão e o vice recebem dinheiro. Os valores e as taxas de inscrição ficam em [[Economia]].
 - Só o campeão recebe ovo, de pais fictícios, e só quando luta no **nível atual** dele. Em um nível abaixo, ele recebe só o dinheiro.
   *Mudança (ticket "Economia"):* antes, todo título dava ovo. Com isso, a venda de ovos virava a maior fonte de renda.
 - O ovo tem a **raça do monstro campeão** e o sexo sorteado. A qualidade do ovo sobe com o nível. Ver [[Ovo]].
 
-### Efeito no tempo e no estado
+#### Efeito no tempo e no estado
 
 - O torneio inteiro gasta 1 semana e usa a ação da semana. Ver [[Treino semanal]].
 - As 3 lutas usam o mesmo estado inicial. A fadiga e o estresse mudam só no fim do torneio. Ver [[Atributos de estado]].
 
-### Leituras da implementação
+#### Leituras da implementação
 
 Decidido no ticket "V3 08: Torneios" (DAN-36). As regras acima não diziam estes pontos, e o implementador escolheu a leitura mais simples.
 
@@ -215,7 +280,7 @@ Decidido no ticket "V3 08: Torneios" (DAN-36). As regras acima não diziam estes
 
 **Por quê a raça do campeão:** o par precisa ser da mesma raça, então os alelos melhores só chegam à linhagem por um ovo da raça dela. A raça predominante não serve, porque o monstro que vence costuma ter vantagem contra ela. A primeira vitória também pode dar o par, com 50% de chance de o ovo ter o outro sexo.
 
-## Números da luta
+### Números da luta
 
 Decidido no mapa de design (ticket "Balanceamento numérico da batalha"). São valores iniciais: um script buscou os valores, e eles foram arredondados à mão. Protótipo na branch `prototype/battle-balance`. Potência e espera das habilidades: ver [[Raças]].
 
