@@ -148,6 +148,9 @@ func _initialize() -> void:
 		"test_genome_alpha_and_beta_halves",
 		"test_genetic_bonus_of_trainable_stats_and_resistances",
 		"test_power_of_a_genome",
+		"test_breeding_joins_the_halves_of_the_combination",
+		"test_breeding_combinations_follow_16_8_4_percent",
+		"test_same_breeding_seed_gives_same_child",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3035,4 +3038,55 @@ func test_power_of_a_genome() -> bool:
 			full += "%d%s" % [grade, letter]
 	check(Genome.parse(full).size() == 27, "the full genome has 27 genes")
 	check(is_equal_approx(Genome.parse(full).power(), 1.0), "a genome of 27 genes has power 100%")
+	return true
+
+
+func test_breeding_joins_the_halves_of_the_combination() -> bool:
+	var x := Genome.parse("0a0f0h2c2h")
+	var y := Genome.parse("0f0i1a1d")
+	var child := Breeding.combine(x, y, Breeding.Combination.X_BETA_Y_ALPHA)
+	check(child.to_text() == "0f0i2c2h", "the note example: Xβ + Yα = 0f0i2c2h (got %s)" % child.to_text())
+	check(Breeding.combine(x, y, Breeding.Combination.X_WHOLE_Y_ALPHA).to_text() == "0a0f0h0i2c2h",
+		"a gene in the 2 parts counts 1 time")
+	var full := ""
+	for grade in 3:
+		for letter in Genome.LETTERS:
+			full += "%d%s" % [grade, letter]
+	var all_ok := true
+	for combination in Breeding.Combination.size():
+		if Breeding.combine(Genome.parse(full), Genome.parse(full), combination).size() > 27:
+			all_ok = false
+	check(all_ok, "the child never has more than 27 genes")
+	check(Breeding.combine(Genome.parse(""), Genome.parse(""), Breeding.Combination.X_WHOLE_Y_WHOLE).size() == 0,
+		"parents without genes give a child without genes")
+	return true
+
+
+func test_breeding_combinations_follow_16_8_4_percent() -> bool:
+	# Table order of vault/llm/Procriação.md: 4 × α/β pairs, 4 × with 1 whole genome, both whole.
+	var expected: Array[float] = [0.16, 0.16, 0.16, 0.16, 0.08, 0.08, 0.08, 0.08, 0.04]
+	var counts: Array[int] = []
+	counts.resize(expected.size())
+	counts.fill(0)
+	var rolls := 20000
+	for seed_value in rolls:
+		counts[Breeding.roll_combination(seed_value)] += 1
+	for i in expected.size():
+		var share := counts[i] / float(rolls)
+		check(absf(share - expected[i]) < 0.01, "combination %d comes out near %s (got %s)" % [i, expected[i], share])
+	return true
+
+
+func test_same_breeding_seed_gives_same_child() -> bool:
+	var x := Genome.parse("0a0b0c1d1e2f")
+	var y := Genome.parse("0g0h1i2a2b")
+	var all_ok := true
+	var children := {}
+	for seed_value in 200:
+		var child := Breeding.child_genome(x, y, seed_value)
+		if child.to_text() != Breeding.child_genome(x, y, seed_value).to_text():
+			all_ok = false
+		children[child.to_text()] = true
+	check(all_ok, "the same seed gives the same child")
+	check(children.size() > 1, "other seeds give other children")
 	return true

@@ -44,6 +44,14 @@ func beta() -> Genome:
 	return _slice(ceili(size() / 2.0), size())
 
 
+## The genes of the 2 genomes as a set: a gene in both counts 1 time.
+func union(other: Genome) -> Genome:
+	var genome := Genome.new()
+	for code: int in _codes + other._codes:
+		genome._add(code)
+	return genome
+
+
 ## The multiplier of the stat of a letter (index in LETTERS). Letters a–c are the resistances:
 ## 1/(1+sum), the multiplier of the damage taken. The others: 1+sum, the multiplier of training.
 func bonus(letter: int) -> float:
