@@ -13,6 +13,26 @@ _Evitar_: atributo (reservado para coisas que não são stats, como fadiga).
 
 **Resistência**: stat que multiplica o dano recebido de um tipo de ataque. O genoma fixa o valor, e o treino não muda nada. Ver [[Genoma]].
 
+**Ataque**: um dos 3 tipos de ataque do dragão: Golpe, Mordida ou Fogo. Cada um tem um stat e uma resistência do mesmo nome. Ver [[Batalha]].
+_Evitar_: habilidade, golpe (é só um dos 3).
+
+**Luta**: confronto de 2 dragões. É um cálculo, sem rounds: vence o maior Rounds2die. Ver [[Batalha]].
+_Evitar_: batalha (é o nome do sistema), combate.
+
+**Vitalidade**: quanto dano o dragão aguenta numa luta. É a média dos 6 stats treináveis × o fator de idade. Não é treinada e é cheia em toda luta. Ver [[Batalha]].
+_Evitar_: vida, HP.
+
+**Fator de idade**: número de 0 a 1 que multiplica a Vitalidade. Sobe até a semana 50, fica em 1 até a semana 100 e cai até 0 na semana 300. Ver [[Batalha]].
+
+**Acerto**: chance de um ataque acertar, de 36% a 98%. Vem da Precisão do atacante contra a Velocidade do defensor. Ver [[Batalha]].
+_Evitar_: esquiva (é o lado do defensor).
+
+**Dano Médio**: dano esperado de um dragão por round: média dos 3 ataques, ponderada pela escolha (Inteligência), × acerto. Ver [[Batalha]].
+
+**Rounds2die**: número estimado de rounds que um dragão aguenta: Vitalidade ÷ Dano Médio do oponente. Decide a luta. Ver [[Batalha]].
+
+**Empate**: resultado de uma luta em que os 2 Rounds2die diferem menos que 5% da média dos dois. Ver [[Batalha]].
+
 **Gene**: par grau + letra (ex.: `1h`). Dá uma intensidade a um stat. Ver [[Genoma]].
 
 **Grau (do gene)**: 0, 1 ou 2. Dá a intensidade do gene: 10%, 20% ou 40%. Ver [[Genoma]].
@@ -84,9 +104,9 @@ _Evitar_: perfil de combinação.
 **Atributo de estado**: variável que muda durante a vida do dragão e afeta o treino: Fadiga, Tensão, Motivação e Fome. Não é stat. Ver [[Atributos de estado]].
 _Evitar_: estado mental, humor.
 
-**Obediência**: atributo de estado de 0 a 100, calculado na hora com Inteligência, fase de idade, aspectos, estresse e fadiga. Decide se o monstro segue a estratégia e, abaixo de 50, se pula a ação. Ver [[Atributos de estado]] e [[Batalha]].
+**Obediência** *(design antigo, a revisar)*: atributo de estado de 0 a 100, calculado na hora com Inteligência, fase de idade, aspectos, estresse e fadiga. Decide se o monstro segue a estratégia e, abaixo de 50, se pula a ação. Ver [[Atributos de estado]] e [[Batalha]].
 
-**Estratégia**: escolha do jogador para uma edição: Equilibrada, Ataque ou Guarda. Vale enquanto o monstro obedece. Ver [[Batalha]].
+**Estratégia** *(design antigo, a revisar)*: escolha do jogador para uma edição: Equilibrada, Ataque ou Guarda. Vale enquanto o monstro obedece. Ver [[Batalha]].
 _Evitar_: postura, tática.
 
 **Mutação**: bônus raro rolado no ovo, não herdado. Ver [[Mutação]].
@@ -121,28 +141,28 @@ _Evitar_: campeonato.
 **Nível**: categoria de um torneio: Regional, Nacional ou Mundial. Cada monstro tem o seu nível, e sobe ao ganhar um torneio do nível atual. Ver [[Progressão]].
 _Evitar_: liga, divisão.
 
-**Tick**: passo de tempo da batalha. A barra de cada monstro enche a cada tick, mais rápido com mais Velocidade. Ver [[Batalha]].
+**Tick** *(design antigo, a revisar)*: passo de tempo da batalha. A barra de cada monstro enche a cada tick, mais rápido com mais Velocidade. Ver [[Batalha]].
 _Evitar_: turno, rodada.
 
-**Habilidade**: golpe de batalha de uma raça. Tem tipo de dano, stat que a fortalece e espera. Toda ação do monstro na luta é uma habilidade. Ver [[Batalha]].
+**Habilidade** *(design antigo, a revisar)*: golpe de batalha de uma raça. Tem tipo de dano, stat que a fortalece e espera. Toda ação do monstro na luta é uma habilidade. Ver [[Batalha]].
 _Evitar_: ataque, golpe, magia.
 
-**Posição (de habilidade)**: lugar da habilidade na estrutura igual a toda raça: 1. Básica, 2. Forte, 3. Cobertura, 4. Precisa. Ver [[Raças]].
+**Posição (de habilidade)** *(design antigo, a revisar)*: lugar da habilidade na estrutura igual a toda raça: 1. Básica, 2. Forte, 3. Cobertura, 4. Precisa. Ver [[Raças]].
 
-**Habilidade liberada**: habilidade que o monstro pode usar, porque o stat chegou ao mínimo. Depois de liberada, não se perde. A básica vem desde o nascimento. Ver [[Raças]].
+**Habilidade liberada** *(design antigo, a revisar)*: habilidade que o monstro pode usar, porque o stat chegou ao mínimo. Depois de liberada, não se perde. A básica vem desde o nascimento. Ver [[Raças]].
 _Evitar_: aprendida, desbloqueada.
 
 **Potência**: número que define a força de uma habilidade na fórmula de dano. Escondido do jogador. Ver [[Raças]].
 
-**Peso (de habilidade)**: número que define a chance de sorteio de uma habilidade entre as disponíveis. Escondido do jogador. Ver [[Batalha]].
+**Peso (de habilidade)** *(design antigo, a revisar)*: número que define a chance de sorteio de uma habilidade entre as disponíveis. Escondido do jogador. Ver [[Batalha]].
 
-**Espera**: número de ações do próprio monstro em que uma habilidade fica indisponível depois do uso. Ver [[Batalha]].
+**Espera** *(design antigo, a revisar)*: número de ações do próprio monstro em que uma habilidade fica indisponível depois do uso. Ver [[Batalha]].
 _Evitar_: cooldown, recarga.
 
-**Tipo de dano**: cortante, perfurante ou impactante. Cada habilidade tem um. Cada raça tem 1 fraqueza, 1 resistência e 1 neutro. Ver [[Batalha]].
+**Tipo de dano** *(design antigo, a revisar)*: cortante, perfurante ou impactante. Cada habilidade tem um. Cada raça tem 1 fraqueza, 1 resistência e 1 neutro. Ver [[Batalha]].
 _Evitar_: elemento.
 
-**Tipo principal**: tipo de dano da maioria das habilidades de uma raça. Cria o ciclo entre as raças. Ver [[Raças]].
+**Tipo principal** *(design antigo, a revisar)*: tipo de dano da maioria das habilidades de uma raça. Cria o ciclo entre as raças. Ver [[Raças]].
 
 **Tipo secundário**: tipo de dano da Cobertura. É a fraqueza da própria raça. Ver [[Raças]].
 
