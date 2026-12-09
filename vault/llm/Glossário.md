@@ -118,7 +118,10 @@ _Evitar_: estresse, nervosismo.
 
 **Motivação**: atributo de estado de −100% a +100%. Muda o ganho do treino de −33% a +33%. Ver [[Treino semanal]].
 
-**Fome**: atributo de estado de −100% a +100%. Positiva = com fome (o ganho do treino cai até −33%); negativa = bem alimentado (o ganho sobe até +33%). Ver [[Treino semanal]].
+**Fome**: atributo de estado de −100% a +100%. Positiva = com fome (o ganho do treino cai até −33%); negativa = bem alimentado (o ganho sobe até +33%). A [[Atributos de estado|dieta]] muda o valor. Ver [[Treino semanal]].
+
+**Dieta**: configuração de cada dragão (pouca, normal ou farta) que puxa a Fome para um alvo, com custo semanal. Não é uma ação da semana. Ver [[Atributos de estado]].
+_Evitar_: comida, ração, alimentação.
 
 **Treino**: uma das 7 opções de treino da semana (Golpe, Mordida, Fogo, Geral, Velocidade, Precisão, Inteligência; nomes provisórios). Dá pontos a 2 ou mais stats. Ver [[Treino semanal]].
 
