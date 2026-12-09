@@ -49,6 +49,7 @@ func _initialize() -> void:
 		"test_life_alerts_come_once_each_until_the_death",
 		"test_breeding_pair_needs_a_living_male_and_female_of_51_weeks",
 		"test_conception_gives_an_egg_in_the_9th_week",
+		"test_conception_is_the_action_of_the_week_of_the_2_parents",
 		"test_mother_waits_3_weeks_after_the_egg_and_father_does_not_wait",
 		"test_1_conception_per_dragon_per_week",
 		"test_mother_last_conception_is_in_week_291_of_life",
@@ -62,6 +63,20 @@ func _initialize() -> void:
 		"test_save_round_trip",
 		"test_invalid_save_is_detected",
 		"test_full_cycle_from_shop_to_sale",
+		"test_training_week_follows_the_note_example",
+		"test_training_gain_uses_the_state_of_the_start_of_the_week",
+		"test_training_adds_fatigue_and_tension_with_high_fatigue",
+		"test_consecutive_rests_remove_more_fatigue_and_tension",
+		"test_another_action_resets_the_rest_count",
+		"test_routine_rule_on_fatigue_decides_the_week",
+		"test_routine_list_starts_again_only_when_the_list_changes",
+		"test_invalid_routine_is_refused",
+		"test_hunger_walks_10_points_to_the_diet_target",
+		"test_diet_costs_money_every_week",
+		"test_diet_falls_to_low_without_money",
+		"test_alerts_fatigue_80_and_tension_70_only_in_the_week_they_get_there",
+		"test_pending_routine_items",
+		"test_state_attributes_diet_and_routine_survive_the_save",
 		"test_event_seed",
 		"test_old_save_migrates_to_current_version",
 		"test_save_of_the_old_design_cannot_migrate",
@@ -113,6 +128,14 @@ func _initialize() -> void:
 		"test_enchantment_full_group_uses_any_free_letter",
 		"test_enchantment_full_grade_changes_nothing",
 		"test_same_enchantment_seed_gives_same_gene",
+		"test_cast_word_at_incubation_start",
+		"test_cast_refused_without_money_or_with_invalid_word",
+		"test_incubation_without_word_costs_nothing",
+		"test_study_word_shows_base_and_does_not_count_as_use",
+		"test_same_word_same_base_in_a_save_and_other_base_in_other_save",
+		"test_word_has_no_use_limit",
+		"test_enchanted_gene_shows_at_hatch_and_letter_comes_from_the_egg",
+		"test_save_keeps_notebook_and_enchantment_but_not_the_key",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -827,6 +850,8 @@ func test_invalid_save_is_detected() -> bool:
 		"dragon with 5 stats": func(g: Dictionary) -> void: g["dragons"][0]["stats"].pop_back(),
 		"dragon with no level": func(g: Dictionary) -> void: g["dragons"][0].erase("level"),
 		"dragon with a name that is not text": func(g: Dictionary) -> void: g["dragons"][0]["name"] = 3,
+		"notebook that is not an object": func(g: Dictionary) -> void: g["notebook"] = [],
+		"notebook word with no uses": func(g: Dictionary) -> void: g["notebook"] = {"MACAS": {"base": "0gen"}},
 		"memorial that is not a list": func(g: Dictionary) -> void: g["memorial"] = "ninguém",
 		"memorial record with no stats": func(g: Dictionary) -> void: g["memorial"] = [{"id": 1, "name": "A", "wins": 0, "titles": 0}],
 	}
@@ -1419,6 +1444,315 @@ func test_same_egg_generator_seed_gives_same_genome() -> bool:
 	return true
 
 
+# --- Training and state attributes in the game (vault/llm/Treino semanal.md, vault/llm/Atributos de estado.md) ---
+
+const GOLPE_TRAINING := TrainingRules.Training.GOLPE
+
+
+## A game with 1 dragon that has the stats and genome of the note example: Golpe 100 (bonus 130%),
+## Velocidade 50, Inteligência 20 (bonus 110%), the other stats 10.
+func game_with_example_dragon(game_seed: int) -> Game:
+	var game := game_with_dragon(game_seed)
+	var dragon: Dragon = game.dragons[0]
+	dragon.genome = Genome.parse("0a2a0d1d0i")
+	dragon.stats.assign([100, 10, 10, 50, 10, 20])
+	return game
+
+
+func test_training_week_follows_the_note_example() -> bool:
+	var game := game_with_example_dragon(80)
+	var dragon: Dragon = game.dragons[0]
+	check(game.set_routine(dragon.id, [GOLPE_TRAINING], []) == "", "the routine can have a training")
+	var report := game.advance_week()
+	check(dragon.stats == [128, 10, 10, 68, 10, 33], "Golpe +28, Velocidade +18, Inteligência +13 (got %s)" % [dragon.stats])
+	check(report["actions"] == [{"dragon": dragon.id, "action": GOLPE_TRAINING, "gains": [28, 0, 0, 18, 0, 13]}],
+		"the report has the action and the gain of each stat (got %s)" % [report["actions"]])
+	return true
+
+
+func test_training_gain_uses_the_state_of_the_start_of_the_week() -> bool:
+	var game := game_with_example_dragon(81)
+	var dragon: Dragon = game.dragons[0]
+	game.set_routine(dragon.id, [GOLPE_TRAINING], [])
+	# Spreadsheet example: Fator geral 92.69%.
+	dragon.fatigue = 40
+	dragon.tension = 10
+	dragon.motivation = 30
+	dragon.hunger = -20
+	var report := game.advance_week()
+	check(report["actions"][0]["gains"] == [26, 0, 0, 17, 0, 13],
+		"the gain uses the Fator geral of the start of the week (got %s)" % [report["actions"][0]["gains"]])
+	check(dragon.fatigue == 55, "the Fadiga changes after the gain")
+	return true
+
+
+func test_training_adds_fatigue_and_tension_with_high_fatigue() -> bool:
+	var game := game_with_dragon(82)
+	var dragon: Dragon = game.dragons[0]
+	check(dragon.fatigue == 0 and dragon.tension == 0 and dragon.motivation == 0 and dragon.hunger == 0,
+		"a newborn has the 4 state attributes at 0")
+	game.set_routine(dragon.id, [GOLPE_TRAINING], [])
+	var seen: Array = []
+	for i in 7:
+		game.advance_week()
+		seen.append([dragon.fatigue, dragon.tension])
+	check(seen == [[15, 0], [30, 0], [45, 0], [60, 0], [75, 0], [90, 5], [100, 10]],
+		"training: Fadiga +15 up to 100; Tensão +5 only when the Fadiga was 61 or more (got %s)" % [seen])
+	for i in 13:
+		game.advance_week()
+	check(dragon.fatigue == 100 and dragon.tension == 75, "Fadiga stays at 100 and Tensão keeps going up")
+	for i in 6:
+		game.advance_week()
+	check(dragon.tension == 100, "Tensão stays at 100")
+	return true
+
+
+func test_consecutive_rests_remove_more_fatigue_and_tension() -> bool:
+	var game := game_with_dragon(83)
+	var dragon: Dragon = game.dragons[0]
+	dragon.fatigue = 100
+	dragon.tension = 30
+	var seen: Array = []
+	for i in 5:
+		game.advance_week()
+		seen.append([dragon.fatigue, dragon.tension])
+	check(seen == [[90, 30], [70, 25], [40, 15], [10, 5], [0, 0]],
+		"rests in a row: Fadiga −10/−20/−30/−30, Tensão 0/−5/−10/−10, stop at 0 (got %s)" % [seen])
+	return true
+
+
+func test_another_action_resets_the_rest_count() -> bool:
+	var game := game_with_dragon(84)
+	var dragon: Dragon = game.dragons[0]
+	game.set_routine(dragon.id, [Routine.REST, Routine.REST, GOLPE_TRAINING], [])
+	dragon.fatigue = 80
+	dragon.tension = 20
+	var seen: Array = []
+	for i in 4:
+		game.advance_week()
+		seen.append([dragon.fatigue, dragon.tension])
+	check(seen == [[70, 20], [50, 15], [65, 15], [55, 15]],
+		"a training between rests starts the count again (got %s)" % [seen])
+	return true
+
+
+func actions_of(report: Dictionary) -> Array:
+	return report["actions"].map(func(entry: Dictionary) -> int: return entry["action"])
+
+
+func test_routine_rule_on_fatigue_decides_the_week() -> bool:
+	var game := game_with_dragon(85)
+	var dragon: Dragon = game.dragons[0]
+	var rest_at_45: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 45, "action": Routine.REST}]
+	game.set_routine(dragon.id, [GOLPE_TRAINING, TrainingRules.Training.FOGO], rest_at_45)
+	var seen: Array = []
+	for i in 6:
+		seen.append_array(actions_of(game.advance_week()))
+	var fogo := TrainingRules.Training.FOGO
+	# Fadiga at the start: 0, 15, 30, 45 (rule), 35, 50 (rule).
+	check(seen == [GOLPE_TRAINING, fogo, GOLPE_TRAINING, Routine.REST, fogo, Routine.REST],
+		"a true rule decides the week and the list does not move (got %s)" % [seen])
+	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 10, "action": fogo}]
+	game.set_routine(dragon.id, [Routine.REST], tension_rule)
+	dragon.tension = 10
+	check(actions_of(game.advance_week()) == [fogo], "a rule can read the Tensão")
+	return true
+
+
+func test_routine_list_starts_again_only_when_the_list_changes() -> bool:
+	var game := game_with_dragon(86)
+	var dragon: Dragon = game.dragons[0]
+	var mordida := TrainingRules.Training.MORDIDA
+	var steps: Array[int] = [GOLPE_TRAINING, mordida, Routine.REST]
+	game.set_routine(dragon.id, steps, [])
+	game.advance_week()
+	var new_rules: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 100, "action": Routine.REST}]
+	game.set_routine(dragon.id, steps, new_rules)
+	check(actions_of(game.advance_week()) == [mordida], "new rules alone keep the step of the list")
+	game.set_routine(dragon.id, [GOLPE_TRAINING, mordida], new_rules)
+	check(actions_of(game.advance_week()) == [GOLPE_TRAINING], "a new list starts again at step 1")
+	return true
+
+
+func test_invalid_routine_is_refused() -> bool:
+	var game := game_with_dragon(87)
+	var dragon: Dragon = game.dragons[0]
+	var none: Array[Dictionary] = []
+	var nine: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+	var eight: Array[int] = [0, 1, 2, 3, 4, 5, 6, Routine.REST]
+	var rule := {"attribute": Routine.Attribute.FATIGUE, "threshold": 50, "action": Routine.REST}
+	var four_rules: Array[Dictionary] = [rule, rule, rule, rule]
+	var three_rules: Array[Dictionary] = [rule, rule, rule]
+	var motivation_rule: Array[Dictionary] = [{"attribute": 2, "threshold": 50, "action": Routine.REST}]
+	var high_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 101, "action": Routine.REST}]
+	var empty: Array[int] = []
+	var bad_step: Array[int] = [7]
+	check(game.set_routine(dragon.id, eight, three_rules) == "", "8 steps (the 7 trainings and rest) and 3 rules are valid")
+	for label: String in ["empty list", "9 steps", "4 rules", "rule on another attribute", "N above 100", "unknown training"]:
+		var result: String = {
+			"empty list": func() -> String: return game.set_routine(dragon.id, empty, none),
+			"9 steps": func() -> String: return game.set_routine(dragon.id, nine, none),
+			"4 rules": func() -> String: return game.set_routine(dragon.id, eight, four_rules),
+			"rule on another attribute": func() -> String: return game.set_routine(dragon.id, eight, motivation_rule),
+			"N above 100": func() -> String: return game.set_routine(dragon.id, eight, high_rule),
+			"unknown training": func() -> String: return game.set_routine(dragon.id, bad_step, none),
+		}[label].call()
+		check(result != "", "invalid routine is refused: %s" % label)
+	check(dragon.routine.steps == eight and dragon.routine.rules.size() == 3, "a refused routine changes nothing")
+	check(game.set_routine(999, eight, none) != "", "a dragon not in the ranch is refused")
+	return true
+
+
+func test_hunger_walks_10_points_to_the_diet_target() -> bool:
+	var game := game_with_example_dragon(88)
+	game.money += 100000
+	var dragon: Dragon = game.dragons[0]
+	check(dragon.diet == Dragon.Diet.NORMAL, "a new dragon has the normal diet")
+	check(game.set_diet(dragon.id, Dragon.Diet.HIGH) == "", "the diet changes with no week")
+	game.set_routine(dragon.id, [GOLPE_TRAINING], [])
+	var first := game.advance_week()
+	check(first["actions"][0]["gains"][TrainingRules.Stat.GOLPE] == 28, "the gain uses the Fome of the start of the week")
+	var seen: Array = [dragon.hunger]
+	for i in 6:
+		game.advance_week()
+		seen.append(dragon.hunger)
+	check(seen == [-10, -20, -30, -40, -50, -50, -50], "farta: the Fome goes to −50 by 10 a week (got %s)" % [seen])
+	game.set_diet(dragon.id, Dragon.Diet.LOW)
+	for i in 10:
+		game.advance_week()
+	check(dragon.hunger == 50, "pouca: the Fome goes to +50")
+	game.set_diet(dragon.id, Dragon.Diet.NORMAL)
+	for i in 4:
+		game.advance_week()
+	check(dragon.hunger == 10, "normal: the Fome goes to 0 by 10 a week")
+	check(game.set_diet(dragon.id, 3) != "" and game.set_diet(999, Dragon.Diet.LOW) != "",
+		"an unknown diet or dragon is refused")
+	return true
+
+
+func test_diet_costs_money_every_week() -> bool:
+	var game := game_with_dragon(89)
+	var dragon: Dragon = game.dragons[0]
+	var costs := game.rules.diet_costs
+	check(costs.size() == 3 and costs[0] < costs[1] and costs[1] < costs[2], "pouca < normal < farta")
+	for diet: int in [Dragon.Diet.LOW, Dragon.Diet.NORMAL, Dragon.Diet.HIGH]:
+		game.set_diet(dragon.id, diet)
+		var money := game.money
+		var report := game.advance_week()
+		check(game.money == money - costs[diet] and report["diet_falls"].is_empty(), "diet %d costs %d a week" % [diet, costs[diet]])
+	return true
+
+
+func test_diet_falls_to_low_without_money() -> bool:
+	var game := game_with_dragon(90)
+	game.money += 2000
+	game.buy_egg(0)
+	hatch_first_egg(game)
+	var first: Dragon = game.dragons[0]
+	var second: Dragon = game.dragons[1]
+	var costs := game.rules.diet_costs
+	game.set_diet(first.id, Dragon.Diet.HIGH)
+	game.set_diet(second.id, Dragon.Diet.HIGH)
+	game.money = costs[Dragon.Diet.HIGH] + costs[Dragon.Diet.LOW]
+	var report := game.advance_week()
+	check(first.diet == Dragon.Diet.HIGH and second.diet == Dragon.Diet.LOW and game.money == 0,
+		"the first dragon pays farta; the second falls to pouca and pays it")
+	check(report["diet_falls"] == [second.id], "the report tells which diet fell")
+	check(first.hunger == -10 and second.hunger == -10, "the Fome of the week used the diet of the week")
+	report = game.advance_week()
+	check(game.money == 0 and first.diet == Dragon.Diet.LOW and second.diet == Dragon.Diet.LOW,
+		"with no money, every diet falls to pouca and the money never goes below 0")
+	check(report["diet_falls"] == [first.id, second.id], "the report tells every unpaid diet")
+	return true
+
+
+func test_alerts_fatigue_80_and_tension_70_only_in_the_week_they_get_there() -> bool:
+	var game := game_with_dragon(91)
+	game.money += 100000
+	var dragon: Dragon = game.dragons[0]
+	game.set_routine(dragon.id, [GOLPE_TRAINING], [])
+	dragon.fatigue = 60
+	var report := game.advance_until_alert()
+	check(report["weeks"] == 2 and dragon.fatigue == 90 and alert_kinds(report) == ["fatigue"],
+		"the click stops in the week the Fadiga gets to 80 (got %s)" % [alert_kinds(report)])
+	check(report["alerts"][0]["text"].contains("Fadiga 90"), "the alert tells the Fadiga")
+	dragon.tension = 60
+	report = game.advance_until_alert()
+	check(report["weeks"] == 2 and dragon.tension == 70 and alert_kinds(report) == ["tension"],
+		"with Fadiga at 100 and no new Fadiga alert, the click stops when the Tensão gets to 70 (got %s)" % [alert_kinds(report)])
+	check(report["alerts"][0]["text"].contains("Tensão 70"), "the alert tells the Tensão")
+	report = game.advance_until_alert()
+	check(not alert_kinds(report).has("fatigue") and not alert_kinds(report).has("tension") and report["weeks"] > 1,
+		"a value that stays above the limit gives no new alert")
+	for text: String in report["alerts"].map(func(alert: Dictionary) -> String: return alert["text"]) \
+			+ game.pending().map(func(item: Dictionary) -> String: return item["text"]):
+		check(not text.to_lower().contains("estresse"), "no text says Estresse")
+	return true
+
+
+func test_pending_routine_items() -> bool:
+	var game := game_with_dragon(92)
+	var dragon: Dragon = game.dragons[0]
+	var items := pending_with(game, "Rotina")
+	check(items.size() == 1 and items[0]["screen"] == "sheet" and items[0]["dragon"] == dragon.id
+		and items[0]["text"].contains("só descansa"), "a dragon that only rests has a pending item")
+	game.set_routine(dragon.id, [GOLPE_TRAINING, Routine.REST], [])
+	check(pending_with(game, "Rotina").is_empty(), "a routine with a training has no pending item")
+	dragon.fatigue = 80
+	items = pending_with(game, "Rotina")
+	check(items.size() == 1 and items[0]["text"].contains("Fadiga 80") and items[0]["dragon"] == dragon.id,
+		"Fadiga 80 with no rule on the Fadiga is a pending item")
+	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 50, "action": Routine.REST}]
+	game.set_routine(dragon.id, [GOLPE_TRAINING], tension_rule)
+	check(pending_with(game, "Rotina").size() == 1, "a rule on the Tensão does not remove it")
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 90, "action": Routine.REST}]
+	game.set_routine(dragon.id, [GOLPE_TRAINING], fatigue_rule)
+	check(pending_with(game, "Rotina").is_empty(), "a rule on the Fadiga removes it")
+	return true
+
+
+func test_state_attributes_diet_and_routine_survive_the_save() -> bool:
+	var game := game_with_dragon(93)
+	var dragon: Dragon = game.dragons[0]
+	var steps: Array[int] = [GOLPE_TRAINING, Routine.REST, Routine.REST]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 70, "action": Routine.REST}]
+	game.set_routine(dragon.id, steps, fatigue_rule)
+	game.set_diet(dragon.id, Dragon.Diet.HIGH)
+	dragon.motivation = -18
+	for i in 2:
+		game.advance_week()
+	check(dragon.rests_in_a_row == 1 and dragon.fatigue == 5 and dragon.hunger == -20, "the dragon is in the middle of its rests")
+	var report := game.advance_week()
+	var json := JSON.stringify(SaveFormat.make(game, report))
+	var parsed := SaveFormat.parse(json)
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with state attributes and the week report opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.to_dict() == game.to_dict(), "to_dict -> JSON -> from_dict gives the same state")
+	var copy := loaded.dragon_of(dragon.id)
+	check(copy.fatigue == dragon.fatigue and copy.tension == dragon.tension and copy.motivation == -18
+		and copy.hunger == -30 and copy.rests_in_a_row == 2 and copy.diet == Dragon.Diet.HIGH,
+		"the 4 attributes, the rest count and the diet survive the save")
+	for i in 5:
+		game.advance_week()
+		loaded.advance_week()
+	check(loaded.to_dict() == game.to_dict(), "the weeks after loading give the same result")
+	var bad := {
+		"dragon with no Fadiga": func(d: Dictionary) -> void: d.erase("fatigue"),
+		"dragon with Tensão as text": func(d: Dictionary) -> void: d["tension"] = "alta",
+		"dragon with no rest count": func(d: Dictionary) -> void: d.erase("rests_in_a_row"),
+		"dragon with an unknown diet": func(d: Dictionary) -> void: d["diet"] = 5,
+	}
+	for label: String in bad:
+		var data: Dictionary = SaveFormat.make(game, {}).duplicate(true)
+		bad[label].call(data["game"]["dragons"][0])
+		check(SaveFormat.parse(JSON.stringify(data))["status"] == SaveFormat.Status.INVALID, "invalid save: %s" % label)
+	var broken := report.duplicate(true)
+	broken["actions"] = "nada"
+	check(SaveFormat.parse(JSON.stringify(SaveFormat.make(game, broken)))["status"] == SaveFormat.Status.INVALID,
+		"invalid save: report with actions as text")
+	return true
+
+
 # --- Training gain (vault/llm/Treino semanal.md) ---
 
 const TRAINING_RULES_PATH := "res://data/training_rules.tres"
@@ -1691,7 +2025,6 @@ func test_conception_gives_an_egg_in_the_9th_week() -> bool:
 	var game: Game = pair[0]
 	var father: Dragon = pair[1]
 	var mother: Dragon = pair[2]
-	var money := game.money
 	var conception_week := game.week
 	check(game.conceive(father.id, mother.id) == "", "the pair conceives in this week")
 	check(game.conception_of(father.id) == [father.id, mother.id] and game.conception_of(mother.id) == [father.id, mother.id],
@@ -1708,7 +2041,6 @@ func test_conception_gives_an_egg_in_the_9th_week() -> bool:
 	check(egg.father.to_text() == father.genome.to_text() and egg.mother.to_text() == mother.genome.to_text(),
 		"the egg has the genomes of the 2 parents")
 	check(mother.gestation_week == 0, "the gestation ends with the egg")
-	check(game.money == money, "the conception costs no money")
 	return true
 
 
@@ -1865,4 +2197,169 @@ func test_ranch_egg_is_an_alert() -> bool:
 	check(report["alerts"].any(func(alert: Dictionary) -> bool: return alert["kind"] == "ranch_egg"),
 		"the alert tells of the egg of the ranch")
 	check(Game.report_error(report) == "", "the Week screen can show the report")
+	return true
+
+
+# --- Game: Encantamento in the incubation (vault/llm/Encantamento.md) ---
+
+func test_cast_word_at_incubation_start() -> bool:
+	var game := game_with_eggs(42, 1)
+	var egg: Egg = game.eggs[0]
+	var genes_before := _genes_of(egg.genome)
+	var money := game.money
+	check(game.start_incubation(egg.id, "maçãs") == "", "the incubation starts with a word")
+	check(game.money == money - game.rules.enchantment_cast_price, "the cast costs its price")
+	check(game.notebook.keys() == ["MACAS"], "the normalized word goes in the notebook")
+	var base: String = game.notebook["MACAS"]["base"]
+	check(base == egg.enchantment_base, "the incubation keeps the base of the word")
+	check(game.notebook["MACAS"]["uses"] == 1, "the cast counts as 1 use")
+	var new_genes := _genes_of(egg.genome).filter(func(gene: String) -> bool: return not gene in genes_before)
+	check(new_genes.size() == 1 and new_genes[0][0] == base[0], "the word puts 1 gene of the grade of the base in the egg")
+	return true
+
+
+func test_cast_refused_without_money_or_with_invalid_word() -> bool:
+	var game := game_with_eggs(42, 1)
+	var egg: Egg = game.eggs[0]
+	var genome_text := egg.genome.to_text()
+	game.money = game.rules.enchantment_cast_price - 1
+	var refusal := game.start_incubation(egg.id, "MACAS")
+	check(refusal.contains("Dinheiro insuficiente"), "without money, the cast is refused with a reason")
+	for word: String in ["casa", "MAC4S", "ma as", "macas!", "macasx"]:
+		game.money = 10000
+		refusal = game.start_incubation(egg.id, word)
+		check(refusal.contains("5 letras"), "the invalid word '%s' is refused with a clear reason" % word)
+		check(game.money == 10000, "a refused word costs nothing: %s" % word)
+	check(game.eggs == [egg] and game.incubations.is_empty(), "a refused cast does not start the incubation")
+	check(game.notebook.is_empty() and egg.genome.to_text() == genome_text, "a refused cast changes nothing")
+	return true
+
+
+func test_incubation_without_word_costs_nothing() -> bool:
+	var game := game_with_eggs(42, 1)
+	var egg: Egg = game.eggs[0]
+	var genome_text := egg.genome.to_text()
+	var money := game.money
+	check(game.start_incubation(egg.id) == "", "the word is optional")
+	check(game.money == money and game.notebook.is_empty(), "no word, no cost and no notebook entry")
+	check(egg.genome.to_text() == genome_text and egg.enchantment_base == "", "no word, no gene")
+	check(game.start_incubation(egg.id, "MACAS") != "", "after the start, there is no way to cast a word")
+	check(game.money == money and egg.genome.to_text() == genome_text, "a late cast changes nothing")
+	return true
+
+
+func test_study_word_shows_base_and_does_not_count_as_use() -> bool:
+	var game := new_game(42)
+	var money := game.money
+	check(game.rules.enchantment_study_price == 100, "the study costs 100 (provisional)")
+	check(game.study_word("Filha") == "", "a word can be studied with no egg")
+	check(game.money == money - 100, "the study costs its price")
+	check(game.notebook.has("FILHA") and game.notebook["FILHA"]["uses"] == 0, "a studied word is in the notebook with 0 uses")
+	check(game.rules.enchantment_rules.bases.has(game.notebook["FILHA"]["base"]), "the study shows the base")
+	check(game.study_word("filha") != "" and game.money == money - 100, "a word already in the notebook is not studied again")
+	check(game.study_word("fil") != "" and game.money == money - 100, "an invalid word is refused at no cost")
+	game.money = 99
+	check(game.study_word("GATOS") != "" and not game.notebook.has("GATOS"), "without money, the study is refused")
+	game.money = 10000
+	game.buy_egg(0)
+	check(game.start_incubation(game.eggs[0].id, "FILHA") == "", "a studied word can be cast")
+	check(game.notebook["FILHA"]["uses"] == 1, "the cast after the study is the first use")
+	return true
+
+
+func test_same_word_same_base_in_a_save_and_other_base_in_other_save() -> bool:
+	var game := game_with_eggs(42, 1)
+	game.money += 1000
+	game.study_word("PEDRA")
+	check(game.start_incubation(game.eggs[0].id, "pedra") == "", "cast the studied word")
+	check(game.incubations[0].enchantment_base == game.notebook["PEDRA"]["base"], "the cast gives the base of the study")
+	var bases := {}
+	for game_seed in 20:
+		var other := new_game(game_seed)
+		other.study_word("PEDRA")
+		bases[other.notebook["PEDRA"]["base"]] = true
+	check(bases.size() > 1, "other saves give other bases to the same word")
+	return true
+
+
+func test_word_has_no_use_limit() -> bool:
+	var game := game_with_eggs(42, 3)
+	game.money += 1000
+	for egg: Egg in game.eggs.duplicate():
+		check(game.start_incubation(egg.id, "PEDRA") == "", "the same word is cast on egg %d" % egg.id)
+	check(game.notebook["PEDRA"]["uses"] == 3, "each cast counts as 1 use")
+	check(game.notebook.size() == 1, "the notebook has the word once")
+	return true
+
+
+func test_enchanted_gene_shows_at_hatch_and_letter_comes_from_the_egg() -> bool:
+	var game := game_with_eggs(42, 1)
+	var plain := game_with_eggs(42, 1)
+	game.start_incubation(game.eggs[0].id, "PEDRA")
+	var egg_id: int = plain.eggs[0].id
+	plain.start_incubation(egg_id)
+	for i in 4:
+		game.advance_week()
+		plain.advance_week()
+	var new_genes := _genes_of(game.dragon_of(egg_id).genome).filter(
+		func(gene: String) -> bool: return not gene in _genes_of(plain.dragon_of(egg_id).genome))
+	check(new_genes.size() == 1, "the dragon is born with the gene of the word")
+	check(new_genes[0][0] == game.notebook["PEDRA"]["base"][0], "the gene has the grade of the base")
+	# The letter comes from the seed of the egg: the same egg in another week gives the same gene.
+	var later := game_with_eggs(42, 1)
+	for i in 3:
+		later.advance_week()
+	later.money += 1000
+	later.start_incubation(later.eggs[0].id, "PEDRA")
+	check(later.incubations[0].genome.to_text() == game.dragon_of(egg_id).genome.to_text(),
+		"the same egg and word give the same gene in another week")
+	return true
+
+
+func test_save_keeps_notebook_and_enchantment_but_not_the_key() -> bool:
+	var game := game_with_eggs(42, 1)
+	game.money += 1000
+	game.study_word("GATOS")
+	game.start_incubation(game.eggs[0].id, "PEDRA")
+	var json := JSON.stringify(SaveFormat.make(game, {}))
+	var parsed := SaveFormat.parse(json)
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with notebook and enchantment opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.to_dict() == game.to_dict(), "to_dict -> JSON -> from_dict gives the same state")
+	check(loaded.notebook == game.notebook, "the notebook survives the save")
+	check(loaded.incubations[0].enchantment_base == game.incubations[0].enchantment_base
+		and loaded.incubations[0].enchantment_word == "PEDRA", "the Encantamento of the incubation survives the save")
+	check(not json.contains(str(EnchantmentRules.key(42))), "the key does not go in the save")
+	loaded.money += 1000
+	loaded.study_word("RATOS")
+	game.study_word("RATOS")
+	check(loaded.notebook["RATOS"] == game.notebook["RATOS"], "after the load, a word gives the same base")
+	return true
+
+
+func _genes_of(genome: Genome) -> Array[String]:
+	var text := genome.to_text()
+	var genes: Array[String] = []
+	for i in range(0, text.length(), 2):
+		genes.append(text.substr(i, 2))
+	return genes
+
+
+func test_conception_is_the_action_of_the_week_of_the_2_parents() -> bool:
+	var a: Array = game_with_pair(42)
+	var b: Array = game_with_pair(42)
+	for pair: Array in [a, b]:
+		for parent: Dragon in [pair[1], pair[2]]:
+			pair[0].set_routine(parent.id, [TrainingRules.Training.GOLPE, TrainingRules.Training.FOGO] as Array[int], [] as Array[Dictionary])
+			parent.fatigue = 20
+	var father: Dragon = a[1]
+	var stats := father.stats.duplicate()
+	a[0].conceive(father.id, a[2].id)
+	var report: Dictionary = a[0].advance_week()
+	b[0].advance_week()
+	var actions: Array = report["actions"].filter(func(entry: Dictionary) -> bool: return entry["action"] == Game.CONCEPTION)
+	check(actions.size() == 2, "the report has the conception as the action of the 2 parents")
+	check(father.stats == stats and father.fatigue == 20, "the conception gives no gain and costs no Fadiga")
+	check(a[0].money == b[0].money, "the conception costs no money")
+	check(father.routine.next_step == 0 and b[1].routine.next_step == 1, "the conception does not move the routine")
 	return true

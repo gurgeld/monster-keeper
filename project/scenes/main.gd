@@ -1,7 +1,6 @@
 ## Prototype screens of the redesign with dragons: the Week screen and the "Mais" menu
 ## (vault/Fluxo de telas.md). The UI is built in code because it is temporary. It has no game rules.
-## For now dragons only rest or conceive: the screens of the Calendar and the word notebook
-## are hidden until their tickets bring them back.
+## The screen of the Calendar is hidden until its ticket brings it back.
 extends Control
 
 const RULES_PATH := "res://data/rules.tres"
@@ -9,6 +8,7 @@ const RULES_PATH := "res://data/rules.tres"
 const SCREENS := {
 	"shop": "Loja",
 	"eggs": "Ovos",
+	"notebook": "Caderno de palavras",
 	"slots": "Vagas e venda",
 	"breeding": "Procriação",
 	"memorial": "Memorial",
@@ -18,6 +18,12 @@ const SCREENS := {
 const STAT_NAMES: Array[String] = ["Golpe", "Mordida", "Fogo", "Velocidade", "Precisão", "Inteligência"]
 ## In the order of the genome letters a, b, c.
 const RESISTANCE_NAMES: Array[String] = ["Res. Golpe", "Res. Mordida", "Res. Fogo"]
+## In the order of TrainingRules.Training.
+const TRAINING_NAMES: Array[String] = ["Golpe", "Mordida", "Fogo", "Geral", "Velocidade", "Precisão", "Inteligência"]
+## In the order of Routine.Attribute.
+const ATTRIBUTE_NAMES: Array[String] = ["Fadiga", "Tensão"]
+## In the order of Dragon.Diet.
+const DIET_NAMES: Array[String] = ["Pouca", "Normal", "Farta"]
 const SEX_NAMES := {Dragon.Sex.MALE: "Macho", Dragon.Sex.FEMALE: "Fêmea"}
 
 const EXPORT_FILE_NAME := "monster-keeper-save.json"
@@ -27,6 +33,8 @@ var game: Game
 var last_report := {}
 ## Text of the last refused command, shown on the screen that sent it.
 var refusal := ""
+## Result of the last command that has news for the player (e.g. the base of a word), shown once.
+var result_text := ""
 var store := SaveStore.new()
 ## A message about the save, shown once on the Week screen.
 var notice := ""
@@ -115,6 +123,13 @@ func show_week() -> void:
 			add_label("As semanas %d a %d passaram." % [int(last_report["week"]), last_week])
 		for dragon_id: Variant in last_report["births"]:
 			add_birth_card(int(dragon_id))
+		add_report_actions(last_report["actions"])
+		for limit: Dictionary in last_report["limits"]:
+			add_label("%s chegou a %s %d." % [dragon_name(int(limit["dragon"])), ATTRIBUTE_NAMES[int(limit["attribute"])],
+				int(limit["value"])]).add_theme_color_override("font_color", Color.ORANGE)
+		for dragon_id: Variant in last_report["diet_falls"]:
+			add_label("Sem dinheiro para a dieta de %s: a dieta agora é Pouca." % dragon_name(int(dragon_id))) \
+				.add_theme_color_override("font_color", Color.ORANGE)
 		for dragon_id: Variant in last_report.get("deaths", []):
 			add_death_card(int(dragon_id))
 		var ranch_eggs: int = last_report.get("ranch_eggs", []).size()
@@ -133,15 +148,17 @@ func show_week() -> void:
 		var label := add_label(item["text"], 16, row)
 		if item.get("highlight", false):
 			label.add_theme_color_override("font_color", Color.GOLD)
-		add_button(item["button"], show_screen.bind(item["screen"]), row)
+		add_button(item["button"], open_pending.bind(item), row)
 
 	if not game.dragons.is_empty():
 		add_label("Dragões", 22)
 	for dragon in game.dragons:
 		var row := HBoxContainer.new()
 		content.add_child(row)
-		add_label("%s (%s) — %s — %s" % [dragon.name, SEX_NAMES[dragon.sex], power_text(dragon.genome),
-			"concebe" if not game.conception_of(dragon.id).is_empty() else "descansa"], 16, row)
+		var action := Game.CONCEPTION if not game.conception_of(dragon.id).is_empty() \
+			else dragon.routine.action_for(dragon.fatigue, dragon.tension)
+		add_label("%s (%s) — %s — esta semana: %s" % [dragon.name, SEX_NAMES[dragon.sex], power_text(dragon.genome),
+			action_name(action)], 16, row)
 		add_button("Ficha", show_sheet.bind(dragon.id), row)
 
 	var buttons := HBoxContainer.new()
@@ -154,6 +171,54 @@ func show_week() -> void:
 	content.add_child(more)
 	for screen: String in SCREENS:
 		add_button(SCREENS[screen], show_screen.bind(screen), more)
+
+
+## Opens the screen of a pending item. The routine items open the sheet of the dragon.
+func open_pending(item: Dictionary) -> void:
+	if item["screen"] == "sheet":
+		show_sheet(item["dragon"])
+	else:
+		show_screen(item["screen"])
+
+
+## The actions of the week with the gain of each stat, in a closed section the player can open
+## (vault/llm/Fluxo de telas.md). A report read from the save has floats, not ints.
+func add_report_actions(actions: Array) -> void:
+	if actions.is_empty():
+		return
+	var lines := VBoxContainer.new()
+	lines.visible = false
+	var toggle := Button.new()
+	toggle.text = "Ações da semana (%d) ▸" % actions.size()
+	toggle.pressed.connect(func() -> void:
+		lines.visible = not lines.visible
+		toggle.text = "Ações da semana (%d) %s" % [actions.size(), "▾" if lines.visible else "▸"])
+	content.add_child(toggle)
+	content.add_child(lines)
+	for entry: Dictionary in actions:
+		var action := int(entry["action"])
+		var text := "descansou"
+		if action == Game.CONCEPTION:
+			text = "concebeu"
+		elif action != Routine.REST:
+			var gains := PackedStringArray()
+			for stat in STAT_NAMES.size():
+				if int(entry["gains"][stat]) > 0:
+					gains.append("%s +%d" % [STAT_NAMES[stat], int(entry["gains"][stat])])
+			text = "treino %s: %s" % [TRAINING_NAMES[action], ", ".join(gains) if not gains.is_empty() else "sem ganho"]
+		add_label("%s: %s" % [dragon_name(int(entry["dragon"])), text], 16, lines)
+
+
+## The name of a dragon, or a text when it left the ranch.
+func dragon_name(dragon_id: int) -> String:
+	var dragon := game.dragon_of(dragon_id)
+	return dragon.name if dragon else "Dragão %d" % dragon_id
+
+
+func action_name(action: int) -> String:
+	if action == Game.CONCEPTION:
+		return "Conceber"
+	return "Descansar" if action == Routine.REST else "Treino %s" % TRAINING_NAMES[action]
 
 
 ## Why "Avançar até um aviso" stopped: the alerts, the limit of weeks or the empty ranch.
@@ -207,22 +272,32 @@ func show_eggs() -> void:
 	add_label("Vagas livres: %d" % game.free_slots())
 	for egg in game.incubations:
 		add_egg(egg, "Em incubação: ovo %s — choca em %d semana(s)" % [SEX_NAMES[egg.sex], egg.weeks_left])
+		if egg.enchantment_word != "":
+			add_label("Encantamento: %s (base %s)" % [egg.enchantment_word, egg.enchantment_base])
 	if game.eggs.is_empty():
 		add_label("Você não tem ovos guardados.")
+	else:
+		add_label("Ao incubar, você pode lançar 1 palavra de 5 letras (%d). Depois não dá mais." % game.rules.enchantment_cast_price)
 	for egg in game.eggs:
 		add_egg(egg, "Ovo %s" % SEX_NAMES[egg.sex])
 		var row := HBoxContainer.new()
 		content.add_child(row)
-		add_button("Incubar", on_start_incubation.bind(egg.id), row).disabled = game.free_slots() <= 0
+		var field := add_word_field(row)
+		add_button("Estudar (%d)" % game.rules.enchantment_study_price,
+			func() -> void: on_study_word(field.text, show_eggs), row)
+		add_button("Incubar", func() -> void: on_start_incubation(egg.id, field.text), row).disabled = game.free_slots() <= 0
 		add_button("Vender por %d" % game.rules.egg_sale_price(egg.price), on_sell_egg.bind(egg.id), row)
 	add_button("Voltar", show_week).grab_focus()
 
 
-## Shows the refusal of the last command once.
+## Shows the refusal (or the result) of the last command once.
 func show_refusal() -> void:
 	if refusal != "":
 		add_label(refusal).add_theme_color_override("font_color", Color.ORANGE_RED)
 		refusal = ""
+	if result_text != "":
+		add_label(result_text).add_theme_color_override("font_color", Color.LIGHT_GREEN)
+		result_text = ""
 
 
 ## An egg with the bonus of each stat and the power of its 2 parents. The genome of the egg and
@@ -249,11 +324,58 @@ func on_sell_egg(egg_id: int) -> void:
 	show_eggs()
 
 
-func on_start_incubation(egg_id: int) -> void:
-	refusal = game.start_incubation(egg_id)
+func on_start_incubation(egg_id: int, word: String) -> void:
+	refusal = game.start_incubation(egg_id, word.strip_edges())
 	if refusal == "":
 		save_now()
+		if word.strip_edges() != "":
+			result_text = base_text(word)
 	show_eggs()
+
+
+# --- Encantamento (vault/llm/Encantamento.md) ---
+
+func add_word_field(parent: Node) -> LineEdit:
+	var field := LineEdit.new()
+	field.placeholder_text = "Palavra (opcional)"
+	field.max_length = 12
+	field.custom_minimum_size.x = 160
+	parent.add_child(field)
+	return field
+
+
+## "Base de MACAS: 1atq" for a word in the notebook.
+func base_text(word: String) -> String:
+	var normalized := EnchantmentRules.normalize_word(word.strip_edges())
+	return "Base de %s: %s" % [normalized, game.notebook[normalized]["base"]]
+
+
+## Studies a word, then redraws the screen that sent it.
+func on_study_word(word: String, then: Callable) -> void:
+	refusal = game.study_word(word.strip_edges())
+	if refusal == "":
+		save_now()
+		result_text = base_text(word)
+	then.call()
+
+
+## Every word cast or studied, with its base and uses. The player can also study a word here.
+func show_notebook() -> void:
+	clear_content()
+	add_label("Caderno de palavras", 28)
+	add_label("Dinheiro: %d" % game.money)
+	show_refusal()
+	if game.notebook.is_empty():
+		add_label("Nenhuma palavra ainda. Lance uma palavra ao incubar um ovo, ou estude uma aqui.")
+	for word: String in game.notebook:
+		add_label("%s — base %s — %d uso(s)" % [word, game.notebook[word]["base"], game.notebook[word]["uses"]])
+	var row := HBoxContainer.new()
+	content.add_child(row)
+	var field := add_word_field(row)
+	field.placeholder_text = "Palavra"
+	add_button("Estudar (%d)" % game.rules.enchantment_study_price,
+		func() -> void: on_study_word(field.text, show_notebook), row)
+	add_button("Voltar", show_week).grab_focus()
 
 
 # --- Birth and dragon sheet (vault/Fluxo de telas.md, Nascimento and Ficha) ---
@@ -327,7 +449,23 @@ func genome_display(genome: Genome) -> String:
 	return " ".join(genes)
 
 
+## The routine the player edits on the sheet. It goes to the game only with "Salvar rotina".
+var draft_steps: Array[int] = []
+var draft_rules: Array[Dictionary] = []
+
+
+## Opens the sheet with a draft equal to the current routine.
 func show_sheet(dragon_id: int) -> void:
+	var dragon := game.dragon_of(dragon_id)
+	if dragon == null:
+		show_week()
+		return
+	draft_steps = dragon.routine.steps.duplicate()
+	draft_rules = dragon.routine.rules.duplicate(true)
+	draw_sheet(dragon_id)
+
+
+func draw_sheet(dragon_id: int) -> void:
 	var dragon := game.dragon_of(dragon_id)
 	if dragon == null:
 		show_week()
@@ -337,11 +475,24 @@ func show_sheet(dragon_id: int) -> void:
 	add_label("%s — %s, semana %d de vida — nível %s — vitórias %d — títulos %d" % [SEX_NAMES[dragon.sex],
 		game.rules.phase_names[game.rules.phase_of(dragon.age)], dragon.age, game.rules.tournament_levels[dragon.level].name,
 		dragon.wins, dragon.titles])
-	add_label("Rotina: descansar (o treino volta numa versão futura).")
 	var breeding := breeding_state_text(dragon)
 	if breeding != "":
 		add_label(breeding)
 	show_refusal()
+
+	add_label("Estado", 22)
+	add_label("Fadiga %d — Tensão %d — Motivação %d — Fome %d" % [dragon.fatigue, dragon.tension,
+		dragon.motivation, dragon.hunger])
+	var diet_row := HBoxContainer.new()
+	content.add_child(diet_row)
+	add_label("Dieta:", 16, diet_row)
+	var diet_names: Array[String] = []
+	for diet in DIET_NAMES.size():
+		diet_names.append("%s (%d por semana)" % [DIET_NAMES[diet], game.rules.diet_costs[diet]])
+	add_options(diet_names, dragon.diet, diet_row).item_selected.connect(
+		func(index: int) -> void: on_set_diet(dragon_id, index))
+
+	add_routine_editor(dragon_id)
 
 	add_label("Genoma", 22)
 	add_label("%s — %s" % [genome_display(dragon.genome), power_text(dragon.genome)])
@@ -360,9 +511,90 @@ func show_sheet(dragon_id: int) -> void:
 	field.text = dragon.name
 	field.custom_minimum_size.x = 160
 	name_row.add_child(field)
-	add_button("Renomear", func() -> void: on_rename(dragon_id, field.text, show_sheet.bind(dragon_id)), name_row)
-	add_button("Vender por %d" % game.dragon_sale_price(dragon), on_sell_dragon.bind(dragon_id, show_sheet.bind(dragon_id)))
+	add_button("Renomear", func() -> void: on_rename(dragon_id, field.text, draw_sheet.bind(dragon_id)), name_row)
+	add_button("Vender por %d" % game.dragon_sale_price(dragon), on_sell_dragon.bind(dragon_id, draw_sheet.bind(dragon_id)))
 	add_button("Voltar", show_week).grab_focus()
+
+
+func add_options(names: Array[String], selected: int, parent: Node) -> OptionButton:
+	var options := OptionButton.new()
+	for option_name in names:
+		options.add_item(option_name)
+	options.select(selected)
+	parent.add_child(options)
+	return options
+
+
+## The list (up to 8 steps) and the rules (up to 3) on Fadiga or Tensão. The game refuses an
+## invalid routine (vault/llm/Treino semanal.md, Semana e rotina).
+func add_routine_editor(dragon_id: int) -> void:
+	add_label("Rotina", 22)
+	add_label("Lista (repete):")
+	var action_names: Array[String] = []
+	for training in TRAINING_NAMES.size():
+		action_names.append(action_name(training))
+	action_names.append(action_name(Routine.REST))
+	for i in draft_steps.size():
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		add_label("%d." % (i + 1), 16, row)
+		add_options(action_names, action_index(draft_steps[i]), row).item_selected.connect(
+			func(index: int) -> void: draft_steps[i] = index_action(index))
+		add_button("Tirar", func() -> void:
+			draft_steps.remove_at(i)
+			draw_sheet(dragon_id), row)
+	add_button("+ Passo", func() -> void:
+		draft_steps.append(Routine.REST)
+		draw_sheet(dragon_id))
+
+	add_label("Regras (a primeira verdadeira decide):")
+	for i in draft_rules.size():
+		var rule := draft_rules[i]
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		add_label("Se", 16, row)
+		add_options(ATTRIBUTE_NAMES, rule["attribute"], row).item_selected.connect(
+			func(index: int) -> void: rule["attribute"] = index)
+		add_label("for", 16, row)
+		var threshold := SpinBox.new()
+		threshold.max_value = Routine.MAX_THRESHOLD
+		threshold.value = rule["threshold"]
+		threshold.value_changed.connect(func(value: float) -> void: rule["threshold"] = int(value))
+		row.add_child(threshold)
+		add_label("ou mais:", 16, row)
+		add_options(action_names, action_index(rule["action"]), row).item_selected.connect(
+			func(index: int) -> void: rule["action"] = index_action(index))
+		add_button("Tirar", func() -> void:
+			draft_rules.remove_at(i)
+			draw_sheet(dragon_id), row)
+	add_button("+ Regra", func() -> void:
+		draft_rules.append({"attribute": Routine.Attribute.FATIGUE, "threshold": 80, "action": Routine.REST})
+		draw_sheet(dragon_id))
+	add_button("Salvar rotina", func() -> void: on_save_routine(dragon_id))
+
+
+## Option index of an action: the 7 trainings first, then rest.
+func action_index(action: int) -> int:
+	return TRAINING_NAMES.size() if action == Routine.REST else action
+
+
+func index_action(index: int) -> int:
+	return Routine.REST if index == TRAINING_NAMES.size() else index
+
+
+func on_save_routine(dragon_id: int) -> void:
+	refusal = game.set_routine(dragon_id, draft_steps, draft_rules)
+	if refusal == "":
+		save_now()
+	draw_sheet(dragon_id)
+
+
+## The diet changes at once: it is a setting, not an action.
+func on_set_diet(dragon_id: int, diet: int) -> void:
+	refusal = game.set_diet(dragon_id, diet)
+	if refusal == "":
+		save_now()
+	draw_sheet(dragon_id)
 
 
 ## Renames, then redraws the screen that sent the command (with the refusal, if any).
@@ -643,6 +875,8 @@ func show_screen(screen: String) -> void:
 			show_shop()
 		"eggs":
 			show_eggs()
+		"notebook":
+			show_notebook()
 		"slots":
 			show_slots()
 		"breeding":
