@@ -8,7 +8,7 @@ var id := 0
 var sex := Dragon.Sex.MALE
 ## Rolled when the egg appears: Game.event_seed of its origin.
 var egg_seed := 0
-## Where the egg comes from: "shop" or "free" (later also "tournament" and "ranch").
+## Where the egg comes from: "shop", "free" or "ranch" (later also "tournament").
 var origin := ""
 ## Genomes of the 2 parents. The player sees only their bonus and power.
 var father: Genome
@@ -33,6 +33,19 @@ static func from_fictitious_parents(rarity: EggRarity, new_seed: int, egg_origin
 	egg.sex = egg._rng("sex").randi_range(0, 1) as Dragon.Sex
 	egg.father = EggGenerator.generate(rarity, egg.roll_seed("father"))
 	egg.mother = EggGenerator.generate(rarity, egg.roll_seed("mother"))
+	return egg
+
+
+## The egg of a conception in the ranch: a 50/50 sex and copies of the genomes of the parents,
+## so the death or sale of a parent changes nothing (vault/llm/Procriação.md).
+static func from_ranch_parents(father_genome: Genome, mother_genome: Genome, new_seed: int) -> Egg:
+	var egg := Egg.new()
+	egg.egg_seed = new_seed
+	egg.origin = "ranch"
+	egg.sex = egg._rng("sex").randi_range(0, 1) as Dragon.Sex
+	egg.father = Genome.parse(father_genome.to_text())
+	egg.mother = Genome.parse(mother_genome.to_text())
+	egg.conceive()
 	return egg
 
 
