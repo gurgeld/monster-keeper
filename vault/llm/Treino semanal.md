@@ -38,7 +38,7 @@ FatorGeral  = (1 − (0,4 × Fadiga + 0,5 × Tensão)) × (1 + Motivação / 3) 
 - **Fator geral:** é igual para os 6 stats. Ele vem dos [[Atributos de estado]] do dragão.
 - **Arredondamento:** uma vez por stat, no fim. Um stat alto com Modificador pequeno pode ganhar 0.
 - **Teto:** o stat para em 999. O excesso é perdido. O ovo começa com stats de 10 a 30 (ver [[Ovo]]), então a raiz cúbica nunca é zero.
-- **Sem equipamento e sem idade:** nada mais multiplica o ganho. Se a idade muda o treino, isso é decidido em "Vida do dragão".
+- **Sem equipamento e sem idade:** nada mais multiplica o ganho. A idade não muda o treino (ver [[Vida do dragão]]).
 
 **Exemplo** (treino Golpe, Fator geral 100%): Golpe 100 pontos com Bônus 130% → +28; Velocidade 50 pontos com Bônus 100% → +18; Inteligência 20 pontos com Bônus 110% → +13.
 

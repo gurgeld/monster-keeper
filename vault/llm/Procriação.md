@@ -99,6 +99,11 @@ O filho recebe 1 das 9 combinações:
 
 **Por quê a venda é livre:** vender a mãe não dá vantagem, porque o jogador perde o ovo. Um bloqueio prenderia a vaga por até 9 semanas.
 
-## Pendente: idade
+## Idade
 
-A versão antiga usava a vida de 156 semanas: só auge e velho procriavam, e a última concepção era na semana 147 de vida da mãe. A planilha usa uma curva de vida até 300 semanas. A idade mínima, a última semana de concepção e o número máximo de ovos por mãe ficam para a decisão "Vida do dragão".
+- O pai e a mãe precisam ter **51 semanas** ou mais.
+- A última concepção da mãe é na **semana 291** de vida. O pai não tem limite no fim.
+- Não há máximo de ovos por mãe.
+
+Regras e motivos em [[Vida do dragão]].
+**Mudança:** antes, a vida tinha 156 semanas, e a última concepção era na semana 147.

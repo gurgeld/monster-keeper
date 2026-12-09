@@ -59,7 +59,7 @@ As fórmulas vêm da aba Batalha. X ataca Y; o cálculo de Y contra X é igual.
 | > 300 | 0 | 0 |
 
 - Consequência aceita: um dragão recém-nascido tem Vitalidade perto de 0 e perde quase toda luta. Uma idade mínima para lutar, se existir, é regra do Torneio.
-- Se a semana 300 é a morte, isso é decidido em "Vida do dragão".
+- Na semana 300, o dragão morre (ver [[Vida do dragão]]).
 
 **Ordem de grandeza** (não é regra): com os 6 stats iguais e o fator de idade 1, a Vitalidade é igual ao valor do ataque, e o Rounds2die fica perto de `16,8 / resistência`. Com resistência 100%, ≈17; com a resistência mínima (≈59%), ≈28. A escala dos stats quase não muda esta conta.
 
