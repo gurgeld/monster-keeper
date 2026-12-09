@@ -21,6 +21,12 @@ var routine := Routine.new()
 var level := 0
 var wins := 0
 var titles := 0
+## Only a mother: the week of the gestation (1 to 9), or 0 with no gestation (vault/llm/Procriação.md).
+var gestation_week := 0
+## Only a mother: the egg of the gestation, fixed at the conception. null with no gestation.
+var pregnancy: Egg
+## Only a mother: weeks after the egg in which she cannot conceive.
+var recovery_weeks := 0
 
 
 ## Genetic bonus of a trainable stat: the multiplier of its training (1.3 = 130%).

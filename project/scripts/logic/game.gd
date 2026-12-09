@@ -23,6 +23,9 @@ var eggs: Array[Egg] = []
 var incubations: Array[Egg] = []
 ## Living dragons. Each one uses a slot.
 var dragons: Array[Dragon] = []
+## Conceptions marked for the week the player will pass: [father ID, mother ID] each.
+## A mark ends when the week passes (vault/llm/Procriação.md).
+var conceptions: Array[Array] = []
 ## Records of the dead dragons: {"id", "name", "stats", "wins", "titles"}. A sold dragon does not
 ## enter (vault/llm/Progressão.md, Venda). The memorial has no effect on the game.
 var memorial: Array[Dictionary] = []
@@ -56,9 +59,12 @@ func new_entity_id() -> int:
 ## "shop_refreshed", "free_egg"}.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
-	# 1 and 2. Actions: every dragon rests, and a rest changes nothing yet.
+	# 1 and 2. Actions: a marked conception, else the dragon rests, and a rest changes nothing yet.
+	_do_conceptions()
 	# 3. Age:
 	_advance_ages(report)
+	# 4. Breeding:
+	report["ranch_eggs"] = _advance_gestations()
 	# 5. Incubation:
 	report["births"] = _advance_incubations()
 	# 6. World:
@@ -235,6 +241,39 @@ func rename(dragon_id: int, new_name: String) -> String:
 	return ""
 
 
+## Returns "" if this pair can conceive in this week, or the reason it cannot
+## (vault/llm/Procriação.md, Par and Idade). Relatives can breed.
+func breeding_block(father_id: int, mother_id: int) -> String:
+	var father := dragon_of(father_id)
+	var mother := dragon_of(mother_id)
+	if father == null or mother == null:
+		return "Os 2 pais precisam estar vivos no rancho."
+	if father.sex != Dragon.Sex.MALE or mother.sex != Dragon.Sex.FEMALE:
+		return "O par precisa de 1 macho (o pai) e 1 fêmea (a mãe)."
+	for parent: Dragon in [father, mother]:
+		if parent.age < rules.breeding_min_age:
+			return "%s tem %d semanas de vida; o mínimo é %d." % [parent.name, parent.age, rules.breeding_min_age]
+	return ""
+
+
+## Marks a conception of this pair for the week the player will pass. It uses the action of the
+## week of the 2 parents and costs nothing. Returns "" on success, or the reason for the refusal.
+func conceive(father_id: int, mother_id: int) -> String:
+	var block := breeding_block(father_id, mother_id)
+	if block != "":
+		return block
+	conceptions.append([father_id, mother_id])
+	return ""
+
+
+## The marked conception [father ID, mother ID] of this dragon in this week, or [].
+func conception_of(dragon_id: int) -> Array:
+	for pair: Array in conceptions:
+		if pair.has(dragon_id):
+			return pair
+	return []
+
+
 func dragon_of(dragon_id: int) -> Dragon:
 	for dragon in dragons:
 		if dragon.id == dragon_id:
@@ -264,6 +303,40 @@ func _advance_ages(report: Dictionary) -> void:
 	report["phase_changes"] = phase_changes
 	report["last_weeks"] = last_weeks
 	report["deaths"] = deaths
+
+
+## Each marked conception fixes the egg: its seed, its sex and copies of the parent genomes.
+## The marks end with the week.
+func _do_conceptions() -> void:
+	for pair: Array in conceptions:
+		var mother := dragon_of(pair[1])
+		var egg := Egg.from_ranch_parents(dragon_of(pair[0]).genome, mother.genome,
+			event_seed(game_seed, week, mother.id, "conception"))
+		egg.id = new_entity_id()
+		egg.price = rules.egg_price(egg.mean_parent_power())
+		mother.pregnancy = egg
+		mother.gestation_week = 1
+	conceptions.clear()
+
+
+## Moves each gestation and recovery 1 week. In the last week of the gestation, the egg goes to
+## the stored eggs and the recovery starts. Returns the IDs of the new eggs.
+func _advance_gestations() -> Array[int]:
+	var new_eggs: Array[int] = []
+	for mother in dragons:
+		if mother.recovery_weeks > 0:
+			mother.recovery_weeks -= 1
+		if mother.gestation_week == 0:
+			continue
+		if mother.gestation_week < rules.gestation_weeks:
+			mother.gestation_week += 1
+			continue
+		eggs.append(mother.pregnancy)
+		new_eggs.append(mother.pregnancy.id)
+		mother.pregnancy = null
+		mother.gestation_week = 0
+		mother.recovery_weeks = rules.recovery_weeks
+	return new_eggs
 
 
 ## The memorial record of a dead dragon, or {} if there is none.

@@ -47,6 +47,8 @@ func _initialize() -> void:
 		"test_advance_until_alert_stops_at_60_weeks",
 		"test_advance_until_alert_stops_when_the_ranch_is_empty",
 		"test_life_alerts_come_once_each_until_the_death",
+		"test_breeding_pair_needs_a_living_male_and_female_of_51_weeks",
+		"test_conception_gives_an_egg_in_the_9th_week",
 		"test_same_seed_and_commands_give_same_state",
 		"test_save_round_trip",
 		"test_invalid_save_is_detected",
@@ -1633,4 +1635,69 @@ func test_same_enchantment_seed_gives_same_gene() -> bool:
 			all_ok = false
 	check(all_ok, "the same seed gives the same gene")
 	check(genome.to_text() == "0f0i1a1d2c2h", "apply does not change the given genome")
+	return true
+
+
+# --- Breeding in the ranch, through the game (vault/llm/Procriação.md) ---
+
+## A game with a male and a female of 60 weeks, and no egg. Returns [game, father, mother].
+func game_with_pair(game_seed: int) -> Array:
+	var game := game_with_eggs(game_seed, 2)
+	hatch_first_egg(game)
+	hatch_first_egg(game)
+	var father: Dragon = game.dragons[0]
+	var mother: Dragon = game.dragons[1]
+	father.sex = Dragon.Sex.MALE
+	mother.sex = Dragon.Sex.FEMALE
+	father.age = 60
+	mother.age = 60
+	return [game, father, mother]
+
+
+func test_breeding_pair_needs_a_living_male_and_female_of_51_weeks() -> bool:
+	var pair := game_with_pair(31)
+	var game: Game = pair[0]
+	var father: Dragon = pair[1]
+	var mother: Dragon = pair[2]
+	check(game.breeding_block(father.id, mother.id) == "", "a male and a female of 60 weeks can breed")
+	check(game.breeding_block(mother.id, father.id) != "", "the first dragon must be the male")
+	mother.sex = Dragon.Sex.MALE
+	check(game.breeding_block(father.id, mother.id) != "", "2 males cannot breed")
+	mother.sex = Dragon.Sex.FEMALE
+	father.age = 50
+	check(game.breeding_block(father.id, mother.id) != "", "a father of 50 weeks cannot breed")
+	father.age = 51
+	mother.age = 50
+	check(game.breeding_block(father.id, mother.id) != "", "a mother of 50 weeks cannot breed")
+	mother.age = 51
+	check(game.breeding_block(father.id, mother.id) == "", "a pair of 51 weeks can breed")
+	father.age = 299
+	check(game.breeding_block(father.id, mother.id) == "", "the father has no last week")
+	check(game.breeding_block(999, mother.id) != "", "a dragon not in the ranch cannot breed")
+	return true
+
+
+func test_conception_gives_an_egg_in_the_9th_week() -> bool:
+	var pair := game_with_pair(32)
+	var game: Game = pair[0]
+	var father: Dragon = pair[1]
+	var mother: Dragon = pair[2]
+	var money := game.money
+	var conception_week := game.week
+	check(game.conceive(father.id, mother.id) == "", "the pair conceives in this week")
+	check(game.conception_of(father.id) == [father.id, mother.id] and game.conception_of(mother.id) == [father.id, mother.id],
+		"the conception is marked on the 2 parents")
+	for i in 8:
+		var report := game.advance_week()
+		check(report["ranch_eggs"].is_empty() and game.eggs.is_empty(), "no egg in week %d of the gestation" % (i + 1))
+	check(mother.gestation_week == 9, "the mother is in week 9 of the gestation")
+	var report := game.advance_week()
+	check(game.week == conception_week + 9, "9 weeks passed")
+	check(game.eggs.size() == 1 and report["ranch_eggs"] == [game.eggs[0].id], "the egg is stored in week 9")
+	var egg: Egg = game.eggs[0]
+	check(egg.origin == "ranch" and egg.genome != null, "the egg comes from the ranch and has its genome")
+	check(egg.father.to_text() == father.genome.to_text() and egg.mother.to_text() == mother.genome.to_text(),
+		"the egg has the genomes of the 2 parents")
+	check(mother.gestation_week == 0, "the gestation ends with the egg")
+	check(game.money == money, "the conception costs no money")
 	return true
