@@ -140,7 +140,9 @@ _Evitar_: jogo, confronto.
 **Campeonato (Real)**: competição de pontos corridos de cada reino, com 3 divisões de 8 dragões e 14 partidas por dragão na temporada. Ver [[Batalha]].
 _Evitar_: liga, torneio.
 
-**Divisão**: grupo de 8 dragões do Campeonato: A (a mais forte), B ou C. A divisão pertence ao dragão. Ver [[Batalha]].
+**Competidor**: um dos 8 participantes de uma divisão do Campeonato (C1 a C8): o jogador ou um dragão pré-gerado. Ver [[Batalha]].
+
+**Divisão**: grupo de 8 competidores do Campeonato: A (a mais forte), B ou C. A posição na divisão pertence ao competidor. Para o jogador, ela pertence ao jogador e não ao dragão: ele pode trocar de dragão entre as temporadas. Ver [[Batalha]].
 _Evitar_: nível, liga.
 
 **Reino**: Norte, Sul, Leste ou Oeste. Cada reino tem o seu Campeonato. O jogador é do Reino do Leste. Ver [[Batalha]].
