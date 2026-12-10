@@ -37,6 +37,17 @@ extends Resource
 ## Index = division: the rarity of the fictitious parents of the egg of the 1st.
 @export var winner_egg_rarities: Array[EggRarity] = []
 
+@export_group("Imperial")
+## The quarters of the Torneio Imperial, in order: [kingdom, place, kingdom, place] each (place 0 = 1st of A)
+## (vault/llm/Torneio Imperial.md, Chaves).
+@export var imperial_quarters: Array[PackedInt32Array] = []
+## Index = match: the week of the year of the 4 quarters, the 2 semifinals, the dispute of the 3rd and the final.
+@export var imperial_weeks: Array[int] = []
+## The money of the 1st, the 2nd and the 3rd.
+@export var imperial_prizes: PackedInt32Array = []
+## The rarity of the fictitious parents of the egg of the 1st.
+@export var imperial_winner_egg_rarity: EggRarity
+
 @export_group("Rivals")
 ## Rarity of the genome of a new Rival: the shop rarity.
 @export var rival_rarity: EggRarity

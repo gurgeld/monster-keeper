@@ -182,6 +182,9 @@ func _initialize() -> void:
 		"test_rival_plays_the_friendly_and_the_championship_in_the_same_week",
 		"test_sale_gives_the_bet_of_the_friendly_back",
 		"test_save_keeps_the_friendlies_and_the_friendly_report",
+		"test_imperial_of_year_1_has_the_2_rivals_of_a_with_most_vitality",
+		"test_imperial_bracket_follows_the_weeks_and_the_matches_of_the_note",
+		"test_imperial_draw_goes_to_more_vitality_then_the_seed",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3507,4 +3510,84 @@ func test_save_keeps_the_friendlies_and_the_friendly_report() -> bool:
 	var broken_report: Dictionary = parsed["data"]["report"].duplicate(true)
 	broken_report["friendlies"][0].erase("payout")
 	check(Game.report_error(broken_report) != "", "an Amistoso result with no payout is detected")
+	return true
+
+
+# --- Torneio Imperial (vault/llm/Torneio Imperial.md) ---
+
+## A game in week 5 of year 1 with 1 dragon of age 75 and these stats, 10000 money, and a world of
+## 4 kingdoms after 1 hidden season.
+func game_in_world(game_seed: int, stats: Array[int]) -> Game:
+	var game := game_with_fighter(game_seed, stats)
+	game.rules = game.rules.duplicate()
+	var rules: ChampionshipRules = game.rules.championship_rules.duplicate()
+	rules.hidden_seasons = 1
+	game.rules.championship_rules = rules
+	game.championship = Championship.new(game.rules, game.game_seed)
+	game.create_world()
+	game.money = 10000
+	return game
+
+
+func test_imperial_of_year_1_has_the_2_rivals_of_a_with_most_vitality() -> bool:
+	var game := game_in_world(600, all_stats(100))
+	var championship := game.championship
+	check(game.imperial.year == 1, "the new world has the Imperial of year 1")
+	var ok: bool = game.imperial.qualified.size() == 4
+	for kingdom in 4:
+		var by_vitality: Array = championship.divisions[kingdom][0].duplicate()
+		by_vitality.sort_custom(func(x: int, y: int) -> bool:
+			return FightRules.vitality(championship.rivals[x].duelist(75)) > FightRules.vitality(championship.rivals[y].duelist(75)))
+		ok = ok and game.imperial.qualified[kingdom] == by_vitality.slice(0, 2)
+	check(ok, "in year 1, the 1st and the 2nd of each kingdom are the Rivais of A with most Vitalidade (got %s)" % [game.imperial.qualified])
+	return true
+
+
+## An Imperial of year 1 in a world of 4 kingdoms whose 8 qualified Rivais have no gene and these
+## stats: strengths[kingdom] = [stat of the 1st, stat of the 2nd].
+func graded_imperial(strengths: Array) -> Imperial:
+	var game := game_in_world(601, all_stats(100))
+	var imperial := game.imperial
+	for kingdom in 4:
+		for place in 2:
+			var rival: Rival = game.championship.rivals[imperial.qualified[kingdom][place]]
+			rival.genome = Genome.parse("")
+			rival.stats.assign(all_stats(strengths[kingdom][place]))
+	return imperial
+
+
+func test_imperial_bracket_follows_the_weeks_and_the_matches_of_the_note() -> bool:
+	# Norte, Sul, Leste, Oeste.
+	var imperial := graded_imperial([[900, 100], [800, 200], [700, 300], [600, 400]])
+	var q: Array = imperial.qualified
+	var pairs := func(week: int) -> Array:
+		return imperial.play_week(week).map(func(bout: Dictionary) -> Array: return [bout["a"], bout["b"]])
+	check(imperial.play_week(2).is_empty(), "no match in week 2")
+	check(pairs.call(1) == [[q[0][0], q[2][1]], [q[1][0], q[3][1]]], "week 1: 1º Norte × 2º Leste, 1º Sul × 2º Oeste")
+	check(imperial.place_of(q[2][1]) == 4 and imperial.place_of(q[0][0]) == -1, "a loser of the quarters is out; the winner goes on")
+	check(pairs.call(4) == [[q[2][0], q[1][1]], [q[3][0], q[0][1]]], "week 4: 1º Leste × 2º Sul, 1º Oeste × 2º Norte")
+	check(pairs.call(7) == [[q[0][0], q[1][0]], [q[2][0], q[3][0]]], "week 7: the winners of Q1 × Q2 and of Q3 × Q4")
+	check(pairs.call(10) == [[q[1][0], q[3][0]], [q[0][0], q[2][0]]], "week 10: the dispute of the 3rd, then the final")
+	var places := [q[0][0], q[2][0], q[1][0], q[3][0]].map(func(id: int) -> int: return imperial.place_of(id))
+	check(places == [0, 1, 2, 3], "the 1st, the 2nd, the 3rd and the 4th (got %s)" % [places])
+	check(imperial.results.size() == 8 and imperial.play_week(10).is_empty(), "8 matches, each played once")
+	return true
+
+
+func test_imperial_draw_goes_to_more_vitality_then_the_seed() -> bool:
+	var imperial := graded_imperial([[500, 100], [800, 200], [700, 501], [600, 400]])
+	var bout: Dictionary = imperial.play_week(1)[0]
+	check(bout["result"] == FightRules.DRAW, "500 and 501 draw")
+	check(bout["winner"] == imperial.qualified[2][1], "in a draw, the dragon with more Vitalidade wins")
+	var winners := {}
+	for game_seed in range(610, 630):
+		var game := game_in_world(game_seed, all_stats(100))
+		for id: int in [game.imperial.qualified[0][0], game.imperial.qualified[2][1]]:
+			game.championship.rivals[id].genome = Genome.parse("")
+			game.championship.rivals[id].stats.assign(all_stats(500))
+		bout = game.imperial.play_week(1)[0]
+		check(bout["result"] == FightRules.DRAW, "equal Rivais draw")
+		winners[bout["winner"] == bout["a"]] = true
+		check(game_in_world(game_seed, all_stats(100)).imperial.qualified == game.imperial.qualified, "same seed, same world")
+	check(winners.size() == 2, "with the same Vitalidade, the seed decides: each side wins with some seed")
 	return true

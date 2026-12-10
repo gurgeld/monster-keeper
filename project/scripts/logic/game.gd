@@ -45,6 +45,8 @@ var conceptions: Array[Array] = []
 var memorial: Array[Dictionary] = []
 ## The Campeonato of the 4 kingdoms and its Rivais. Empty until create_world.
 var championship: Championship
+## The Torneio Imperial of this year, or of the next year after the end of the season (week 39).
+var imperial: Imperial
 ## The Amistosos of the week to play: {"dragon": ID, "rival": Rival ID, "bet": money paid}. The
 ## opponent is fixed at the confirmation. They run when the week passes (vault/llm/Amistoso.md).
 var friendlies: Array[Dictionary] = []
@@ -59,6 +61,7 @@ func _init(game_rules: GameRules, new_game_seed: int) -> void:
 	money = rules.starting_money
 	slots = rules.starting_slots
 	championship = Championship.new(rules, game_seed)
+	imperial = Imperial.new(championship)
 	_refresh_shop()
 
 
@@ -66,6 +69,7 @@ func _init(game_rules: GameRules, new_game_seed: int) -> void:
 ## (vault/llm/Rivais.md, Mundo inicial). Apart from _init, so a game from a save does not make it again.
 func create_world() -> void:
 	championship.create_world()
+	imperial = Imperial.of_year_1(championship)
 
 
 ## The seed of one roll. Each roll makes its own RandomNumberGenerator with it,

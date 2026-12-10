@@ -6,6 +6,7 @@
 [ext_resource type="Resource" path="res://data/rarities/championship_egg_a.tres" id="egg_a"]
 [ext_resource type="Resource" path="res://data/rarities/championship_egg_b.tres" id="egg_b"]
 [ext_resource type="Resource" path="res://data/rarities/championship_egg_c.tres" id="egg_c"]
+[ext_resource type="Resource" path="res://data/rarities/imperial_egg.tres" id="egg_imperial"]
 
 [resource]
 script = ExtResource("1")
@@ -26,6 +27,10 @@ entry_last_week = 12
 entry_fees = Array[int]([400, 150, 50])
 prizes = Array[PackedInt32Array]([PackedInt32Array(6000, 3000, 1500), PackedInt32Array(3000, 1500, 800), PackedInt32Array(1500, 750, 400)])
 winner_egg_rarities = Array[ExtResource("egg_rarity")]([ExtResource("egg_a"), ExtResource("egg_b"), ExtResource("egg_c")])
+imperial_quarters = Array[PackedInt32Array]([PackedInt32Array(0, 0, 2, 1), PackedInt32Array(1, 0, 3, 1), PackedInt32Array(2, 0, 1, 1), PackedInt32Array(3, 0, 0, 1)])
+imperial_weeks = Array[int]([1, 1, 4, 4, 7, 7, 10, 10])
+imperial_prizes = PackedInt32Array(10000, 5000, 2500)
+imperial_winner_egg_rarity = ExtResource("egg_imperial")
 rival_rarity = ExtResource("rarity_shop")
 entry_weeks_min = 20
 entry_weeks_max = 45
