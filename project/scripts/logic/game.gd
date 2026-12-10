@@ -328,6 +328,10 @@ func sell_dragon(dragon_id: int) -> String:
 	# The mark ends, and the egg of a pregnant mother is lost (vault/llm/Procriação.md).
 	conceptions.erase(conception_of(dragon_id))
 	_cancel_entries_of(dragon_id)
+	var friendly := friendly_of(dragon_id)
+	if not friendly.is_empty():
+		money += friendly["bet"]
+		friendlies.erase(friendly)
 	dragons.erase(dragon)
 	return ""
 
@@ -1076,6 +1080,7 @@ func to_dict() -> Dictionary:
 		"memorial": memorial.duplicate(true),
 		"conceptions": conceptions.duplicate(true),
 		"entries": entries.duplicate(true),
+		"friendlies": friendlies.duplicate(true),
 		"championship": championship.to_dict(),
 		"templates": templates.duplicate(true),
 	}
@@ -1110,6 +1115,10 @@ static func dict_error(data: Dictionary) -> String:
 	if not _is_list_of(data.get("entries", []), func(entry: Variant) -> bool:
 			return _has_whole_numbers(entry, ["week", "level", "dragon", "fee"])):
 		return "O campo \"entries\" não é uma lista de inscrições completas."
+	# A game dict with no "friendlies" (as the old saves of the migration tests) has no Amistoso.
+	if not _is_list_of(data.get("friendlies", []), func(friendly: Variant) -> bool:
+			return _has_whole_numbers(friendly, ["dragon", "rival", "bet"]) and friendly.get("walkover", false) is bool):
+		return "O campo \"friendlies\" não é uma lista de Amistosos completos."
 	if not _is_list_of(data.get("templates"), func(template: Variant) -> bool:
 			return template is Dictionary and template.get("name") is String and _is_routine_lists(template)):
 		return "O campo \"templates\" não é uma lista de modelos completos."
@@ -1190,6 +1199,10 @@ static func report_error(report: Dictionary) -> String:
 	# A report from before the tournament has no "tournaments".
 	if not _is_list_of(report.get("tournaments", []), _is_tournament_result):
 		return "O relatório não tem os resultados de torneio completos."
+	if not _is_list_of(report.get("friendlies", []), func(result: Variant) -> bool:
+			return _has_whole_numbers(result, ["dragon", "rival", "bet", "result", "payout"]) \
+				and result.get("walkover") is bool):
+		return "O relatório não tem os resultados de Amistoso completos."
 	if report.has("last_week") and not _is_whole_number(report["last_week"]):
 		return "O relatório não tem a última semana."
 	if report.has("stop") and not (report["stop"] is String and _is_whole_number(report.get("weeks"))
@@ -1256,6 +1269,11 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	for entry: Dictionary in data.get("entries", []):
 		game.entries.append({"week": int(entry["week"]), "level": int(entry["level"]), "dragon": int(entry["dragon"]),
 			"fee": int(entry["fee"])})
+	for friendly: Dictionary in data.get("friendlies", []):
+		game.friendlies.append({"dragon": int(friendly["dragon"]), "rival": int(friendly["rival"]),
+			"bet": int(friendly["bet"])})
+		if friendly.has("walkover"):
+			game.friendlies[-1]["walkover"] = friendly["walkover"]
 	for template: Dictionary in data["templates"]:
 		var routine := Routine.from_dict({"steps": template["steps"], "rules": template["rules"], "next_step": 0})
 		game.templates.append({"name": template["name"], "steps": routine.steps, "rules": routine.rules})

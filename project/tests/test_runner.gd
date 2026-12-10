@@ -192,6 +192,8 @@ func _initialize() -> void:
 		"test_refusal_turns_a_friendly_into_a_defeat_by_walkover",
 		"test_1_competition_per_dragon_per_week",
 		"test_rival_plays_the_friendly_and_the_championship_in_the_same_week",
+		"test_sale_gives_the_bet_of_the_friendly_back",
+		"test_save_keeps_the_friendlies_and_the_friendly_report",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3648,4 +3650,38 @@ func test_rival_plays_the_friendly_and_the_championship_in_the_same_week() -> bo
 	check(report["friendlies"].size() == 1 and report["friendlies"][0]["rival"] == rival, "the Rival plays the Amistoso")
 	check(game.championship.results.any(func(bout: Dictionary) -> bool:
 		return bout["week"] == 17 and (bout["a"] == rival or bout["b"] == rival)), "and its match of the Campeonato")
+	return true
+
+
+func test_sale_gives_the_bet_of_the_friendly_back() -> bool:
+	var pair := game_with_pair(529)
+	var game: Game = pair[0]
+	var dragon: Dragon = pair[1]
+	game.create_world()
+	game.money = 1000
+	game.enter_friendly(dragon.id, 300)
+	var price := game.dragon_sale_price(dragon)
+	check(game.sell_dragon(dragon.id) == "", "the dragon is sold")
+	check(game.money == 1000 + price and game.friendlies.is_empty(), "the bet comes back and the Amistoso goes away")
+	return true
+
+
+func test_save_keeps_the_friendlies_and_the_friendly_report() -> bool:
+	var played := play_friendly(530, 500, 300, 100)
+	var game: Game = played[0]
+	var report: Dictionary = played[1]
+	advance_to(game, 11)
+	game.enter_friendly(game.dragons[0].id, 50)
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, report)))
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with an Amistoso opens")
+	check(Game.report_error(parsed["data"]["report"]) == "", "the report with an Amistoso is valid")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.to_dict() == game.to_dict() and loaded.friendlies == game.friendlies, "the Amistoso of the week survives the save")
+	check(loaded.advance_week()["friendlies"] == game.advance_week()["friendlies"], "the loaded game plays the same Amistoso")
+	var broken: Dictionary = parsed["data"]["game"].duplicate(true)
+	broken["friendlies"][0].erase("bet")
+	check(Game.dict_error(broken) != "", "an Amistoso with no bet is detected")
+	var broken_report: Dictionary = parsed["data"]["report"].duplicate(true)
+	broken_report["friendlies"][0].erase("payout")
+	check(Game.report_error(broken_report) != "", "an Amistoso result with no payout is detected")
 	return true
