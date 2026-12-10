@@ -5,7 +5,7 @@ extends RefCounted
 
 enum Sex { MALE, FEMALE }
 ## A setting of the sheet, not an action (vault/llm/Atributos de estado.md, Fome).
-enum Diet { LOW, NORMAL, HIGH }
+enum Meal { POOR, NORMAL, RICH }
 ## Ranges of the state attributes (vault/llm/Atributos de estado.md).
 const MAX_FATIGUE := 100
 const MAX_TENSION := 100
@@ -32,9 +32,10 @@ var tension := 0
 var motivation := 0
 ## Positive = hungry, negative = well fed.
 var hunger := 0
-## Weeks of rest in a row. Any other action sets it to 0.
-var rests_in_a_row := 0
-var diet := Diet.NORMAL
+var meal := Meal.NORMAL
+## The history of the matches: opponent ID -> {"won": a win ever, "last": FightRules result of the
+## last match, seen from this dragon} (vault/llm/Atributos de estado.md, Motivação).
+var encounters := {}
 ## Index in GameRules.tournament_levels. Every dragon starts in the Regional (vault/llm/Progressão.md, Níveis).
 var level := 0
 var wins := 0
@@ -74,6 +75,17 @@ func vitality() -> float:
 	return FightRules.vitality(duelist())
 
 
+## The history of the matches against this opponent, or {} with no match yet.
+func encounter_with(opponent_id: int) -> Dictionary:
+	return encounters.get(opponent_id, {})
+
+
+## result is a FightRules result seen from this dragon.
+func record_encounter(opponent_id: int, result: int) -> void:
+	var won: bool = encounter_with(opponent_id).get("won", false)
+	encounters[opponent_id] = {"won": won or result == FightRules.X_WINS, "last": result}
+
+
 ## A copy of the dragon for the save. The genome goes as canonical text (vault/llm/Save.md).
 func to_dict() -> Dictionary:
 	return {
@@ -87,8 +99,9 @@ func to_dict() -> Dictionary:
 		"tension": tension,
 		"motivation": motivation,
 		"hunger": hunger,
-		"rests_in_a_row": rests_in_a_row,
-		"diet": diet,
+		"meal": meal,
+		"encounters": encounters.keys().map(func(opponent: int) -> Dictionary:
+			return {"opponent": opponent, "won": encounters[opponent]["won"], "last": encounters[opponent]["last"]}),
 		"routine": routine.to_dict(),
 		"level": level,
 		"wins": wins,
@@ -111,8 +124,9 @@ static func from_dict(data: Dictionary) -> Dragon:
 	dragon.tension = int(data["tension"])
 	dragon.motivation = int(data["motivation"])
 	dragon.hunger = int(data["hunger"])
-	dragon.rests_in_a_row = int(data["rests_in_a_row"])
-	dragon.diet = int(data["diet"]) as Diet
+	dragon.meal = int(data["meal"]) as Meal
+	for encounter: Dictionary in data["encounters"]:
+		dragon.encounters[int(encounter["opponent"])] = {"won": encounter["won"], "last": int(encounter["last"])}
 	dragon.routine = Routine.from_dict(data["routine"])
 	dragon.level = int(data["level"])
 	dragon.wins = int(data["wins"])

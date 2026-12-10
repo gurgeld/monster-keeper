@@ -22,8 +22,8 @@ const RESISTANCE_NAMES: Array[String] = ["Res. Golpe", "Res. Mordida", "Res. Fog
 var TRAINING_NAMES: Array[String] = _training_names()
 ## In the order of Routine.Attribute.
 const ATTRIBUTE_NAMES: Array[String] = ["Fadiga", "Tensão"]
-## In the order of Dragon.Diet.
-const DIET_NAMES: Array[String] = ["Pouca", "Normal", "Farta"]
+## In the order of Dragon.Meal.
+const MEAL_NAMES: Array[String] = ["Pobre", "Normal", "Rica"]
 const SEX_NAMES := {Dragon.Sex.MALE: "Macho", Dragon.Sex.FEMALE: "Fêmea"}
 
 const EXPORT_FILE_NAME := "monster-keeper-save.json"
@@ -52,6 +52,12 @@ var file_callback: JavaScriptObject
 func _ready() -> void:
 	var result := store.read()
 	if not result["found"]:
+		start_new_game()
+		return
+	# An old save does not open: the game starts a new game (spec #78). The store kept a copy.
+	if result["status"] == SaveFormat.Status.CANNOT_MIGRATE:
+		notice = "%s O jogo começou uma partida nova e guardou uma cópia do save antigo (%s)." % [result["error"],
+			SaveStore.PRE_MIGRATION_FILE % result["from_version"]]
 		start_new_game()
 		return
 	if result["status"] != SaveFormat.Status.OK:
@@ -127,8 +133,14 @@ func show_week() -> void:
 		for limit: Dictionary in last_report["limits"]:
 			add_label("%s chegou a %s %d." % [dragon_name(int(limit["dragon"])), ATTRIBUTE_NAMES[int(limit["attribute"])],
 				int(limit["value"])]).add_theme_color_override("font_color", Color.ORANGE)
-		for dragon_id: Variant in last_report["diet_falls"]:
-			add_label("Sem dinheiro para a dieta de %s: a dieta agora é Pouca." % dragon_name(int(dragon_id))) \
+		for limit: Dictionary in last_report["hunger_limits"]:
+			add_label("%s chegou a Fome %d. Com Fome 100, o dragão morre." % [dragon_name(int(limit["dragon"])),
+				int(limit["value"])]).add_theme_color_override("font_color", Color.ORANGE)
+		for dragon_id: Variant in last_report["refusals"]:
+			add_label("%s está com Motivação −100 e recusou a ação: descansou (uma partida da semana é derrota por W.O.)."
+				% dragon_name(int(dragon_id))).add_theme_color_override("font_color", Color.ORANGE)
+		for dragon_id: Variant in last_report["meal_falls"]:
+			add_label("Sem dinheiro para a refeição de %s: a refeição agora é Pobre." % dragon_name(int(dragon_id))) \
 				.add_theme_color_override("font_color", Color.ORANGE)
 		for result: Dictionary in last_report.get("tournaments", []):
 			add_tournament_card(result)
@@ -158,7 +170,9 @@ func show_week() -> void:
 		var row := HBoxContainer.new()
 		content.add_child(row)
 		var action := dragon.routine.action_for(dragon.fatigue, dragon.tension)
-		if game.entry_this_week(dragon.id):
+		if game.rules.state_rules.refuses_action(dragon.motivation):
+			action = Routine.REST
+		elif game.entry_this_week(dragon.id):
 			action = Game.TOURNAMENT
 		elif not game.conception_of(dragon.id).is_empty():
 			action = Game.CONCEPTION
@@ -494,14 +508,14 @@ func draw_sheet(dragon_id: int) -> void:
 	add_label("Estado", 22)
 	add_label("Fadiga %d — Tensão %d — Motivação %d — Fome %d" % [dragon.fatigue, dragon.tension,
 		dragon.motivation, dragon.hunger])
-	var diet_row := HBoxContainer.new()
-	content.add_child(diet_row)
-	add_label("Dieta:", 16, diet_row)
-	var diet_names: Array[String] = []
-	for diet in DIET_NAMES.size():
-		diet_names.append("%s (%d por semana)" % [DIET_NAMES[diet], game.rules.diet_costs[diet]])
-	add_options(diet_names, dragon.diet, diet_row).item_selected.connect(
-		func(index: int) -> void: on_set_diet(dragon_id, index))
+	var meal_row := HBoxContainer.new()
+	content.add_child(meal_row)
+	add_label("Refeição:", 16, meal_row)
+	var meal_names: Array[String] = []
+	for meal in MEAL_NAMES.size():
+		meal_names.append("%s (%d por semana)" % [MEAL_NAMES[meal], game.rules.state_rules.meal_costs[meal]])
+	add_options(meal_names, dragon.meal, meal_row).item_selected.connect(
+		func(index: int) -> void: on_set_meal(dragon_id, index))
 
 	add_routine_editor(dragon_id)
 
@@ -607,9 +621,9 @@ func on_save_routine(dragon_id: int) -> void:
 	draw_sheet(dragon_id)
 
 
-## The diet changes at once: it is a setting, not an action.
-func on_set_diet(dragon_id: int, diet: int) -> void:
-	refusal = game.set_diet(dragon_id, diet)
+## The meal changes at once: it is a setting, not an action.
+func on_set_meal(dragon_id: int, meal: int) -> void:
+	refusal = game.set_meal(dragon_id, meal)
 	if refusal == "":
 		save_now()
 	draw_sheet(dragon_id)
@@ -988,8 +1002,6 @@ func add_tournament_card(result: Dictionary) -> void:
 	if result["level_up"]:
 		add_label("%s subiu para o %s!" % [dragon, game.rules.tournament_levels[int(result["level"]) + 1].name], 16, box) \
 			.add_theme_color_override("font_color", Color.GOLD)
-	if int(result["motivation_change"]) != 0:
-		add_label("Motivação %+d." % int(result["motivation_change"]), 16, box)
 	add_label("Tabela", 20, box)
 	for i in result["table"].size():
 		var fighter := int(result["table"][i]["fighter"])

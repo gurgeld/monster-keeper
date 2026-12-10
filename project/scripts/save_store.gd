@@ -59,7 +59,9 @@ func read() -> Dictionary:
 			result["used_backup"] = true
 			main_text = backup_text
 
-	if result["status"] == SaveFormat.Status.OK and result["from_version"] < current_version:
+	# A save that cannot migrate is copied too: the game starts a new game over it (spec #78).
+	if result["status"] in [SaveFormat.Status.OK, SaveFormat.Status.CANNOT_MIGRATE] \
+			and result["from_version"] < current_version:
 		var copy := FileAccess.open(dir + PRE_MIGRATION_FILE % result["from_version"], FileAccess.WRITE)
 		if copy != null:
 			copy.store_string(main_text)
