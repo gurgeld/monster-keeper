@@ -76,6 +76,7 @@ func _initialize() -> void:
 		"test_invalid_routine_is_refused",
 		"test_routine_template_copies_list_and_rules_and_starts_at_step_1",
 		"test_routine_template_and_dragons_do_not_change_each_other",
+		"test_routine_templates_are_renamed_and_deleted_with_no_limit",
 		"test_new_routine_rule_is_rest_with_fatigue_80",
 		"test_hunger_walks_10_points_to_the_diet_target",
 		"test_diet_costs_money_every_week",
@@ -1750,6 +1751,21 @@ func test_routine_template_and_dragons_do_not_change_each_other() -> bool:
 		"editing the template after the copy does not change the dragon")
 	target.routine.rules[0]["threshold"] = 30
 	check(game.templates[0]["rules"][0]["threshold"] == 20, "editing the dragon after the copy does not change the template")
+	return true
+
+
+func test_routine_templates_are_renamed_and_deleted_with_no_limit() -> bool:
+	var game := game_with_dragon(90)
+	var dragon: Dragon = game.dragons[0]
+	for i in 20:
+		game.save_template(dragon.id, "Modelo %d" % i)
+	check(game.templates.size() == 20, "there is no limit of templates")
+	check(game.rename_template(3, " Descanso ") == "" and game.templates[3]["name"] == "Descanso", "the player renames a template")
+	check(game.rename_template(3, "") != "" and game.templates[3]["name"] == "Descanso", "an empty name is refused")
+	check(game.rename_template(20, "X") != "", "renaming an unknown template is refused")
+	check(game.delete_template(0) == "", "the player deletes a template")
+	check(game.templates.size() == 19 and game.templates[0]["name"] == "Modelo 1", "the deleted template leaves the list")
+	check(game.delete_template(19) != "" and game.delete_template(-1) != "", "deleting an unknown template is refused")
 	return true
 
 

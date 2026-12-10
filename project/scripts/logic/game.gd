@@ -427,6 +427,24 @@ func apply_template(index: int, dragon_id: int) -> String:
 	return ""
 
 
+## Returns "" on success, or the reason for the refusal.
+func rename_template(index: int, new_name: String) -> String:
+	if index < 0 or index >= templates.size():
+		return "Este modelo não existe."
+	if new_name.strip_edges() == "":
+		return "O nome não pode ficar vazio."
+	templates[index]["name"] = new_name.strip_edges()
+	return ""
+
+
+## The dragons keep their routines. Returns "" on success, or the reason for the refusal.
+func delete_template(index: int) -> String:
+	if index < 0 or index >= templates.size():
+		return "Este modelo não existe."
+	templates.remove_at(index)
+	return ""
+
+
 ## Changes the diet of a dragon (a Dragon.Diet). It costs no action. Returns "" on success, or the
 ## reason for the refusal.
 func set_diet(dragon_id: int, diet: int) -> String:
