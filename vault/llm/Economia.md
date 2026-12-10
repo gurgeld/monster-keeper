@@ -6,8 +6,10 @@ Decidido no mapa de design (ticket "Economia") e revisto com as chances reais de
 
 ## Fontes e saídas
 
-- **Fontes:** só prêmios de torneio e vendas. Não existe renda semanal.
-- **Saídas:** ovos da loja, vagas, taxas de inscrição e lançamento e estudo de palavras (ver [[Encantamento]]).
+- **Fontes:** prêmios do [[Campeonato]] e do [[Torneio Imperial]], apostas ganhas no [[Amistoso]] e vendas. Não existe renda semanal.
+- **Saídas:** ovos da loja, vagas, taxas de inscrição do Campeonato, apostas perdidas, refeições (ver [[Atributos de estado]]) e lançamento e estudo de palavras (ver [[Encantamento]]).
+
+*Mudança (changes-v3):* os torneios Regional, Nacional e Mundial saíram. O Regional grátis não existe mais: a Divisão C também cobra taxa. *Decisão do Daniel.* Um jogador sem dinheiro e com dragões tem a venda como fonte; sem dragão e sem ovo, ele recebe o ovo grátis. O jogo não trava.
 - **Sem manutenção:** o rancho não custa dinheiro por semana.
 
 **Por quê só estas fontes:** todo dinheiro vem de uma decisão do jogador, e o calendário fixo limita a renda. O Regional grátis garante uma fonte para quem não tem dinheiro.
@@ -32,7 +34,9 @@ Decidido no mapa de design (ticket "Economia") e revisto com as chances reais de
 
 **Por quê sem par garantido:** cada troca tem cerca de 60% de chance de trazer a raça certa com o outro sexo, e em duas trocas a chance é de cerca de 84%. Esperar custa semanas de vida do monstro, então a espera é uma decisão real.
 
-## Torneios
+## Torneios (design antigo, saiu)
+
+**Substituído (changes-v3):** as taxas e os prêmios estão em [[Campeonato]] e [[Torneio Imperial]]. A tabela abaixo é histórica.
 
 | Nível | Taxa de inscrição | Campeão | Vice |
 |---|---|---|---|
@@ -61,19 +65,18 @@ Decidido no mapa de design (ticket "Economia") e revisto com as chances reais de
 ## Venda
 
 - **Ovo guardado:** 20% do preço de loja, com o limite de 400 a 900 da fórmula. Assim, ele vale de 80 a 180. A regra é a mesma para toda origem, e o ovo de procriação usa as taxas dos pais.
-- **Monstro:** depende só do nível. Na fase velha, vale a metade.
+- **Dragão:** `preço = 2000 × Poder + 0,5 × Vitalidade`, arredondado para a dezena. Valores iniciais.
+  - Exemplos: um dragão da loja com 1 ano de treino (Poder ≈ 11%, Vitalidade ≈ 540) vale cerca de 490. Um dragão do ovo da Divisão A no auge (Poder ≈ 42%, Vitalidade ≈ 830) vale cerca de 1250.
+  - A Vitalidade já tem o fator de idade, então o dragão velho vale menos sem regra própria.
+  - O jogador não pode vender um dragão inscrito no Campeonato nem um dragão classificado para o Imperial (ver [[Campeonato]] e [[Torneio Imperial]]).
 
-| Nível do monstro | Preço de venda |
-|---|---|
-| Regional | 100 |
-| Nacional | 300 |
-| Mundial | 800 |
+*Mudança (changes-v3):* antes, o preço dependia só do nível, e na fase velha valia a metade. *Decisão do Daniel:* o preço vem da genética (potencial de gerar ovos melhores) e da Vitalidade (potencial de ganhar campeonatos).
 
 As regras que limitam a venda ficam em [[Progressão]], seção "Venda".
 
 **Por quê o ovo vale pouco:** o ovo do Mundial vale muito mais na linhagem do que na venda. No pior caso (1 macho e 5 fêmeas), a venda rende no máximo cerca de 75 por semana.
 
-**Por quê o monstro depende só do nível:** se stats e títulos contassem, treinar para vender viraria uma fonte de renda. Um monstro Mundial vale menos que 1 título Mundial. O jogador pode vender antes da morte, mas o monstro vendido não entra no memorial.
+**Risco aceito (treinar para vender):** antes, o preço dependia só do nível para que treinar para vender não virasse uma fonte de renda. Com a Vitalidade no preço, o risco volta. O peso 0,5 é pequeno: um ovo da loja (400 a 900) mais 1 ano de refeição normal (cerca de 260) custam mais que os cerca de 490 da venda. O protótipo deve medir isso. O dragão vendido não entra no memorial.
 
 ## Ovo grátis
 
@@ -84,6 +87,10 @@ As regras que limitam a venda ficam em [[Progressão]], seção "Venda".
 **Por quê:** o jogo não trava em nenhuma loja, mesmo quando o jogador tem algum dinheiro, mas não pode comprar. A regra que bloqueia a última venda impede o abuso (ver [[Progressão]]).
 
 ## Riscos a testar
+
+- **Renda apertada (changes-v3):** só 1 dragão do jogador joga o Campeonato por ano. Na [[Simulação do Campeonato]], um dragão da 1ª geração rende cerca de 4300 em prêmios em 4 temporadas, e a refeição normal custa cerca de 260 por dragão por ano. O protótipo deve medir se o jogador consegue pagar refeições, vagas e ovos.
+- **Amistoso sem risco (changes-v3):** ver [[Amistoso]], "Risco a testar".
+- **Os riscos abaixo vêm do modelo antigo dos torneios.** Os números deles não valem mais.
 
 - **Modelo de renda:** o modelo usa as chances medidas na batalha ([[Batalha]], seção "Torneio") e as fases de idade ([[Treino semanal]]). O monstro luta só no nível atual, só com raça predominante favorável ou espelho. Um monstro da 1ª geração rende cerca de 3400 líquidos na vida (de 1500 a 5500), e um da geração seguinte cerca de 5200. Mais da metade chega na fase velha, com títulos do Mundial. As taxas levam cerca de 40% do bruto, mas a inscrição ainda dá lucro. O modelo não inclui a venda de ovos de prêmio, a volta ao Regional para ganhar dinheiro nem o estudo de palavras. Protótipo na branch `prototype/battle-balance`.
 - **Dinheiro sobrando:** no modelo, o jogador acumula de 11 a 23 mil até a semana 312, porque depois da 6ª vaga sobram poucas saídas. O estudo de palavras custa 100, sem limite, o que dá de 110 a 230 estudos com esta sobra (ver [[Encantamento]]). Nada obriga o jogador a estudar, então o protótipo jogável deve medir se o dinheiro ainda sobra.

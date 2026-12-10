@@ -58,7 +58,7 @@ _Evitar_: nível (é do torneio), qualidade, tipo.
 
 **Ovo grátis**: ovo de qualidade baixa que o jogador recebe quando não tem monstro, não tem ovo e não pode comprar o ovo mais barato da loja. Ver [[Economia]].
 
-**Taxa de inscrição**: dinheiro que o jogador paga para inscrever um monstro no Nacional ou no Mundial. Ver [[Economia]].
+**Taxa de inscrição**: dinheiro que o jogador paga a cada temporada para inscrever um dragão no Campeonato. O valor depende da divisão. Ver [[Economia]].
 _Evitar_: "taxa" sozinha (é a taxa de ganho).
 
 **Procriação**: regra que cria o genoma de um ovo a partir do genoma do pai e da mãe. Vale para todo ovo, também com pais fictícios. Ver [[Procriação]].
@@ -111,17 +111,17 @@ _Evitar_: postura, tática.
 
 **Mutação**: bônus raro rolado no ovo, não herdado. Ver [[Mutação]].
 
-**Fadiga**: atributo de estado de 0 a 100%. Cansaço do dragão. Reduz o ganho do treino até −40%. Ver [[Treino semanal]].
+**Fadiga**: atributo de estado de 0 a 100%. Cansaço do dragão. Reduz o ganho do treino e, acima de 50, a Precisão e a Velocidade na luta. Ver [[Atributos de estado]].
 
-**Tensão**: atributo de estado de 0 a 100%. Reduz o ganho do treino até −50%. Substitui o antigo estresse. Ver [[Treino semanal]].
+**Tensão**: atributo de estado de 0 a 100%. Reduz o ganho do treino e, acima de 50, a Inteligência na luta. Substitui o antigo estresse. Ver [[Atributos de estado]].
 _Evitar_: estresse, nervosismo.
 
-**Motivação**: atributo de estado de −100% a +100%. Muda o ganho do treino de −33% a +33%. Ver [[Treino semanal]].
+**Motivação**: atributo de estado de −100% a +100%. Muda o ganho do treino de −33% a +33%. Em −100, o dragão recusa toda ação. Ver [[Atributos de estado]].
 
-**Fome**: atributo de estado de −100% a +100%. Positiva = com fome (o ganho do treino cai até −33%); negativa = bem alimentado (o ganho sobe até +33%). A [[Atributos de estado|dieta]] muda o valor. Ver [[Treino semanal]].
+**Fome**: atributo de estado de −100% a +100%. Positiva = com fome (o ganho do treino cai até −33%); negativa = bem alimentado (o ganho sobe até +33%). Em +100, o dragão morre. A refeição baixa o valor. Ver [[Atributos de estado]].
 
-**Dieta**: configuração de cada dragão (pouca, normal ou farta) que puxa a Fome para um alvo, com custo semanal. Não é uma ação da semana. Ver [[Atributos de estado]].
-_Evitar_: comida, ração, alimentação.
+**Refeição**: configuração de cada dragão (pobre, normal ou rica) que baixa a Fome toda semana, com custo semanal. Não é uma ação da semana. Substitui a antiga dieta. Ver [[Atributos de estado]].
+_Evitar_: dieta, comida, ração, alimentação.
 
 **Treino**: uma das 7 opções de treino da semana (Golpe, Mordida, Fogo, Geral, Velocidade, Precisão, Inteligência; nomes provisórios). Dá pontos a 2 ou mais stats. Ver [[Treino semanal]].
 
@@ -130,17 +130,35 @@ _Evitar_: fração, bônus de treino.
 
 **Fator geral**: número que junta o efeito dos 4 atributos de estado no ganho do treino. É igual para os 6 stats. Ver [[Treino semanal]].
 
-**Torneio**: evento de pontos corridos com 6 dragões. O jogador inscreve um dragão, que faz 5 lutas e pode ganhar prêmio. Ver [[Batalha]].
-_Evitar_: campeonato.
+**Competição**: o Campeonato, o Torneio ou o Amistoso. Um dragão do jogador joga no máximo 1 competição por semana. Ver [[Batalha]].
 
-**Edição**: uma ocorrência de um torneio no calendário, em uma semana fixa. Ver [[Batalha]].
+**Partida**: uma luta marcada no calendário de uma competição. A luta é o cálculo; a partida é o evento. Ver [[Batalha]].
+_Evitar_: jogo, confronto.
 
-**Tabela**: colocação dos 6 dragões de uma edição, por pontos (vitória 2, empate 1, derrota 0). Ver [[Batalha]].
+**Temporada**: 1 ano de competições. Ver [[Batalha]].
 
-**Título**: um torneio ganho por um dragão. Aparece no memorial e aumenta a Motivação. Ver [[Batalha]].
+**Campeonato (Real)**: competição de pontos corridos de cada reino, com 3 divisões de 8 dragões e 14 partidas por dragão na temporada. Ver [[Batalha]].
+_Evitar_: liga, torneio.
 
-**Nível**: categoria de um torneio: Regional, Nacional ou Mundial. Cada dragão tem o seu nível, e sobe ao ganhar um torneio do nível atual. Ver [[Progressão]].
-_Evitar_: liga, divisão.
+**Competidor**: um dos 8 participantes de uma divisão do Campeonato (C1 a C8): o jogador ou um Rival. Ver [[Batalha]].
+
+**Rival**: dragão do mundo, gerado pelo jogo, que compete nos campeonatos dos 4 reinos. Tem nome, genoma e stats, e não tem atributos de estado. Fica mais forte a cada temporada e se aposenta depois de algumas temporadas. Ver [[Batalha]].
+_Evitar_: NPC, pré-gerado, oponente (é o papel numa partida).
+
+**Divisão**: grupo de 8 competidores do Campeonato: A (a mais forte), B ou C. A posição na divisão pertence ao competidor. Para o jogador, ela pertence ao jogador e não ao dragão: ele pode trocar de dragão entre as temporadas. Ver [[Batalha]].
+_Evitar_: nível, liga.
+
+**Reino**: Norte, Sul, Leste ou Oeste. Cada reino tem o seu Campeonato. O jogador é do Reino do Leste. Ver [[Batalha]].
+
+**Torneio (Imperial)**: competição mata-mata entre os 2 primeiros da Divisão A de cada reino na temporada anterior. Ver [[Batalha]].
+_Evitar_: campeonato, copa.
+
+**Amistoso**: partida opcional, com aposta, contra o dragão mais parecido em Vitalidade e resistências. Ver [[Batalha]].
+
+**Prestígio**: pontos do jogador, de 0 a 1000. Sobe com vitórias e desce com derrotas em qualquer competição. Melhora os ovos da loja. Ver [[Progressão]].
+_Evitar_: fama, reputação.
+
+**Torneio (de pontos corridos)** *(design antigo, saiu)*: evento com 6 dragões, em edições Regional, Nacional e Mundial. O Campeonato, o Torneio Imperial e o Amistoso substituem este torneio. Também saíram **Edição**, **Tabela** (do torneio antigo), **Título** e **Nível** (Regional, Nacional, Mundial).
 
 **Tick** *(design antigo, a revisar)*: passo de tempo da batalha. A barra de cada monstro enche a cada tick, mais rápido com mais Velocidade. Ver [[Batalha]].
 _Evitar_: turno, rodada.
@@ -167,7 +185,13 @@ _Evitar_: elemento.
 
 **Tipo secundário**: tipo de dano da Cobertura. É a fraqueza da própria raça. Ver [[Raças]].
 
-**Semana**: unidade de tempo do jogo. Todos os monstros usam a mesma semana. Cada monstro tem uma ação por semana. Ver [[Treino semanal]].
+**Semana**: unidade mínima de tempo do jogo. Todos os monstros usam a mesma semana. Cada monstro tem uma ação por semana. Ver [[Treino semanal]].
+
+**Mês**: 4 semanas. Um ano tem 13 meses, contados com números. Ver [[Calendário]].
+
+**Estação**: 13 semanas: primavera, verão, outono ou inverno. A primavera começa na semana 1 do ano. Ver [[Calendário]].
+
+**Ano**: 52 semanas (4 estações, 13 meses). Ver [[Calendário]].
 
 **Fase (de idade)**: filhote (semanas 0 a 50), auge (51 a 100) ou velhice (101 a 300). É só um nome para um trecho do fator de idade. Não muda o treino. O auge é o início da procriação. Ver [[Vida do dragão]].
 _Evitar_: estágio, idade (para a fase), jovem, velho.

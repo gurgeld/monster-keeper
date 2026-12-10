@@ -28,11 +28,12 @@ Nenhum treino baixa um stat (não há Modificador negativo). As 3 resistências 
 Para cada um dos 6 stats treináveis:
 
 ```
-ganho(stat) = ROUND( 100 × FatorGeral × BônusGenético(stat) × Modificador(treino, stat) / ∛pontos(stat) )
+ganho(stat) = ROUND( 200 × FatorGeral × BônusGenético(stat) × Modificador(treino, stat) / ∛pontos(stat) )
 
 FatorGeral  = (1 − (0,4 × Fadiga + 0,5 × Tensão)) × (1 + Motivação / 3) × (1 − Fome / 3)
 ```
 
+- **Mudança (changes-v3):** o número no início da fórmula passou de 100 para 200. *Decisão do Daniel*, depois de testar o jogo. O Daniel atualiza a planilha.
 - **Retorno decrescente:** o ganho divide pela raiz cúbica dos pontos atuais **do próprio stat**. Um stat baixo sobe rápido, mesmo quando é o stat secundário do treino.
 - **Bônus genético:** o de cada stat (`1 + soma` das intensidades dos genes daquele stat). Ver [[Genoma]].
 - **Fator geral:** é igual para os 6 stats. Ele vem dos [[Atributos de estado]] do dragão.
@@ -40,7 +41,7 @@ FatorGeral  = (1 − (0,4 × Fadiga + 0,5 × Tensão)) × (1 + Motivação / 3) 
 - **Teto:** o stat para em 999. O excesso é perdido. O ovo começa com stats de 10 a 30 (ver [[Ovo]]), então a raiz cúbica nunca é zero.
 - **Sem equipamento e sem idade:** nada mais multiplica o ganho. A idade não muda o treino (ver [[Vida do dragão]]).
 
-**Exemplo** (treino Golpe, Fator geral 100%): Golpe 100 pontos com Bônus 130% → +28; Velocidade 50 pontos com Bônus 100% → +18; Inteligência 20 pontos com Bônus 110% → +13.
+**Exemplo** (treino Golpe, Fator geral 100%): Golpe 100 pontos com Bônus 130% → +56; Velocidade 50 pontos com Bônus 100% → +36; Inteligência 20 pontos com Bônus 110% → +27.
 
 ### Faixas dos atributos de estado
 
@@ -62,7 +63,7 @@ FatorGeral  = (1 − (0,4 × Fadiga + 0,5 × Tensão)) × (1 + Motivação / 3) 
 Decidido no mapa de design antigo (ticket "Rancho"). Mantido no redesign. Os limites são iniciais, para ajustar no balanceamento.
 
 - **Relógio único:** todos os dragões usam a mesma semana e envelhecem juntos.
-- **Cada dragão tem 1 ação por semana:** treinar, descansar, lutar em um torneio ou procriar. O descanso usa a semana inteira.
+- **Cada dragão tem 1 ação por semana:** treinar, descansar, jogar uma partida de competição ([[Campeonato]], [[Torneio Imperial]] ou [[Amistoso]]) ou procriar. O descanso usa a semana inteira.
 - **Cada clique passa 1 semana.** O jogo executa a rotina de todos os dragões.
 - Cada dragão tem uma **rotina** com 2 partes:
   - uma **lista** de até 8 passos, que se repete; cada passo é um treino ou um descanso;
@@ -77,6 +78,17 @@ Decidido no mapa de design antigo (ticket "Rancho"). Mantido no redesign. Os lim
 
 **Por quê rotina:** com 6 dragões durante muitas semanas, o jogador teria centenas de decisões.
 
+### Rotina salva
+
+Decidido na revisão das mudanças de dezembro de 2026 (`vault/human/changes-v3.md`, seção 1.2).
+
+- O jogador pode **salvar a rotina** de um dragão como um **modelo** com nome. O modelo tem a lista e as regras.
+- **Aplicar** um modelo a um dragão **copia** a lista e as regras. Depois, editar o modelo não muda os dragões, e editar a rotina de um dragão não muda o modelo.
+- Aplicar um modelo conta como mudar a lista: a lista recomeça do passo 1.
+- Não há limite de modelos. O jogador pode renomear e apagar um modelo.
+
+**Por quê cópia:** uma rotina ligada ao modelo mudaria vários dragões sem aviso.
+
 **Por quê 1 ação por dragão:** uma quantidade pequena de ações para dividir castiga quem tem mais dragões, porque a idade continua a contar.
 
 **Risco a testar:** o jogador pode encontrar uma rotina que serve para todos os dragões e deixar de pensar nos atributos de estado. O protótipo jogável deve testar isso.
@@ -88,6 +100,8 @@ Decidido no mapa de design antigo (ticket "Rancho"). Mantido no redesign. Os lim
 As partes abaixo vêm do design antigo (monstros, raças, 156 semanas). Elas dependem de decisões ainda abertas no mapa do redesign: "Atributos de estado", "Vida do dragão" e "Limpeza do vault". Não use como regra até essa revisão.
 
 ### Semana de torneio
+
+**Substituída (changes-v3):** a semana de partida do [[Campeonato]] substitui esta regra. Os efeitos da partida estão em [[Atributos de estado]].
 
 Decidido no mapa de design (ticket "Torneio e níveis"). Ver [[Batalha]], seção "Torneio".
 
@@ -108,6 +122,8 @@ Decidido no mapa de design (ticket "Procriação"). Ver [[Procriação]].
 - A gestação não usa ações. Durante a gestação, a mãe segue a rotina e pode lutar em torneios.
 
 ### Ordem dentro da semana
+
+**A rever (changes-v3):** a etapa 2 passa a ter as partidas do [[Campeonato]], do [[Torneio Imperial]] e do [[Amistoso]], com o [[Prestígio]]. A etapa 6 passa a ter o fim da temporada (semana 39) e o treino dos [[Rivais]] (semana 1). A refeição e a degradação natural ficam no fim da semana. O ticket de implementação fixa a ordem nova.
 
 Decidido na spec da versão 3 do [[Protótipo jogável]]. Quando o jogador passa a semana, o jogo faz estes passos, nesta ordem:
 

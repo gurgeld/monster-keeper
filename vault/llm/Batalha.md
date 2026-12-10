@@ -10,7 +10,8 @@ Fonte: planilha "Monster-keeper", abas [Batalha](https://docs.google.com/spreads
 
 - A luta é **1 contra 1** e é um **cálculo**, sem rounds. O mesmo par de dragões, com os mesmos stats e a mesma idade, dá sempre o mesmo resultado.
 - O jogador não escolhe nada. A tela mostra só o resultado: vencedor ou empate.
-- A luta usa só os **stats**, as **resistências** e a **idade**. Os [[Atributos de estado]] (Fadiga, Tensão, Motivação, Fome) não mudam a luta. A obediência saiu.
+- A luta usa os **stats**, as **resistências**, a **idade** e, só para o dragão do jogador, a **Fadiga** e a **Tensão**, que baixam alguns stats acima de 50 (ver [[Atributos de estado]], "Efeito na luta"). A Motivação e a Fome não mudam a luta. A obediência saiu.
+  *Mudança (changes-v3):* antes, nenhum atributo de estado mudava a luta. *Decisão do Daniel.*
 - Cada luta começa com a **Vitalidade cheia**. Não há ferimento nem cura entre lutas.
 
 ## Cálculo da luta
@@ -64,7 +65,9 @@ As fórmulas vêm da aba Batalha. X ataca Y; o cálculo de Y contra X é igual.
 
 **Ordem de grandeza** (não é regra): com os 6 stats iguais e o fator de idade 1, a Vitalidade é igual ao valor do ataque, e o Rounds2die fica perto de `16,8 / resistência`. Com resistência 100%, ≈17; com a resistência mínima (≈59%), ≈28. A escala dos stats quase não muda esta conta.
 
-## Torneio
+## Torneio (design antigo, saiu)
+
+**Substituído (changes-v3):** o [[Campeonato]], o [[Torneio Imperial]] e o [[Amistoso]] substituem este torneio. Os oponentes agora são [[Rivais]]. O texto abaixo é histórico.
 
 Decidido no ticket "Torneio: formato, oponentes, calendário e empate" do mapa do redesign. Os números são iniciais, para ajustar no balanceamento. Os níveis ficam em [[Progressão]]. Os valores de taxa, prêmio e raridade do ovo de prêmio ficam em [[Economia]].
 
