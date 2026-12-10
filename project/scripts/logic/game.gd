@@ -523,6 +523,8 @@ func enter_tournament(dragon_id: int, edition_week: int, level: int) -> String:
 	# The dragon has 1 action per week (vault/llm/Procriação.md).
 	if edition_week == week and not conception_of(dragon_id).is_empty():
 		return "Este dragão tem uma concepção marcada nesta semana."
+	if edition_week == week and not friendly_of(dragon_id).is_empty():
+		return "Este dragão joga um Amistoso nesta semana."
 	var fee := rules.tournament_levels[level].entry_fee
 	if money < fee:
 		return "Dinheiro insuficiente: a taxa é %d e você tem %d." % [fee, money]
@@ -689,6 +691,8 @@ func breeding_block(father_id: int, mother_id: int) -> String:
 			return "%s já tem uma concepção marcada nesta semana." % parent.name
 		if entry_this_week(parent.id):
 			return "%s está inscrito em um torneio nesta semana." % parent.name
+		if not friendly_of(parent.id).is_empty():
+			return "%s joga um Amistoso nesta semana." % parent.name
 	if mother.age + 1 > rules.mother_last_conception_week:
 		return "%s passou da semana %d de vida, a última concepção da mãe." % [mother.name,
 			rules.mother_last_conception_week]
@@ -766,6 +770,13 @@ func enter_friendly(dragon_id: int, bet: int) -> String:
 	var dragon := dragon_of(dragon_id)
 	if dragon == null:
 		return "Este dragão não está no rancho."
+	# 1 competition per dragon per week, and 1 action per week (vault/llm/Amistoso.md).
+	if not friendly_of(dragon_id).is_empty():
+		return "Este dragão já joga um Amistoso nesta semana."
+	if entry_this_week(dragon_id):
+		return "Este dragão está inscrito em um torneio nesta semana."
+	if not conception_of(dragon_id).is_empty():
+		return "Este dragão tem uma concepção marcada nesta semana."
 	if bet < 1 or bet > money:
 		return "A aposta vai de 1 até todo o seu dinheiro (%d)." % money
 	var opponent := friendly_opponent(dragon_id)
@@ -786,11 +797,16 @@ func friendly_of(dragon_id: int) -> Dictionary:
 
 ## Plays the Amistosos of the week. The dragon fights with the Fadiga and the Tensão of the start of
 ## the week; the Rival has no state attributes. A win pays double the bet, a draw gives it back. The
-## change of the Motivação goes in the account of the week. Returns one result per Amistoso:
+## change of the Motivação goes in the account of the week. A dragon that refuses loses by W.O.: no
+## fight, and the bet is lost. Returns one result per Amistoso:
 ## {"dragon", "rival", "bet", "result" (FightRules, seen from the dragon), "payout", "walkover"}.
 func _run_friendlies() -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
 	for friendly in friendlies:
+		if friendly.get("walkover", false):
+			results.append({"dragon": friendly["dragon"], "rival": friendly["rival"], "bet": friendly["bet"],
+				"result": FightRules.Y_WINS, "payout": 0, "walkover": true})
+			continue
 		var dragon := dragon_of(friendly["dragon"])
 		var player := dragon.duelist()
 		player.stats = rules.state_rules.fight_stats(player.stats, dragon.fatigue, dragon.tension)
@@ -864,7 +880,7 @@ func _hunger_limits_reached(start: Dictionary) -> Array[Dictionary]:
 
 
 ## A dragon with a Motivação of refusal rests by force: its conception mark of this week ends, and
-## its entry of this week is a defeat by W.O., with no fight and no fee back (vault/llm/Atributos de
+## its entry or Amistoso of this week is a defeat by W.O., with no fight and no fee or bet back (vault/llm/Atributos de
 ## estado.md, Motivação). Returns the IDs of the dragons that refuse.
 func _refuse_actions() -> Array[int]:
 	var refusals: Array[int] = []
@@ -876,6 +892,8 @@ func _refuse_actions() -> Array[int]:
 		for entry: Dictionary in entries.filter(func(entry: Dictionary) -> bool:
 				return entry["week"] == week and entry["dragon"] == dragon.id):
 			entries.erase(entry)
+		if not friendly_of(dragon.id).is_empty():
+			friendly_of(dragon.id)["walkover"] = true
 	return refusals
 
 
