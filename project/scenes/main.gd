@@ -18,8 +18,8 @@ const SCREENS := {
 const STAT_NAMES: Array[String] = ["Golpe", "Mordida", "Fogo", "Velocidade", "Precisão", "Inteligência"]
 ## In the order of the genome letters a, b, c.
 const RESISTANCE_NAMES: Array[String] = ["Res. Golpe", "Res. Mordida", "Res. Fogo"]
-## In the order of TrainingRules.Training.
-const TRAINING_NAMES: Array[String] = ["Golpe", "Mordida", "Fogo", "Geral", "Velocidade", "Precisão", "Inteligência"]
+## In the order of TrainingRules.Training: the name of the stat of each training, and "Geral".
+var TRAINING_NAMES: Array[String] = _training_names()
 ## In the order of Routine.Attribute.
 const ATTRIBUTE_NAMES: Array[String] = ["Fadiga", "Tensão"]
 ## In the order of Dragon.Diet.
@@ -582,6 +582,13 @@ func add_routine_editor(dragon_id: int) -> void:
 		draft_rules.append(game.rules.new_routine_rule())
 		draw_sheet(dragon_id))
 	add_button("Salvar rotina", func() -> void: on_save_routine(dragon_id))
+
+
+static func _training_names() -> Array[String]:
+	var names: Array[String] = []
+	for training: String in TrainingRules.Training.keys():
+		names.append(STAT_NAMES[TrainingRules.Stat[training]] if TrainingRules.Stat.has(training) else "Geral")
+	return names
 
 
 ## Option index of an action: the 7 trainings first, then rest.
