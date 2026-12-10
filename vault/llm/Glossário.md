@@ -140,7 +140,10 @@ _Evitar_: jogo, confronto.
 **Campeonato (Real)**: competição de pontos corridos de cada reino, com 3 divisões de 8 dragões e 14 partidas por dragão na temporada. Ver [[Batalha]].
 _Evitar_: liga, torneio.
 
-**Competidor**: um dos 8 participantes de uma divisão do Campeonato (C1 a C8): o jogador ou um dragão pré-gerado. Ver [[Batalha]].
+**Competidor**: um dos 8 participantes de uma divisão do Campeonato (C1 a C8): o jogador ou um Rival. Ver [[Batalha]].
+
+**Rival**: dragão do mundo, gerado pelo jogo, que compete nos campeonatos dos 4 reinos. Tem nome, genoma e stats, e não tem atributos de estado. Fica mais forte a cada temporada e se aposenta depois de algumas temporadas. Ver [[Batalha]].
+_Evitar_: NPC, pré-gerado, oponente (é o papel numa partida).
 
 **Divisão**: grupo de 8 competidores do Campeonato: A (a mais forte), B ou C. A posição na divisão pertence ao competidor. Para o jogador, ela pertence ao jogador e não ao dragão: ele pode trocar de dragão entre as temporadas. Ver [[Batalha]].
 _Evitar_: nível, liga.
