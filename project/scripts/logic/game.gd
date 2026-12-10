@@ -89,10 +89,12 @@ func new_entity_id() -> int:
 ## {"week", "actions": [{"dragon", "action", "gains"}], "limits": [{"dragon", "attribute", "value"}],
 ## "births", "phase_changes", "last_weeks", "deaths", "meal_falls", "refusals" (each a list of dragon IDs),
 ## "hunger_limits": [{"dragon", "value"}], "ranch_eggs" (egg IDs), "championship_matches" (see
-## _play_championship_week), "championship_end" (see _end_championship_season), "shop_refreshed", "free_egg"}.
+## _play_championship_week), "championship_end" (see _end_championship_season), "prestige_change",
+## "shop_refreshed", "free_egg"}.
 ## "limits" has each Fadiga or Tensão (a Routine.Attribute) that got to its alert value this week.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
+	var start_prestige := prestige
 	# 1. Decide each dragon's action, with the values of the start of the week: a refusal first
 	# (vault/llm/Atributos de estado.md, Motivação), then a match (vault/llm/Campeonato.md, A semana de
 	# partida), then a marked conception, then the routine. The conception does not move the routine.
@@ -133,6 +135,7 @@ func advance_week() -> Dictionary:
 	report["deaths"].append_array(_starve())
 	report["limits"] = _limits_reached(start)
 	report["hunger_limits"] = _hunger_limits_reached(start)
+	report["prestige_change"] = prestige - start_prestige
 	week += 1
 	if Calendar.date(week)["week_of_year"] == 1:
 		championship.start_season(Calendar.date(week)["year"])
@@ -178,6 +181,8 @@ static func _add_to_report(total: Dictionary, report: Dictionary) -> void:
 			total[key].append_array(report[key])
 		elif report[key] is bool:
 			total[key] = total[key] or report[key]
+		elif key == "prestige_change":
+			total[key] += report[key]
 
 
 ## The alerts after a week. Each alert: {"kind", "text"}. Computed now, never saved.
@@ -622,6 +627,8 @@ func _play_championship_week(week_of_year: int, refusals: Array, motivation_chan
 		var opponent: int = bout["b"] if bout["a"] == Championship.PLAYER else bout["a"]
 		var result: int = bout["result"] if bout["a"] == Championship.PLAYER else -bout["result"]
 		var walkover: bool = bout.get("walkover", false)
+		add_match_prestige("championship_" + rules.championship_rules.division_names[
+			championship.player_division()].to_lower(), result)
 		if not walkover:
 			motivation_changes[dragon.id] = motivation_changes.get(dragon.id, 0) \
 				+ rules.state_rules.match_motivation(result, dragon.encounter_with(opponent))
@@ -803,6 +810,7 @@ func _run_friendlies() -> Array[Dictionary]:
 		if friendly.get("walkover", false):
 			results.append({"dragon": friendly["dragon"], "rival": friendly["rival"], "bet": friendly["bet"],
 				"result": FightRules.Y_WINS, "payout": 0, "walkover": true})
+			add_match_prestige("friendly", FightRules.Y_WINS)
 			continue
 		var dragon := dragon_of(friendly["dragon"])
 		var player := dragon.duelist()
@@ -815,6 +823,7 @@ func _run_friendlies() -> Array[Dictionary]:
 		dragon.record_encounter(rival.id, result)
 		var payout: int = {FightRules.X_WINS: 2, FightRules.DRAW: 1, FightRules.Y_WINS: 0}[result] * friendly["bet"]
 		money += payout
+		add_match_prestige("friendly", result)
 		results.append({"dragon": dragon.id, "rival": rival.id, "bet": friendly["bet"], "result": result,
 			"payout": payout, "walkover": false})
 	friendlies.clear()

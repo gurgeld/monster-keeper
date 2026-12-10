@@ -184,6 +184,8 @@ func _initialize() -> void:
 		"test_save_keeps_the_friendlies_and_the_friendly_report",
 		"test_prestige_starts_at_0_and_a_match_adds_or_takes_the_value_of_the_competition",
 		"test_prestige_stays_between_0_and_1000",
+		"test_championship_match_changes_the_prestige_by_the_division",
+		"test_friendly_changes_the_prestige_by_3",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3543,4 +3545,37 @@ func test_prestige_stays_between_0_and_1000() -> bool:
 	check(game.prestige == 1000, "a win at 990 stops at 1000")
 	game.add_match_prestige("championship_c", FightRules.X_WINS)
 	check(game.prestige == 1000, "a win at 1000 stays at 1000")
+	return true
+
+
+func test_championship_match_changes_the_prestige_by_the_division() -> bool:
+	var game := game_in_championship(542, all_stats(999))
+	var dragon: Dragon = game.dragons[0]
+	game.enter_championship(dragon.id)
+	advance_to(game, 13)
+	game.prestige = 100
+	var report := game.advance_week()
+	check(report["championship_matches"][0]["result"] == FightRules.X_WINS, "the dragon wins the match in C")
+	check(game.prestige == 110 and report["prestige_change"] == 10, "a win in C adds 10 (got %d)" % game.prestige)
+	check(game.advance_week()["prestige_change"] == 0, "a week with no match does not change the prestige")
+	dragon.motivation = -100
+	report = game.advance_week()
+	check(report["championship_matches"][0]["walkover"], "the refusal is a defeat by W.O.")
+	check(game.prestige == 100 and report["prestige_change"] == -10, "a defeat by W.O. in C takes 10")
+	return true
+
+
+func test_friendly_changes_the_prestige_by_3() -> bool:
+	var played := play_friendly(520, 500, 300, 100)
+	check(played[0].prestige == 3 and played[1]["prestige_change"] == 3, "an Amistoso win adds 3")
+	played = play_friendly(521, 500, 500, 100)
+	check(played[0].prestige == 0 and played[1]["prestige_change"] == 0, "an Amistoso draw changes nothing")
+	var game := game_with_friendly_world(526, 999, [[["", 100]]], [])
+	advance_to(game, 9)
+	game.prestige = 50
+	game.enter_friendly(game.dragons[0].id, 10)
+	game.dragons[0].motivation = -100
+	var report := game.advance_week()
+	check(report["friendlies"][0]["walkover"] and game.prestige == 47 and report["prestige_change"] == -3,
+		"an Amistoso lost by W.O. takes 3")
 	return true
