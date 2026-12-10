@@ -120,7 +120,7 @@ func show_week() -> void:
 	clear_content()
 	add_label(Calendar.text(game.week), 28)
 	show_save_warnings()
-	add_label("Dinheiro: %d   Vagas: %d" % [game.money, game.slots])
+	add_label("Dinheiro: %d   Vagas: %d   Prestígio: %d" % [game.money, game.slots, game.prestige])
 
 	if not last_report.is_empty():
 		add_label("O que aconteceu", 22)
@@ -151,6 +151,9 @@ func show_week() -> void:
 			add_season_end_card(end)
 		for result: Dictionary in last_report["friendlies"]:
 			add_label(friendly_result_text(result))
+		var prestige_change := int(last_report.get("prestige_change", 0))
+		if prestige_change != 0:
+			add_label("Prestígio: %+d (agora %d)." % [prestige_change, game.prestige])
 		for dragon_id: Variant in last_report.get("deaths", []):
 			add_death_card(int(dragon_id))
 		var ranch_eggs: int = last_report.get("ranch_eggs", []).size()
