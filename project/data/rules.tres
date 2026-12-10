@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/logic/game_rules.gd" id="1"]
 [ext_resource type="Resource" path="res://data/rarities/shop.tres" id="rarity_shop"]
 [ext_resource type="Resource" path="res://data/rarities/free_egg.tres" id="rarity_free_egg"]
+[ext_resource type="Resource" path="res://data/rarities/shop_top_prestige.tres" id="rarity_shop_top"]
 [ext_resource type="Resource" path="res://data/training_rules.tres" id="training_rules"]
 [ext_resource type="Resource" path="res://data/enchantment_rules.tres" id="enchantment_rules"]
 [ext_resource type="Resource" path="res://data/fight_balance.tres" id="fight_balance"]
@@ -58,3 +59,4 @@ prestige_values = Dictionary[String, int]({
 "friendly": 3,
 "imperial": 80
 })
+top_shop_rarity = ExtResource("rarity_shop_top")

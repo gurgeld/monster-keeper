@@ -102,6 +102,19 @@ extends Resource
 ## Competition -> the prestige a win adds and a defeat takes: "friendly", "championship_" + the division
 ## name in lower case, "imperial".
 @export var prestige_values: Dictionary[String, int] = {}
+## The shop rarity at max_prestige. At prestige 0 it is shop_rarity; in between, a straight line.
+@export var top_shop_rarity: EggRarity
+
+
+## The rarity of the shop eggs at this prestige: each mean and deviation in a straight line from
+## shop_rarity (prestige 0) to top_shop_rarity (max_prestige) (vault/llm/Prestígio.md, Ovos da loja).
+func shop_rarity_at(prestige: int) -> EggRarity:
+	var weight := float(prestige) / max_prestige
+	var rarity := EggRarity.new()
+	for grade in shop_rarity.means.size():
+		rarity.means[grade] = lerpf(shop_rarity.means[grade], top_shop_rarity.means[grade], weight)
+		rarity.deviations[grade] = lerpf(shop_rarity.deviations[grade], top_shop_rarity.deviations[grade], weight)
+	return rarity
 
 
 ## mean_power goes from 0 (no gene) to 1 (27 genes).

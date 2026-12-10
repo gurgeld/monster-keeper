@@ -187,6 +187,8 @@ func _initialize() -> void:
 		"test_championship_match_changes_the_prestige_by_the_division",
 		"test_friendly_changes_the_prestige_by_3",
 		"test_save_keeps_the_prestige_and_its_change_in_the_report",
+		"test_shop_rarity_is_a_straight_line_from_prestige_0_to_1000",
+		"test_shop_refresh_uses_the_prestige_of_its_week",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3597,4 +3599,38 @@ func test_save_keeps_the_prestige_and_its_change_in_the_report() -> bool:
 	var broken_report: Dictionary = parsed["data"]["report"].duplicate(true)
 	broken_report["prestige_change"] = "3"
 	check(Game.report_error(broken_report) != "", "a change of prestige that is not a number is detected")
+	return true
+
+
+func rarity_values(rarity: EggRarity) -> Array:
+	return [Array(rarity.means), Array(rarity.deviations)]
+
+
+func test_shop_rarity_is_a_straight_line_from_prestige_0_to_1000() -> bool:
+	var rules := load_rules()
+	check(rarity_values(rules.shop_rarity_at(0)) == [[-1.5, -2.5, -20.0], [1.0, 1.0, 1.0]],
+		"prestige 0 is the shop of today (got %s)" % [rarity_values(rules.shop_rarity_at(0))])
+	check(rarity_values(rules.shop_rarity_at(500)) == [[-0.75, -1.75, -11.25], [1.0, 1.0, 1.0]],
+		"prestige 500 is the middle (got %s)" % [rarity_values(rules.shop_rarity_at(500))])
+	check(rarity_values(rules.shop_rarity_at(1000)) == [[0.0, -1.0, -2.5], [1.0, 1.0, 1.0]],
+		"prestige 1000 is the egg of the 1st of B (got %s)" % [rarity_values(rules.shop_rarity_at(1000))])
+	check(rarity_values(rules.shop_rarity) == [[-1.5, -2.5, -20.0], [1.0, 1.0, 1.0]], "the interpolation does not change the data")
+	check(rarity_values(rules.free_egg_rarity) != rarity_values(rules.shop_rarity_at(1000)), "the free egg has its own rarity")
+	return true
+
+
+func test_shop_refresh_uses_the_prestige_of_its_week() -> bool:
+	var grade_2 := [0, 0]
+	for game_seed in 40:
+		for top in 2:
+			var game := new_game(game_seed)
+			advance_to(game, 4)
+			game.prestige = 1000 * top
+			game.advance_week()
+			check(game.week == game.shop_refresh_week - 4, "the shop changed in week 4")
+			for egg: Egg in game.shop:
+				for parent: Genome in [egg.father, egg.mother]:
+					grade_2[top] += genes_of_grade(parent, 2)
+	check(grade_2[0] == 0, "with prestige 0 the shop has no gene of grade 2")
+	check(grade_2[1] > 0, "with prestige 1000 in the week of the change, the shop has genes of grade 2 (got %d)" % grade_2[1])
 	return true

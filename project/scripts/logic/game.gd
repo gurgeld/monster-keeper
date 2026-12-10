@@ -1037,11 +1037,12 @@ func _roll_egg(rarity: EggRarity, egg_seed: int, origin: String) -> Egg:
 	return egg
 
 
-## Replaces every egg in the shop. Each position has its own seed.
+## Replaces every egg in the shop, with the rarity of the prestige of now. Each position has its own seed.
 func _refresh_shop() -> void:
 	shop.clear()
+	var rarity := rules.shop_rarity_at(prestige)
 	for position in rules.shop_size:
-		shop.append(_roll_egg(rules.shop_rarity, event_seed(game_seed, week, position, "shop"), "shop"))
+		shop.append(_roll_egg(rarity, event_seed(game_seed, week, position, "shop"), "shop"))
 	shop_refresh_week = week + rules.shop_refresh_weeks
 
 
