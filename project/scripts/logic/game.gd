@@ -8,9 +8,6 @@ extends RefCounted
 const CONCEPTION := -2
 ## The action of a dragon with an entry this week (Routine.REST and TrainingRules.Training are the others).
 const TOURNAMENT := -3
-const OPPONENT_COUNT := 5
-## An opponent has the age factor 1, as any age in the Auge (vault/llm/Batalha.md, Oponentes).
-const OPPONENT_AGE := 75
 ## The fixed routine of an opponent: the 6 stat trainings in order, with no Geral.
 const OPPONENT_TRAININGS: Array[int] = [TrainingRules.Training.GOLPE, TrainingRules.Training.MORDIDA,
 	TrainingRules.Training.FOGO, TrainingRules.Training.VELOCIDADE, TrainingRules.Training.PRECISAO,
@@ -497,7 +494,7 @@ func _run_tournament(level: int, dragon: Dragon) -> Dictionary:
 	var edition_seed := event_seed(game_seed, week, level, "tournament_edition")
 	var duelists: Array[Duelist] = [dragon.duelist()]
 	var opponents: Array[Dictionary] = []
-	for i in OPPONENT_COUNT:
+	for i in rules.opponent_count:
 		var opponent := _opponent(level_data, event_seed(edition_seed, 0, i, "tournament_opponent"))
 		duelists.append(opponent.duelist())
 		opponents.append({"genome": opponent.genome.to_text(), "stats": opponent.stats})
@@ -548,7 +545,7 @@ func _run_tournament(level: int, dragon: Dragon) -> Dictionary:
 func _opponent(level_data: TournamentLevel, opponent_seed: int) -> Dragon:
 	var opponent := Dragon.new()
 	opponent.genome = EggGenerator.generate(level_data.opponent_rarity, event_seed(opponent_seed, 0, 0, "genome"))
-	opponent.age = OPPONENT_AGE
+	opponent.age = rules.opponent_age
 	var rng := RandomNumberGenerator.new()
 	rng.seed = event_seed(opponent_seed, 0, 0, "stats")
 	for stat in TrainingRules.Stat.size():

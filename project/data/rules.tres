@@ -57,4 +57,6 @@ advance_until_alert_weeks = 60
 calendar_weeks = 12
 fight_balance = ExtResource("fight_balance")
 motivation_step = 10
+opponent_count = 5
+opponent_age = 75
 tournament_levels = Array[ExtResource("4")]([ExtResource("level_regional"), ExtResource("level_nacional"), ExtResource("level_mundial")])

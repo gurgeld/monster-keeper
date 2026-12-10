@@ -97,6 +97,10 @@ extends Resource
 ## The Motivação of a champion goes up, and of the last place goes down, by
 ## ROUND(motivation_step × (1 + |Motivação| ÷ 100)) (vault/llm/Atributos de estado.md, Motivação).
 @export var motivation_step: int = 10
+## The opponents of the dragon of the player in a tournament of 6 (vault/llm/Batalha.md, Torneio).
+@export var opponent_count: int = 5
+## An opponent has the age factor 1, as any age in the Auge (vault/llm/Batalha.md, Oponentes).
+@export var opponent_age: int = 75
 ## Index = level of a dragon: Regional, Nacional, Mundial (vault/llm/Progressão.md, Níveis).
 @export var tournament_levels: Array[TournamentLevel] = []
 
