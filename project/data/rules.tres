@@ -57,3 +57,4 @@ opponent_count = 5
 opponent_age = 75
 tournament_levels = Array[ExtResource("4")]([ExtResource("level_regional"), ExtResource("level_nacional"), ExtResource("level_mundial")])
 championship_rules = ExtResource("championship_rules")
+friendly_weeks = Array[int]([1, 4, 9, 11, 14, 17, 19, 22, 24, 27, 30, 32, 35, 37, 40, 43, 45, 48, 50])

@@ -182,6 +182,9 @@ func _initialize() -> void:
 		"test_hunger_alert_at_80_and_death_at_100",
 		"test_save_from_before_the_changes_of_december_cannot_migrate",
 		"test_calendar_date_of_an_absolute_week",
+		"test_friendly_weeks_follow_the_note",
+		"test_friendly_opponent_is_the_east_rival_with_the_smallest_distance",
+		"test_friendly_opponent_tie_is_decided_by_the_seed",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3443,4 +3446,68 @@ func test_calendar_date_of_an_absolute_week() -> bool:
 		var date := Calendar.date(item[0])
 		check(date == item[1], "week %d gives %s (got %s)" % [item[0], item[1], date])
 	check(Calendar.text(62) == "Ano 2 · Mês 3 · Semana 10 · Primavera", "the text of week 62 (got %s)" % Calendar.text(62))
+	return true
+
+
+# --- Amistoso (vault/llm/Amistoso.md) ---
+
+## A game in week 5 with 1 dragon of age 75, a genome with no gene (every resistance 1) and these
+## 6 stats. In the world, the Reino do Leste has only the Rivais of east (a list of divisions) and the
+## Reino do Norte only the Rivais of north. Each Rival is [genome text, value of the 6 stats].
+func game_with_friendly_world(game_seed: int, dragon_stat: int, east: Array, north: Array) -> Game:
+	var game := game_with_fighter(game_seed, all_stats(dragon_stat))
+	game.dragons[0].genome = Genome.parse("")
+	var championship := game.championship
+	championship.divisions = []
+	for kingdom in 4:
+		var divisions := [[], [], []]
+		var lists: Array = east if kingdom == championship.rules.player_kingdom else (north if kingdom == 0 else [])
+		for division in lists.size():
+			for spec: Array in lists[division]:
+				var rival := championship.new_rival()
+				rival.genome = Genome.parse(spec[0])
+				rival.stats.assign(all_stats(spec[1]))
+				divisions[division].append(rival.id)
+		championship.divisions.append(divisions)
+	return game
+
+
+## The ID of the Rival at this place of the Leste.
+func east_rival(game: Game, division: int, index: int) -> int:
+	return game.championship.divisions[game.championship.rules.player_kingdom][division][index]
+
+
+func test_friendly_weeks_follow_the_note() -> bool:
+	var game := new_game(500)
+	var weeks: Array[int] = []
+	for week_of_year in range(1, 53):
+		game.week = 52 + week_of_year
+		if game.is_friendly_week():
+			weeks.append(week_of_year)
+	check(weeks == [1, 4, 9, 11, 14, 17, 19, 22, 24, 27, 30, 32, 35, 37, 40, 43, 45, 48, 50],
+		"the Amistoso weeks of each year (got %s)" % [weeks])
+	return true
+
+
+func test_friendly_opponent_is_the_east_rival_with_the_smallest_distance() -> bool:
+	# The dragon: Vitalidade 500, mean resistance 1. Distances: 400 → 0.2; 550 → 0.1;
+	# 500 with 2a2b2c (mean 1/1.4) → 0.286; 520 with 0a (mean (1/1.1 + 2)/3) → 0.04 + 0.030 = 0.070.
+	# The Rival of the Norte has distance 0, but it is not of the Leste.
+	var game := game_with_friendly_world(501, 500, [[["", 400], ["", 550], ["2a2b2c", 500]], [["0a", 520]]],
+		[[["", 500]]])
+	var opponent := game.friendly_opponent(game.dragons[0].id)
+	check(opponent != null and opponent.id == east_rival(game, 1, 0),
+		"the closest Rival of the Leste, in any division, is the opponent")
+	return true
+
+
+func test_friendly_opponent_tie_is_decided_by_the_seed() -> bool:
+	var chosen := {}
+	for game_seed in range(510, 530):
+		var game := game_with_friendly_world(game_seed, 500, [[["", 500], ["", 500], ["", 300]]], [])
+		var opponent := game.friendly_opponent(game.dragons[0].id).id
+		chosen[[east_rival(game, 0, 0), east_rival(game, 0, 1)].find(opponent)] = true
+		game.championship.divisions[game.championship.rules.player_kingdom][0].reverse()
+		check(game.friendly_opponent(game.dragons[0].id).id == opponent, "the order of the list does not decide the tie")
+	check(chosen.size() == 2 and not chosen.has(-1), "the seed picks each of the 2 Rivais at distance 0 (got %s)" % [chosen.keys()])
 	return true

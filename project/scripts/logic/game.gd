@@ -716,6 +716,47 @@ func dragon_of(dragon_id: int) -> Dragon:
 	return null
 
 
+## True when the week to play has an Amistoso (vault/llm/Amistoso.md).
+func is_friendly_week() -> bool:
+	return rules.friendly_weeks.has(Calendar.date(week)["week_of_year"])
+
+
+## The opponent of this dragon in an Amistoso of this week: the Rival of the Reino do Leste with the
+## smallest |V_R − V_J| ÷ V_J + |MR_R − MR_J| ÷ MR_J (V = Vitalidade, MR = mean of the 3
+## resistances). The seed decides a tie. null with no Rival.
+func friendly_opponent(dragon_id: int) -> Rival:
+	var dragon := dragon_of(dragon_id)
+	var kingdom := rules.championship_rules.player_kingdom
+	if dragon == null or championship.divisions.size() <= kingdom:
+		return null
+	var player := dragon.duelist()
+	var vitality := FightRules.vitality(player)
+	var resistance := _mean(player.resistances)
+	var tie_seed := event_seed(game_seed, week, dragon_id, "friendly_opponent")
+	var best: Rival = null
+	var best_distance := 0.0
+	var best_tie := 0
+	for ids: Array in championship.divisions[kingdom]:
+		for id: int in ids:
+			var rival: Rival = championship.rivals[id]
+			var duelist := rival.duelist(rules.championship_rules.rival_age)
+			var distance := absf(FightRules.vitality(duelist) - vitality) / vitality \
+				+ absf(_mean(duelist.resistances) - resistance) / resistance
+			var tie := event_seed(tie_seed, 0, id, "tie")
+			if best == null or distance < best_distance or (distance == best_distance and tie > best_tie):
+				best = rival
+				best_distance = distance
+				best_tie = tie
+	return best
+
+
+static func _mean(values: Array[float]) -> float:
+	var total := 0.0
+	for value in values:
+		total += value
+	return total / values.size()
+
+
 ## Runs the decided action of each dragon (in the order of dragons). The gain uses the values of
 ## the start of the week. Returns one entry per dragon: {"dragon", "action", "gains"}; a rest
 ## has 6 zero gains.
