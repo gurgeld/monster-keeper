@@ -109,7 +109,7 @@ func power_text(genome: Genome) -> String:
 
 func show_week() -> void:
 	clear_content()
-	add_label("Semana %d" % game.week, 28)
+	add_label(Calendar.text(game.week), 28)
 	show_save_warnings()
 	add_label("Dinheiro: %d   Vagas: %d" % [game.money, game.slots])
 

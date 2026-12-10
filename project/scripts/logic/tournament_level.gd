@@ -18,5 +18,3 @@ extends Resource
 @export var entry_fee: int = 0
 @export var champion_prize: int = 0
 @export var runner_up_prize: int = 0
-## Sale price of a dragon of this level (vault/llm/Economia.md, Venda).
-@export var dragon_sale_price: int = 100

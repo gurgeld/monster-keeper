@@ -275,15 +275,12 @@ func buy_slot() -> String:
 	return ""
 
 
-## The sale price depends only on the level, and the Velhice halves it (vault/llm/Economia.md, Venda).
+## The sale price comes from the Poder and the Vitalidade (vault/llm/Economia.md, Venda).
 func dragon_sale_price(dragon: Dragon) -> int:
-	var price := rules.tournament_levels[dragon.level].dragon_sale_price
-	if rules.phase_of(dragon.age) == rules.phase_last_weeks.size():
-		price = roundi(price * rules.old_dragon_sale_share)
-	return price
+	return rules.dragon_sale_price(dragon.power(), dragon.vitality())
 
 
-## Sells a living dragon for the price of its level. The dragon leaves the ranch
+## Sells a living dragon for its sale price. The dragon leaves the ranch
 ## (vault/llm/Progressão.md, Venda). Returns "" on success, or the reason for the refusal.
 func sell_dragon(dragon_id: int) -> String:
 	var dragon := dragon_of(dragon_id)
