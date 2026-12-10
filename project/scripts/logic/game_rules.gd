@@ -22,8 +22,12 @@ extends Resource
 @export var egg_max_price: int = 900
 ## A stored egg sells for this share of its shop price.
 @export var egg_sale_share: float = 0.2
-## In the Velhice, a dragon sells for this share of the price of its level (vault/llm/Economia.md, Venda).
-@export var old_dragon_sale_share: float = 0.5
+
+@export_group("Dragon sale")
+## Price = dragon_sale_power_weight × Poder + dragon_sale_vitality_weight × Vitalidade, rounded to
+## tens (vault/llm/Economia.md, Venda). The Vitalidade has the age factor, so an old dragon sells for less.
+@export var dragon_sale_power_weight: float = 2000.0
+@export var dragon_sale_vitality_weight: float = 0.5
 
 @export_group("Incubation and hatch")
 @export var incubation_weeks: int = 4
@@ -115,6 +119,11 @@ func egg_price(mean_power: float) -> int:
 
 func egg_sale_price(shop_price: int) -> int:
 	return roundi(shop_price * egg_sale_share)
+
+
+## power goes from 0 to 1 (Dragon.power()); vitality is Dragon.vitality().
+func dragon_sale_price(power: float, vitality: float) -> int:
+	return roundi((dragon_sale_power_weight * power + dragon_sale_vitality_weight * vitality) / 10.0) * 10
 
 
 ## The rule the routine editor adds with "+ Regra" (a new Dictionary each call).
