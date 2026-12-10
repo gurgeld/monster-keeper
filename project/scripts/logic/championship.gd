@@ -7,6 +7,8 @@ extends RefCounted
 const RIVAL_TRAININGS: Array[int] = [TrainingRules.Training.GOLPE, TrainingRules.Training.MORDIDA,
 	TrainingRules.Training.FOGO, TrainingRules.Training.VELOCIDADE, TrainingRules.Training.PRECISAO,
 	TrainingRules.Training.INTELIGENCIA]
+## The ID of the player in the divisions, the tables and the results. The IDs of the Rivais start at 1.
+const PLAYER := 0
 
 var game_rules: GameRules
 var rules: ChampionshipRules
@@ -23,8 +25,16 @@ var divisions: Array = []
 ## [kingdom][division] -> Rival IDs in the order of the labels: index 0 is C1.
 var tables: Array = []
 ## The matches of the season: {"week" (of the year), "kingdom", "division", "a", "b" (Rival IDs),
-## "result" (FightRules: 1 a wins, 0 draw, -1 b wins)}.
+## "result" (FightRules: 1 a wins, 0 draw, -1 b wins)}. A match of the player lost by W.O. also has
+## "walkover": true.
 var results: Array[Dictionary] = []
+## The Vitalidade of the dragon of the player in its last match: the tie break of the player.
+var player_vitality := 0.0
+## The season the player cannot enter, after the exclusion (2 last of C). 0 is none.
+var player_banned_season := 0
+## [division] -> IDs of the kingdom of the player in the order of the places of the season that ended.
+## The chain of vacancies uses it when the player loses the position (vault/llm/Campeonato.md).
+var previous_ranking: Array = []
 
 
 func _init(rules_of_game: GameRules, seed_of_game: int) -> void:
@@ -115,7 +125,8 @@ func start_season(new_year: int) -> void:
 		tables.append([])
 		for division in divisions[kingdom].size():
 			for id: int in divisions[kingdom][division]:
-				_train(rivals[id], rules.season_training_weeks)
+				if id != PLAYER:
+					_train(rivals[id], rules.season_training_weeks)
 			tables[kingdom].append(_labelled(divisions[kingdom][division],
 				Game.event_seed(game_seed, year, kingdom * rules.division_names.size() + division, "championship_labels")))
 	results.clear()
@@ -135,22 +146,85 @@ static func _labelled(ids: Array, labels_seed: int) -> Array[int]:
 	return order
 
 
-## The matches of this week of the year in every kingdom and division. Returns the new results.
-func play_week(week_of_year: int) -> Array[Dictionary]:
+## The matches of this week of the year in every kingdom and division. player is the dragon of the
+## player in its match, or null: then the player loses by W.O. Returns the new results.
+func play_week(week_of_year: int, player: Duelist = null) -> Array[Dictionary]:
 	var played: Array[Dictionary] = []
 	for pair: Array in rules.pairs_of_week(week_of_year):
 		for kingdom in tables.size():
 			for division in tables[kingdom].size():
 				var a: int = tables[kingdom][division][pair[0]]
 				var b: int = tables[kingdom][division][pair[1]]
-				played.append({"week": week_of_year, "kingdom": kingdom, "division": division, "a": a, "b": b,
-					"result": FightRules.fight(_duelist(a), _duelist(b), game_rules.fight_balance.draw_band)})
+				var bout := {"week": week_of_year, "kingdom": kingdom, "division": division, "a": a, "b": b}
+				if (a == PLAYER or b == PLAYER) and player == null:
+					bout["result"] = FightRules.Y_WINS if a == PLAYER else FightRules.X_WINS
+					bout["walkover"] = true
+				else:
+					bout["result"] = FightRules.fight(player if a == PLAYER else _duelist(a),
+						player if b == PLAYER else _duelist(b), game_rules.fight_balance.draw_band)
+				played.append(bout)
 	results.append_array(played)
 	return played
 
 
 func _duelist(id: int) -> Duelist:
 	return rivals[id].duelist(rules.rival_age)
+
+
+func _vitality(id: int) -> float:
+	return player_vitality if id == PLAYER else FightRules.vitality(_duelist(id))
+
+
+## The division of the player in the divisions (the next season after week 39), or -1 with no position.
+func player_division() -> int:
+	if divisions.size() <= rules.player_kingdom:
+		return -1
+	for division in divisions[rules.player_kingdom].size():
+		if divisions[rules.player_kingdom][division].has(PLAYER):
+			return division
+	return -1
+
+
+## True when the player has a label in the tables of the season.
+func player_in_tables() -> bool:
+	return tables.size() > rules.player_kingdom and tables[rules.player_kingdom].any(
+		func(ids: Array) -> bool: return ids.has(PLAYER))
+
+
+## The click that passes the last week of the window (vault/llm/Campeonato.md, A posição do jogador).
+## With an entry and no position, the player takes the label of the newest Rival of C, who leaves.
+## With a position and no entry, the player loses it: the chain of vacancies fills it.
+func close_entries(entered: bool) -> void:
+	var kingdom := rules.player_kingdom
+	if divisions.size() <= kingdom:
+		return
+	var division := player_division()
+	var last := rules.division_names.size() - 1
+	if entered and division == -1:
+		var newest: int = divisions[kingdom][last].max()
+		_replace(kingdom, last, newest, PLAYER)
+		rivals.erase(newest)
+	elif not entered and division != -1:
+		var vacancy := PLAYER
+		for below in range(division + 1, last + 1):
+			var candidates: Array = previous_ranking[below] if below < previous_ranking.size() else []
+			var index := candidates.find_custom(func(id: int) -> bool: return divisions[kingdom][below].has(id))
+			if index == -1:
+				break
+			_replace(kingdom, below - 1, vacancy, candidates[index])
+			vacancy = candidates[index]
+			division = below
+		var rival := new_rival()
+		_replace(kingdom, division, vacancy, rival.id)
+		_train(rival, rules.season_training_weeks)
+
+
+## Puts new_id in the place of old_id in the division and in its table (same label).
+func _replace(kingdom: int, division: int, old_id: int, new_id: int) -> void:
+	divisions[kingdom][division][divisions[kingdom][division].find(old_id)] = new_id
+	var table: Array = tables[kingdom][division]
+	if table.has(old_id):
+		table[table.find(old_id)] = new_id
 
 
 ## The table of a division in the order of the places: {"rival", "label" (0 = C1), "points", "wins",
@@ -160,7 +234,7 @@ func standings(kingdom: int, division: int) -> Array[Dictionary]:
 	var rows := {}
 	for label in ids.size():
 		rows[ids[label]] = {"rival": ids[label], "label": label, "points": 0, "wins": 0, "draws": 0, "losses": 0,
-			"vitality": FightRules.vitality(_duelist(ids[label])),
+			"vitality": _vitality(ids[label]),
 			"seed": Game.event_seed(game_seed, year, ids[label], "championship_tie_break")}
 	for bout: Dictionary in results:
 		if bout["kingdom"] != kingdom or bout["division"] != division:
@@ -193,8 +267,11 @@ func _add_result(row: Dictionary, result: int) -> void:
 
 
 ## After the matches of the last week: up and down, exclusion, retirement and the chain of
-## vacancies, then new Rivais in C (vault/llm/Campeonato.md, Fim da temporada).
-func end_season() -> void:
+## vacancies, then new Rivais in C (vault/llm/Campeonato.md, Fim da temporada). The player follows the
+## rules of a Rival, with no career. Returns the place of the player: {"division", "place" (0 = 1st)},
+## or {} when the player was not in the season.
+func end_season() -> Dictionary:
+	var player := {}
 	var size := rules.competitors_per_division
 	var up := rules.promoted_count
 	for kingdom in tables.size():
@@ -202,21 +279,29 @@ func end_season() -> void:
 		var ranked := []
 		for division in count:
 			ranked.append(standings(kingdom, division).map(func(row: Dictionary) -> int: return row["rival"]))
+			if ranked[division].has(PLAYER):
+				player = {"division": division, "place": ranked[division].find(PLAYER)}
+		if kingdom == rules.player_kingdom:
+			previous_ranking = ranked.duplicate(true)
 		var next := []
 		for division in count:
 			next.append([])
 		for division in count:
 			for place in size:
 				var id: int = ranked[division][place]
-				rivals[id].seasons += 1
+				if id != PLAYER:
+					rivals[id].seasons += 1
 				if division > 0 and place < up:
 					next[division - 1].append(id)
 				elif division < count - 1 and place >= size - up:
 					next[division + 1].append(id)
 				elif division < count - 1 or place < size - rules.excluded_count:
 					next[division].append(id)
+				elif id == PLAYER:
+					player_banned_season = year + 1
 		for division in count:
-			next[division] = next[division].filter(func(id: int) -> bool: return rivals[id].seasons < rivals[id].career)
+			next[division] = next[division].filter(func(id: int) -> bool:
+				return id == PLAYER or rivals[id].seasons < rivals[id].career)
 		# A vacancy takes the best placed of the division below that is still there, A first, then B.
 		for division in count - 1:
 			for id: int in ranked[division + 1]:
@@ -232,6 +317,7 @@ func end_season() -> void:
 				next[division].append(new_rival().id)
 		for division in count:
 			divisions[kingdom][division].assign(next[division])
+	return player
 
 
 ## A copy of the state for the save (vault/llm/Save.md).
@@ -240,18 +326,25 @@ func to_dict() -> Dictionary:
 	for rival: Rival in rivals.values():
 		rival_list.append(rival.to_dict())
 	return {"year": year, "next_rival_id": next_rival_id, "rivals": rival_list,
-		"divisions": divisions.duplicate(true), "tables": tables.duplicate(true), "results": results.duplicate(true)}
+		"divisions": divisions.duplicate(true), "tables": tables.duplicate(true), "results": results.duplicate(true),
+		"player_vitality": player_vitality, "player_banned_season": player_banned_season,
+		"previous_ranking": previous_ranking.duplicate(true)}
 
 
 ## Returns "" if from_dict can read data, or the reason it cannot.
 static func dict_error(data: Variant) -> String:
-	if not (data is Dictionary and Game._has_whole_numbers(data, ["year", "next_rival_id"])):
+	if not (data is Dictionary and Game._has_whole_numbers(data, ["year", "next_rival_id", "player_banned_season"])
+			and (data.get("player_vitality") is float or data.get("player_vitality") is int)):
 		return "O Campeonato não tem o ano ou o próximo ID de Rival."
 	if not Game._is_list_of(data.get("rivals"), _is_rival):
 		return "O Campeonato não tem uma lista de Rivais completos."
-	var ids := {}
+	var ids := {PLAYER: true}
 	for rival: Dictionary in data["rivals"]:
 		ids[int(rival["id"])] = true
+	# The ranking can have Rivais that left the world.
+	if not Game._is_list_of(data.get("previous_ranking"), func(ids: Variant) -> bool:
+			return Game._is_list_of(ids, Game._is_whole_number)):
+		return "A colocação da temporada anterior do Campeonato não é uma lista."
 	for key: String in ["divisions", "tables"]:
 		if not Game._is_list_of(data.get(key), func(kingdom: Variant) -> bool:
 				return Game._is_list_of(kingdom, func(division: Variant) -> bool:
@@ -262,7 +355,7 @@ static func dict_error(data: Variant) -> String:
 		return "Os resultados do Campeonato não são uma lista."
 	for bout: Variant in data["results"]:
 		if not (Game._has_whole_numbers(bout, ["week", "kingdom", "division", "a", "b", "result"])
-				and ids.has(int(bout["a"])) and ids.has(int(bout["b"]))):
+				and ids.has(int(bout["a"])) and ids.has(int(bout["b"])) and bout.get("walkover", true) is bool):
 			return "Os resultados do Campeonato estão incompletos."
 	return ""
 
@@ -282,9 +375,14 @@ static func from_dict(data: Dictionary, rules_of_game: GameRules, seed_of_game: 
 		championship.rivals[rival.id] = rival
 	championship.divisions = _int_ids(data["divisions"])
 	championship.tables = _int_ids(data["tables"])
+	championship.previous_ranking = _int_ids([data["previous_ranking"]])[0]
+	championship.player_vitality = float(data["player_vitality"])
+	championship.player_banned_season = int(data["player_banned_season"])
 	for bout: Dictionary in data["results"]:
 		championship.results.append({"week": int(bout["week"]), "kingdom": int(bout["kingdom"]),
 			"division": int(bout["division"]), "a": int(bout["a"]), "b": int(bout["b"]), "result": int(bout["result"])})
+		if bout.get("walkover", false):
+			championship.results[-1]["walkover"] = true
 	return championship
 
 

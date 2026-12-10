@@ -1,7 +1,11 @@
 [gd_resource type="Resource" script_class="ChampionshipRules" format=3]
 
 [ext_resource type="Script" path="res://scripts/logic/championship_rules.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/logic/egg_rarity.gd" id="egg_rarity"]
 [ext_resource type="Resource" path="res://data/rarities/shop.tres" id="rarity_shop"]
+[ext_resource type="Resource" path="res://data/rarities/championship_egg_a.tres" id="egg_a"]
+[ext_resource type="Resource" path="res://data/rarities/championship_egg_b.tres" id="egg_b"]
+[ext_resource type="Resource" path="res://data/rarities/championship_egg_c.tres" id="egg_c"]
 
 [resource]
 script = ExtResource("1")
@@ -17,6 +21,11 @@ win_points = 3
 draw_points = 1
 promoted_count = 2
 excluded_count = 2
+entry_first_week = 40
+entry_last_week = 12
+entry_fees = Array[int]([400, 150, 50])
+prizes = Array[PackedInt32Array]([PackedInt32Array(6000, 3000, 1500), PackedInt32Array(3000, 1500, 800), PackedInt32Array(1500, 750, 400)])
+winner_egg_rarities = Array[ExtResource("egg_rarity")]([ExtResource("egg_a"), ExtResource("egg_b"), ExtResource("egg_c")])
 rival_rarity = ExtResource("rarity_shop")
 entry_weeks_min = 20
 entry_weeks_max = 45

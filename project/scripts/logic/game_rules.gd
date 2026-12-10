@@ -85,16 +85,8 @@ extends Resource
 ## The most weeks of 1 click of "Avançar até um aviso".
 @export var advance_until_alert_weeks: int = 60
 
-@export_group("Tournament")
-## The Calendário shows the editions of this many weeks, from the week to play (vault/llm/Save.md).
-@export var calendar_weeks: int = 12
+@export_group("Fight")
 @export var fight_balance: FightBalance
-## The opponents of the dragon of the player in a tournament of 6 (vault/llm/Batalha.md, Torneio).
-@export var opponent_count: int = 5
-## An opponent has the age factor 1, as any age in the Auge (vault/llm/Batalha.md, Oponentes).
-@export var opponent_age: int = 75
-## Index = level of a dragon: Regional, Nacional, Mundial (vault/llm/Progressão.md, Níveis).
-@export var tournament_levels: Array[TournamentLevel] = []
 
 @export_group("Championship")
 ## The Campeonato Real and the Rivais (vault/llm/Campeonato.md, vault/llm/Rivais.md).

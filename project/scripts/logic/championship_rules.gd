@@ -25,6 +25,18 @@ extends Resource
 ## The last ones of C leave the Campeonato.
 @export var excluded_count: int = 2
 
+@export_group("Player")
+## The window of the entries: from this week of a year to this week of the next year (vault/llm/Campeonato.md,
+## Inscrição). In year 1 it starts in week 1.
+@export var entry_first_week: int = 40
+@export var entry_last_week: int = 12
+## Index = division: the fee of the entry, paid with the entry.
+@export var entry_fees: Array[int] = []
+## Index = division: the money of the 1st, the 2nd and the 3rd.
+@export var prizes: Array[PackedInt32Array] = []
+## Index = division: the rarity of the fictitious parents of the egg of the 1st.
+@export var winner_egg_rarities: Array[EggRarity] = []
+
 @export_group("Rivals")
 ## Rarity of the genome of a new Rival: the shop rarity.
 @export var rival_rarity: EggRarity

@@ -77,8 +77,8 @@ static func vitality(duelist: Duelist) -> float:
 
 
 ## Rounds2die of a duelist that takes no damage (average damage 0). A finite value, not INF, so
-## the result, the margin (at most 2) and the tie-break sort stay valid: the duelist wins against
-## any duelist that takes damage, and 2 such duelists draw with margin 0.
+## the result stays valid: the duelist wins against any duelist that takes damage, and 2 such
+## duelists draw.
 const NO_DAMAGE_ROUNDS := 1000000.0
 
 
@@ -104,10 +104,3 @@ static func result(r_x: float, r_y: float, draw_band: float) -> int:
 
 static func fight(x: Duelist, y: Duelist, draw_band: float) -> int:
 	return result(rounds_to_die(x, y), rounds_to_die(y, x), draw_band)
-
-
-## (R_X − R_Y) ÷ ((R_X + R_Y) / 2); 0 with equal values.
-static func margin(r_x: float, r_y: float) -> float:
-	if r_x == r_y:
-		return 0.0
-	return (r_x - r_y) / ((r_x + r_y) / 2.0)
