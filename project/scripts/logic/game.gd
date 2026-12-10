@@ -43,6 +43,9 @@ var conceptions: Array[Array] = []
 ## Records of the dead dragons: {"id", "name", "stats", "wins", "titles"}. A sold dragon does not
 ## enter (vault/llm/Progressão.md, Venda). The memorial has no effect on the game.
 var memorial: Array[Dictionary] = []
+## Saved routines: {"name", "steps", "rules"} each. A template is a copy: it is not linked to
+## any dragon (vault/llm/Treino semanal.md, Rotina salva). No limit.
+var templates: Array[Dictionary] = []
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -394,6 +397,33 @@ func set_routine(dragon_id: int, steps: Array[int], routine_rules: Array[Diction
 		routine.steps = steps.duplicate()
 		routine.next_step = 0
 	routine.rules = routine_rules.duplicate(true)
+	return ""
+
+
+## Saves the list and the rules of a dragon as a new template. Returns "" on success, or the
+## reason for the refusal.
+func save_template(dragon_id: int, template_name: String) -> String:
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	if template_name.strip_edges() == "":
+		return "O nome não pode ficar vazio."
+	templates.append({"name": template_name.strip_edges(), "steps": dragon.routine.steps.duplicate(),
+		"rules": dragon.routine.rules.duplicate(true)})
+	return ""
+
+
+## Copies the list and the rules of a template to a dragon. The list always starts again at step 1.
+## Returns "" on success, or the reason for the refusal.
+func apply_template(index: int, dragon_id: int) -> String:
+	if index < 0 or index >= templates.size():
+		return "Este modelo não existe."
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	dragon.routine.steps = templates[index]["steps"].duplicate()
+	dragon.routine.rules = templates[index]["rules"].duplicate(true)
+	dragon.routine.next_step = 0
 	return ""
 
 

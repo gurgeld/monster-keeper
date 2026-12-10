@@ -74,6 +74,8 @@ func _initialize() -> void:
 		"test_routine_rule_on_fatigue_decides_the_week",
 		"test_routine_list_starts_again_only_when_the_list_changes",
 		"test_invalid_routine_is_refused",
+		"test_routine_template_copies_list_and_rules_and_starts_at_step_1",
+		"test_routine_template_and_dragons_do_not_change_each_other",
 		"test_new_routine_rule_is_rest_with_fatigue_80",
 		"test_hunger_walks_10_points_to_the_diet_target",
 		"test_diet_costs_money_every_week",
@@ -1693,6 +1695,61 @@ func test_routine_list_starts_again_only_when_the_list_changes() -> bool:
 	check(actions_of(game.advance_week()) == [mordida], "new rules alone keep the step of the list")
 	game.set_routine(dragon.id, [GOLPE_TRAINING, mordida], new_rules)
 	check(actions_of(game.advance_week()) == [GOLPE_TRAINING], "a new list starts again at step 1")
+	return true
+
+
+func test_routine_template_copies_list_and_rules_and_starts_at_step_1() -> bool:
+	var game := game_with_eggs(88, 2)
+	hatch_first_egg(game)
+	var source: Dragon = hatch_first_egg(game)
+	var target: Dragon = game.dragons[0]
+	var mordida := TrainingRules.Training.MORDIDA
+	var steps: Array[int] = [GOLPE_TRAINING, mordida, Routine.REST]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 70, "action": Routine.REST}]
+	game.set_routine(source.id, steps, fatigue_rule)
+	check(game.save_template(source.id, "  Golpe e Mordida ") == "", "the player saves the routine of a dragon as a template")
+	check(game.templates.size() == 1 and game.templates[0]["name"] == "Golpe e Mordida", "the template has the name")
+	check(game.save_template(source.id, " ") != "", "a template with no name is refused")
+	check(game.save_template(999, "X") != "", "a template of a dragon not in the ranch is refused")
+	var target_steps: Array[int] = [Routine.REST, GOLPE_TRAINING]
+	game.set_routine(target.id, target_steps, [])
+	game.advance_week()
+	check(target.routine.next_step == 1, "the target is in the middle of its list")
+	check(game.apply_template(0, target.id) == "", "the player applies the template to another dragon")
+	check(target.routine.steps == [GOLPE_TRAINING, mordida, Routine.REST] and target.routine.rules == fatigue_rule,
+		"applying copies the list and the rules")
+	check(target.routine.next_step == 0, "applying starts the list again at step 1")
+	game.advance_week()
+	game.set_routine(source.id, steps, fatigue_rule)
+	source.routine.next_step = 2
+	check(game.apply_template(0, source.id) == "" and source.routine.next_step == 0,
+		"applying the same list also starts again at step 1")
+	check(game.apply_template(1, target.id) != "", "an unknown template is refused")
+	check(game.apply_template(0, 999) != "", "applying to a dragon not in the ranch is refused")
+	return true
+
+
+func test_routine_template_and_dragons_do_not_change_each_other() -> bool:
+	var game := game_with_eggs(89, 2)
+	hatch_first_egg(game)
+	var source: Dragon = hatch_first_egg(game)
+	var target: Dragon = game.dragons[0]
+	var steps: Array[int] = [GOLPE_TRAINING, Routine.REST]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 70, "action": Routine.REST}]
+	game.set_routine(source.id, steps, fatigue_rule)
+	game.save_template(source.id, "Base")
+	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 50, "action": Routine.REST}]
+	game.set_routine(source.id, [Routine.REST], tension_rule)
+	source.routine.rules[0]["threshold"] = 10
+	check(game.templates[0]["steps"] == [GOLPE_TRAINING, Routine.REST] and game.templates[0]["rules"] == fatigue_rule,
+		"editing the dragon after the save does not change the template")
+	game.apply_template(0, target.id)
+	game.templates[0]["steps"].append(GOLPE_TRAINING)
+	game.templates[0]["rules"][0]["threshold"] = 20
+	check(target.routine.steps == [GOLPE_TRAINING, Routine.REST] and target.routine.rules[0]["threshold"] == 70,
+		"editing the template after the copy does not change the dragon")
+	target.routine.rules[0]["threshold"] = 30
+	check(game.templates[0]["rules"][0]["threshold"] == 20, "editing the dragon after the copy does not change the template")
 	return true
 
 
