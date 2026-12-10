@@ -50,6 +50,7 @@ func _initialize() -> void:
 		"test_breeding_pair_needs_a_living_male_and_female_of_51_weeks",
 		"test_conception_gives_an_egg_in_the_9th_week",
 		"test_conception_is_the_action_of_the_week_of_the_2_parents",
+		"test_conception_resets_the_rest_count",
 		"test_mother_waits_3_weeks_after_the_egg_and_father_does_not_wait",
 		"test_1_conception_per_dragon_per_week",
 		"test_mother_last_conception_is_in_week_291_of_life",
@@ -73,6 +74,7 @@ func _initialize() -> void:
 		"test_routine_rule_on_fatigue_decides_the_week",
 		"test_routine_list_starts_again_only_when_the_list_changes",
 		"test_invalid_routine_is_refused",
+		"test_new_routine_rule_is_rest_with_fatigue_80",
 		"test_hunger_walks_10_points_to_the_diet_target",
 		"test_diet_costs_money_every_week",
 		"test_diet_falls_to_low_without_money",
@@ -98,6 +100,7 @@ func _initialize() -> void:
 		"test_rounds_to_die_follows_the_spreadsheet_and_the_order_of_size",
 		"test_fight_result_draws_inside_the_5_percent_band",
 		"test_fight_margin",
+		"test_fight_with_no_damage_stays_finite",
 		"test_tournament_plays_15_fights_and_gives_2_1_0_points",
 		"test_tournament_tie_break_1_head_to_head",
 		"test_tournament_tie_break_2_margin_sum",
@@ -1276,6 +1279,27 @@ func test_fight_margin() -> bool:
 	return true
 
 
+func test_fight_with_no_damage_stays_finite() -> bool:
+	var stats: Array[int] = [100, 100, 100, 100, 100, 100]
+	var normal := Duelist.new(stats, [1.0, 1.0, 1.0], 75)
+	var untouchable := Duelist.new(stats, [0.0, 0.0, 0.0], 75)
+	var r_untouchable := FightRules.rounds_to_die(untouchable, normal)
+	var r_normal := FightRules.rounds_to_die(normal, untouchable)
+	check(is_finite(r_untouchable) and r_untouchable == FightRules.NO_DAMAGE_ROUNDS,
+		"a dragon that takes no damage lasts NO_DAMAGE_ROUNDS, not INF (got %s)" % r_untouchable)
+	check(FightRules.fight(untouchable, normal, 0.05) == FightRules.X_WINS, "the dragon that takes no damage wins")
+	var margin := FightRules.margin(r_untouchable, r_normal)
+	check(is_finite(margin) and margin > 1.99 and margin <= 2.0, "the margin is finite and at most 2 (got %s)" % margin)
+	var r_both := FightRules.rounds_to_die(untouchable, untouchable)
+	check(FightRules.result(r_both, r_both, 0.05) == FightRules.DRAW and FightRules.margin(r_both, r_both) == 0.0,
+		"2 dragons that take no damage draw with margin 0")
+	var table := TournamentTable.play([untouchable, normal, normal, normal, normal, untouchable] as Array[Duelist], 1, 0.05)
+	check(table["ranking"][0] in [0, 5] and table["ranking"][1] in [0, 5], "the tie-break sort stays valid")
+	for total: float in table["margin_sums"]:
+		check(is_finite(total), "every margin sum is finite")
+	return true
+
+
 ## The 15 bouts of a table of 6. Every pair draws with 10 and 10, except the
 ## pairs in "changes" ("a-b": [r_a, r_b]).
 func make_bouts(changes: Dictionary) -> Array[Dictionary]:
@@ -1620,6 +1644,17 @@ func test_another_action_resets_the_rest_count() -> bool:
 		seen.append([dragon.fatigue, dragon.tension])
 	check(seen == [[70, 20], [50, 15], [65, 15], [55, 15]],
 		"a training between rests starts the count again (got %s)" % [seen])
+	return true
+
+
+func test_new_routine_rule_is_rest_with_fatigue_80() -> bool:
+	var rules := load(RULES_PATH) as GameRules
+	var rule := rules.new_routine_rule()
+	check(rule == {"attribute": Routine.Attribute.FATIGUE, "threshold": 80, "action": Routine.REST},
+		"a new rule is \"Fadiga 80 ou mais: descansar\" (got %s)" % rule)
+	check(Routine.error([Routine.REST] as Array[int], [rule] as Array[Dictionary], 8, 3) == "", "the new rule is valid")
+	rule["threshold"] = 50
+	check(rules.new_routine_rule()["threshold"] == 80, "each call gives a new rule")
 	return true
 
 
@@ -2555,6 +2590,22 @@ func test_conception_is_the_action_of_the_week_of_the_2_parents() -> bool:
 	check(father.stats == stats and father.fatigue == 20, "the conception gives no gain and costs no Fadiga")
 	check(a[0].money == b[0].money, "the conception costs no money")
 	check(father.routine.next_step == 0 and b[1].routine.next_step == 1, "the conception does not move the routine")
+	return true
+
+
+func test_conception_resets_the_rest_count() -> bool:
+	var pair: Array = game_with_pair(43)
+	var game: Game = pair[0]
+	var father: Dragon = pair[1]
+	father.rests_in_a_row = 2
+	father.fatigue = 50
+	father.tension = 30
+	game.conceive(father.id, pair[2].id)
+	game.advance_week()
+	check(father.rests_in_a_row == 0, "the conception is another action: the count of rests goes to 0")
+	check(father.fatigue == 50 and father.tension == 30, "the conception does not change Fadiga or Tensão")
+	game.advance_week()
+	check(father.fatigue == 40, "the next rest is the 1st in a row: Fadiga −10 (got %d)" % father.fatigue)
 	return true
 
 

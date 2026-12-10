@@ -76,9 +76,18 @@ static func vitality(duelist: Duelist) -> float:
 	return total / 6.0 * age_factor(duelist.age_weeks)
 
 
+## Rounds2die of a duelist that takes no damage (average damage 0). A finite value, not INF, so
+## the result, the margin (at most 2) and the tie-break sort stay valid: the duelist wins against
+## any duelist that takes damage, and 2 such duelists draw with margin 0.
+const NO_DAMAGE_ROUNDS := 1000000.0
+
+
 ## Rounds the duelist lasts: its Vitality ÷ the average damage of the opponent.
 static func rounds_to_die(duelist: Duelist, opponent: Duelist) -> float:
-	return vitality(duelist) / average_damage(opponent, duelist)
+	var damage := average_damage(opponent, duelist)
+	if damage <= 0.0:
+		return NO_DAMAGE_ROUNDS
+	return vitality(duelist) / damage
 
 
 
