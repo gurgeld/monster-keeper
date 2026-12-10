@@ -1,104 +1,97 @@
 # Atributos de estado
 
-Variáveis que mudam durante a vida do dragão e afetam o ganho do treino. Não são [[Stats]]. Parte de [[Visão geral]].
+Variáveis que mudam durante a vida do dragão e afetam o ganho do treino e a luta. Não são [[Stats]]. Parte de [[Visão geral]].
 
-Decidido no mapa do redesign (ticket "Atributos de estado: como Fadiga, Tensão, Motivação e Fome mudam"). Os números são iniciais, para ajustar no balanceamento.
+Decidido no mapa do redesign (ticket "Atributos de estado: como Fadiga, Tensão, Motivação e Fome mudam") e refeito na revisão das mudanças de dezembro de 2026 (`vault/human/changes-v3.md`, seção 2.3). Os números são iniciais, para ajustar no balanceamento.
 
-**Mudança (redesign com dragões):** antes havia Fadiga, Estresse e Obediência, e os aspectos de [[Personalidade]] mudavam as regras. Agora há 4 atributos: Fadiga, Tensão, Motivação e Fome. A Tensão substitui o Estresse. A Obediência saiu com a decisão de que a luta não usa os atributos de estado (ver [[Batalha]]). Os aspectos saíram do jogo.
+**Mudança (redesign com dragões):** antes havia Fadiga, Estresse e Obediência, e os aspectos de [[Personalidade]] mudavam as regras. Agora há 4 atributos: Fadiga, Tensão, Motivação e Fome. A Tensão substitui o Estresse. A Obediência saiu. Os aspectos saíram do jogo.
+
+**Mudança (changes-v3), decisão do Daniel:** saíram a tabela de descanso seguido, a regra "Tensão +5 com Fadiga alta", a fórmula de Motivação por título e a dieta. Entraram uma degradação natural por semana, a refeição, o efeito na luta e 2 consequências nos extremos: a morte por fome e a recusa por Motivação. Antes, nos extremos nada acontecia.
 
 ## Resumo
 
-| Atributo | Faixa | O que muda o valor | Efeito |
-|---|---|---|---|
-| Fadiga | 0 a 100 | treino, torneio, descanso | ganho do treino de 0 até −40% |
-| Tensão | 0 a 100 | treino ou torneio com Fadiga alta, descanso longo | ganho do treino de 0 até −50% |
-| Motivação | −100 a +100 | título e último lugar em torneio | ganho do treino de −33% até +33% |
-| Fome | −100 a +100 | dieta | ganho do treino de +33% até −33% |
-
-A fórmula do efeito está em [[Treino semanal]], seção "Ganho do treino".
-
-- Os 4 valores são **inteiros**. O jogo prende cada valor na faixa dele.
-- No nascimento, os 4 valores são **0**. O dragão não herda nada dos pais.
-- **Nos extremos, nada acontece**: não há doença, fuga nem recusa de treino. O castigo é só o efeito no ganho do treino. Com Fadiga e Tensão em 100, o ganho cai para 10%.
-
-**Por quê nada nos extremos:** o efeito no treino já castiga o excesso. A doença pode voltar como uma decisão nova, se o [[Protótipo jogável]] mostrar que o jogador ignora a Fadiga. Esta decisão tira do redesign o pilar antigo "excesso sem descanso gera doença, estresse e frustração".
-
-## Descanso seguido
-
-O descanso tira mais Fadiga e Tensão quando o dragão descansa várias semanas **seguidas**. O jogo conta as semanas seguidas de descanso. Qualquer outra ação zera a contagem.
-
-| Semana seguida de descanso | 1ª | 2ª | 3ª | 4ª e depois |
+| Atributo | Faixa | Degradação natural por semana | Efeito no treino | Efeito na luta |
 |---|---|---|---|---|
-| Fadiga | −10 | −20 | −30 | −30 |
-| Tensão | 0 | −5 | −10 | −10 |
+| Fadiga | 0 a 100 | −19 | de 0 até −40% | acima de 50: Precisão e Velocidade até −20% |
+| Tensão | 0 a 100 | −8 | de 0 até −50% | acima de 50: Inteligência até −30% |
+| Motivação | −100 a +100 | 4 em direção a 0 | de −33% até +33% | nenhum; em −100, recusa toda ação |
+| Fome | −100 a +100 | +5 | de +33% até −33% | nenhum; em +100, o dragão morre |
 
-**Por quê:** um descanso curto quase não alivia. O jogador precisa planejar descansos longos.
+A fórmula do efeito no treino está em [[Treino semanal]], seção "Ganho do treino". Ela não mudou.
 
-## Fadiga
+- Os 4 valores são **inteiros**.
+- No nascimento, os 4 valores são **0**. O dragão não herda nada dos pais.
+- Os [[Rivais]] não têm atributos de estado.
 
-O cansaço desta semana. Ela sobe e desce rápido.
+## A conta da semana
 
-- **Treino:** +15.
-- **Torneio:** +15, uma vez por torneio, no fim do torneio.
-- **Procriação:** 0.
-- **Descanso:** ver "Descanso seguido".
+```
+novo valor = valor + efeito da ação + efeito da refeição (só a Fome) + degradação natural
+```
 
-Exemplo de descanso a partir de 100: 100 → 90 → 70 → 40 → 10 → 0.
+- O jogo soma tudo e **só depois** prende o valor na faixa. Exemplo: um treino com Fadiga 0 dá 0 + 26 − 19 = 7.
+- **Descansar é não fazer nada:** o descanso não tem efeito próprio. Só a degradação natural muda os valores.
+- O ganho do treino e a luta usam os valores do **início da semana**.
+- A concepção não muda nenhum atributo. Só a degradação natural e a refeição mudam os valores nessa semana.
 
-## Tensão
+**Por quê:** *decisão do Daniel.* Assim o descanso fica simples e previsível.
 
-A pressão acumulada. Ela sobe e desce devagar.
+## Efeito de cada ação
 
-- **Treino ou torneio com Fadiga de 61 ou mais** antes da ação: +5.
-- As lutas não mudam a Tensão. A Motivação faz esse papel.
-- **Descanso:** ver "Descanso seguido". Um só descanso não baixa a Tensão.
+| Ação | Fadiga | Tensão | Fome | Motivação |
+|---|---|---|---|---|
+| Treino | +26 | +10 | +5 | 0 |
+| Partida de competição ([[Campeonato]], [[Torneio Imperial]], [[Amistoso]]) | +30 | +12 | +7 | ver "Motivação" |
+| Descanso ou concepção | 0 | 0 | 0 | 0 |
 
-**Consequência esperada:** se o jogador alterna 1 treino e 1 descanso, a Fadiga sobe +5 a cada 2 semanas. Depois de cerca de 24 semanas, ela passa de 60. A partir daí, a Tensão sobe e não desce. Só 2 ou mais descansos seguidos baixam a Tensão. É a pressão que obriga o jogador a dar descansos longos.
+**Consequência:** com refeição normal, um treino por semana sobe a Fadiga em 7 e a Tensão em 2. Um descanso baixa a Fadiga em 19 e a Tensão em 8.
+
+## Efeito na luta
+
+O jogo muda os stats do dragão só para a luta, com os valores do início da semana:
+
+```
+perda da Fadiga = 20% × max(0; Fadiga − 50) ÷ 50      → multiplica Precisão e Velocidade por (1 − perda)
+perda da Tensão = 30% × max(0; Tensão − 50) ÷ 50      → multiplica Inteligência por (1 − perda)
+```
+
+Exemplo: Fadiga 75 → −10% em Precisão e Velocidade. Fadiga 100 → −20%. O resultado é arredondado.
+
+**Mudança:** antes, a luta não usava os atributos de estado (ver [[Batalha]]).
 
 ## Motivação
 
-O ânimo do dragão. Só o resultado final de um torneio muda o valor, 1 vez por torneio.
-
-```
-campeão (1º):      +ROUND(10 × (1 + |Motivação| ÷ 100))
-último lugar (6º): −ROUND(10 × (1 + |Motivação| ÷ 100))
-2º a 5º:           0
-```
-
-- O valor muda devagar perto de 0 e mais rápido perto de +100 ou −100. Exemplos: com 0, o 6º lugar tira 10. Com 80, o 6º lugar tira 18. Com −80, o título dá 18.
-- O jogo aplica a mudança no fim do torneio.
-
-*Mudança (ticket "Torneio: formato, oponentes, calendário e empate"):* antes, cada luta mudava a Motivação (vitória +, derrota −, empate 0), e o jogo aplicava a soma no fim do torneio. Com 6 dragões, cada um faz 5 lutas, e um só torneio podia mudar a Motivação em até 90. *Decisão do Daniel:* a Motivação muda por título. Só o último lugar perde, porque com 6 dragões a Motivação cairia em quase todo torneio se todo lugar sem título perdesse.
-- A Motivação **não volta a 0** sozinha com o tempo.
-
-**Por quê:** o torneio afeta o treino sem que os atributos de estado entrem na luta. Um dragão muito motivado tem mais a perder.
+- **Degradação:** a cada semana, a Motivação anda 4 em direção a 0 (+4 quando é negativa, −4 quando é positiva). Ela não passa de 0: com −2, vai para 0.
+- **Resultado de uma partida:**
+  - Vitória: **+6**. Derrota: **−6**. Empate: 0.
+  - Mais **+3** na primeira vitória deste dragão contra aquele oponente.
+  - Mais **+6** na vitória contra um oponente que ganhou o último encontro entre os 2.
+  - Mais **−6** na derrota contra um oponente que perdeu o último encontro entre os 2.
+  - Os bônus **somam**. Exemplo: a primeira vitória depois de uma derrota dá 6 + 3 + 6 = +15.
+  - "Oponente" é o dragão oponente. O jogo guarda o histórico de encontros de cada dragão do jogador.
+- **Em −100**, o dragão recusa toda ação: ele descansa de forma obrigatória, e uma partida marcada vira **derrota por W.O.** A degradação natural (+4 por semana) tira o dragão desta situação.
 
 ## Fome
 
 Fome positiva = com fome (o ganho cai). Fome negativa = bem alimentado (o ganho sobe).
 
-Cada dragão tem uma **dieta**. A dieta é uma configuração na ficha do dragão, não uma ação da semana.
+- Cada dragão tem uma **refeição**, que é uma configuração na ficha do dragão, não uma ação da semana.
 
-| Dieta | Alvo da Fome | Custo semanal |
+| Refeição | Fome por semana | Custo semanal |
 |---|---|---|
-| Pouca | +50 | baixo |
-| Normal | 0 | médio |
-| Farta | −50 | alto |
+| Pobre | −6 | 2 |
+| Normal | −11 | 5 |
+| Rica | −16 | 10 |
 
-- A cada semana, a Fome anda **10 pontos** em direção ao alvo da dieta. O treino e as lutas não mudam a Fome.
-- Um dragão novo começa com a dieta **normal**.
-- O custo sobe com o nível da dieta. Os valores ficam em [[Economia]].
+- Um dragão novo começa com a refeição **normal**.
+- **Em +100**, o dragão **morre**. O jogo mostra um aviso quando a Fome chega a **80** (o aviso para o "Avançar até um aviso").
+- **Consequência:** com refeição pobre, um treino por semana sobe a Fome em 4 (5 + 5 − 6). Em cerca de 25 semanas, o dragão morre.
+- *Regra provisória a manter:* se o dinheiro não paga a refeição, ela cai para pobre, que paga o que der. O dinheiro nunca fica negativo.
 
-**Por quê dieta e não ação:** uma ação de comer competiria com o treino pela única ação da semana. Uma Fome automática e sem custo deixaria o atributo sem decisão. A dieta é uma troca entre dinheiro e ganho do treino.
-
-## Ordem na semana
-
-- O ganho do treino usa os valores **antes** da ação da semana. Os atributos mudam depois da ação.
-- A Fome anda no fim da semana.
-- A concepção e a gestação não mudam nenhum atributo.
+**Por quê refeição e não ação:** uma ação de comer competiria com o treino pela única ação da semana. A refeição é uma troca entre dinheiro e ganho do treino.
 
 ## Regras da rotina
 
 As regras da rotina (ver [[Treino semanal]], seção "Semana e rotina") podem ler só a **Fadiga** e a **Tensão**, com N de 0 a 100.
 
-**Por quê:** a rotina não muda a Motivação nem a Fome. Uma regra com elas faria o dragão repetir a mesma ação para sempre.
+**Por quê:** a rotina não muda a Motivação nem a Fome de forma direta. Uma regra com elas faria o dragão repetir a mesma ação por muito tempo.
