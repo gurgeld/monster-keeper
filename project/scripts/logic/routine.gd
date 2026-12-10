@@ -1,15 +1,15 @@
-## The routine of one monster: a list of steps that repeats, and rules that can change
+## The routine of one dragon: a list of steps that repeats, and rules that can change
 ## the action of a week (vault/Treino semanal.md, Semana e rotina).
 class_name Routine
 extends RefCounted
 
-## An action is a Monster.Stat to train, or REST.
+## An action is a TrainingRules.Training, or REST.
 const REST := -1
-enum Attribute { FATIGUE, STRESS }
-## The top value of a rule: fatigue and stress go from 0 to 100.
+enum Attribute { FATIGUE, TENSION }
+## The top value of a rule: Fadiga and Tensão go from 0 to 100.
 const MAX_THRESHOLD := 100
 
-## A new monster only rests, so nothing happens without a decision of the player.
+## A new dragon only rests, so nothing happens without a decision of the player.
 var steps: Array[int] = [REST]
 ## Each rule: {"attribute": Attribute, "threshold": int, "action": int}.
 ## "If the attribute is threshold or more, do the action."
@@ -20,14 +20,14 @@ var next_step := 0
 
 ## The action of the week with these start-of-week values. The first true rule decides;
 ## with no true rule, the next step of the list. Does not move the list.
-func action_for(fatigue: int, stress: int) -> int:
-	var rule := _true_rule(fatigue, stress)
+func action_for(fatigue: int, tension: int) -> int:
+	var rule := _true_rule(fatigue, tension)
 	return rule["action"] if not rule.is_empty() else steps[next_step]
 
 
 ## Decides the action of the week and moves the list when the list decided it.
-func take_action(fatigue: int, stress: int) -> int:
-	var rule := _true_rule(fatigue, stress)
+func take_action(fatigue: int, tension: int) -> int:
+	var rule := _true_rule(fatigue, tension)
 	if not rule.is_empty():
 		return rule["action"]
 	var action := steps[next_step]
@@ -43,9 +43,9 @@ func plan(weeks: int) -> Array[int]:
 	return actions
 
 
-func _true_rule(fatigue: int, stress: int) -> Dictionary:
+func _true_rule(fatigue: int, tension: int) -> Dictionary:
 	for rule in rules:
-		var value := fatigue if rule["attribute"] == Attribute.FATIGUE else stress
+		var value := fatigue if rule["attribute"] == Attribute.FATIGUE else tension
 		if value >= rule["threshold"]:
 			return rule
 	return {}
@@ -63,7 +63,7 @@ static func error(new_steps: Array[int], new_rules: Array[Dictionary], max_steps
 		return "Um passo da lista não é um treino nem um descanso."
 	for rule in new_rules:
 		if not (rule.get("attribute") is int and rule["attribute"] in Attribute.values()):
-			return "Uma regra precisa ler a fadiga ou o estresse."
+			return "Uma regra precisa ler a Fadiga ou a Tensão."
 		if not (rule.get("threshold") is int and rule["threshold"] >= 0 and rule["threshold"] <= MAX_THRESHOLD):
 			return "O valor de uma regra precisa ir de 0 a %d." % MAX_THRESHOLD
 		if not _is_action(rule.get("action")):
@@ -72,7 +72,7 @@ static func error(new_steps: Array[int], new_rules: Array[Dictionary], max_steps
 
 
 static func _is_action(action: Variant) -> bool:
-	return action is int and (action == REST or (action >= 0 and action < Monster.STAT_COUNT))
+	return action is int and (action == REST or (action >= 0 and action < TrainingRules.Training.size()))
 
 
 func to_dict() -> Dictionary:

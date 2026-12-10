@@ -37,7 +37,8 @@ Decidido no mapa de design (ticket "Encantamento: como a palavra e a seed escolh
    | `2res`, `2atq`, `2esp` | 3 |
    | `2a`..`2i` | 1 |
 
-   Chance por grau: grau 0 = 66,7%, grau 1 = 25,6%, grau 2 = 7,7%.
+   Chance por grau: grau 0 = 69,2% (243/351), grau 1 = 23,1% (81/351), grau 2 = 7,7% (27/351).
+   *Correção:* antes, esta linha dizia 66,7% e 25,6%, uma conta errada. Os pesos da tabela não mudaram.
 
 - Uma base tem um grau e um alvo. O alvo é uma letra exata (ex.: `1h`), um **grupo** (`res` = a, b, c; `atq` = d, e, f; `esp` = g, h, i) ou `gen` (qualquer letra).
 - Os pesos e as bases são **dados fixos do design** (células cinza). O jogador não vê as chances.

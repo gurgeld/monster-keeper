@@ -1,0 +1,125 @@
+## A dragon of the ranch (vault/llm/Genoma.md, vault/llm/Stats.md). Resistances, bonus and power
+## come from the genome: they are computed, never saved.
+class_name Dragon
+extends RefCounted
+
+enum Sex { MALE, FEMALE }
+## A setting of the sheet, not an action (vault/llm/Atributos de estado.md, Fome).
+enum Diet { LOW, NORMAL, HIGH }
+## Ranges of the state attributes (vault/llm/Atributos de estado.md).
+const MAX_FATIGUE := 100
+const MAX_TENSION := 100
+const MIN_MOTIVATION := -100
+const MAX_MOTIVATION := 100
+const MIN_HUNGER := -100
+const MAX_HUNGER := 100
+
+## Fixed ID in the game (the ID of its egg).
+var id := 0
+## Rolled at the hatch. The player can change it (vault/Fluxo de telas.md, Nascimento).
+var name := ""
+var sex := Sex.MALE
+var genome: Genome
+## The 6 trainable stats, in the order of TrainingRules.Stat.
+var stats: Array[int] = []
+## Weeks of life. A newborn is in week 0 (vault/llm/Vida do dragão.md).
+var age := 0
+## For now a dragon only rests (vault/Treino semanal.md, Semana e rotina).
+var routine := Routine.new()
+## State attributes: integers, 0 at birth (vault/llm/Atributos de estado.md).
+var fatigue := 0
+var tension := 0
+var motivation := 0
+## Positive = hungry, negative = well fed.
+var hunger := 0
+## Weeks of rest in a row. Any other action sets it to 0.
+var rests_in_a_row := 0
+var diet := Diet.NORMAL
+## Index in GameRules.tournament_levels. Every dragon starts in the Regional (vault/llm/Progressão.md, Níveis).
+var level := 0
+var wins := 0
+var titles := 0
+## Only a mother: the week of the gestation (1 to 9), or 0 with no gestation (vault/llm/Procriação.md).
+var gestation_week := 0
+## Only a mother: the egg of the gestation, fixed at the conception. null with no gestation.
+var pregnancy: Egg
+## Only a mother: weeks after the egg in which she cannot conceive.
+var recovery_weeks := 0
+
+
+## Genetic bonus of a trainable stat: the multiplier of its training (1.3 = 130%).
+func bonus(stat: TrainingRules.Stat) -> float:
+	return genome.bonus(Genome.RESISTANCE_COUNT + stat)
+
+
+## The multiplier of the damage taken: 0 Res. Golpe, 1 Res. Mordida, 2 Res. Fogo.
+func resistance(index: int) -> float:
+	return genome.bonus(index)
+
+
+func power() -> float:
+	return genome.power()
+
+
+## The values a fight uses: stats, resistances and age (vault/llm/Batalha.md).
+func duelist() -> Duelist:
+	var resistances: Array[float] = []
+	for index in Genome.RESISTANCE_COUNT:
+		resistances.append(resistance(index))
+	return Duelist.new(stats.duplicate(), resistances, age)
+
+
+## Mean of the 6 trainable stats × age factor (vault/llm/Batalha.md, Vitalidade).
+func vitality() -> float:
+	return FightRules.vitality(duelist())
+
+
+## A copy of the dragon for the save. The genome goes as canonical text (vault/llm/Save.md).
+func to_dict() -> Dictionary:
+	return {
+		"id": id,
+		"name": name,
+		"sex": sex,
+		"genome": genome.to_text(),
+		"stats": stats.duplicate(),
+		"age": age,
+		"fatigue": fatigue,
+		"tension": tension,
+		"motivation": motivation,
+		"hunger": hunger,
+		"rests_in_a_row": rests_in_a_row,
+		"diet": diet,
+		"routine": routine.to_dict(),
+		"level": level,
+		"wins": wins,
+		"titles": titles,
+		"gestation_week": gestation_week,
+		"pregnancy": pregnancy.to_dict() if pregnancy != null else null,
+		"recovery_weeks": recovery_weeks,
+	}
+
+
+static func from_dict(data: Dictionary) -> Dragon:
+	var dragon := Dragon.new()
+	dragon.id = int(data["id"])
+	dragon.name = data["name"]
+	dragon.sex = int(data["sex"]) as Sex
+	dragon.genome = Genome.parse(data["genome"])
+	dragon.stats.assign(data["stats"].map(func(value: Variant) -> int: return int(value)))
+	dragon.age = int(data["age"])
+	dragon.fatigue = int(data["fatigue"])
+	dragon.tension = int(data["tension"])
+	dragon.motivation = int(data["motivation"])
+	dragon.hunger = int(data["hunger"])
+	dragon.rests_in_a_row = int(data["rests_in_a_row"])
+	dragon.diet = int(data["diet"]) as Diet
+	dragon.routine = Routine.from_dict(data["routine"])
+	dragon.level = int(data["level"])
+	dragon.wins = int(data["wins"])
+	dragon.titles = int(data["titles"])
+	# A save from before the breeding has no gestation and no recovery.
+	dragon.gestation_week = int(data.get("gestation_week", 0))
+	if data.get("pregnancy") != null:
+		dragon.pregnancy = Egg.from_dict(data["pregnancy"])
+	dragon.recovery_weeks = int(data.get("recovery_weeks", 0))
+	return dragon

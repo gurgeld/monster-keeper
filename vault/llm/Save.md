@@ -8,7 +8,7 @@ O save é uma **foto do estado atual**, em JSON. O jogo não guarda a lista de a
 
 **Guarda:**
 
-- **Partida:** seed da partida (como texto), semana, dinheiro, vagas, calendário de torneios e loja.
+- **Partida:** seed da partida (como texto), semana, dinheiro, vagas, inscrições em torneios e loja.
 - **Caderno de palavras:** cada palavra normalizada já lançada ou estudada, com a base e o número de usos. Uma palavra só estudada tem 0 usos. Ver [[Encantamento]].
 - **Monstros vivos:** ID fixo, sexo, raça, stats, alelos, taxas de ganho, aspectos, atributos de estado, idade, nível, habilidades liberadas, rotina, inscrição em torneio, vitórias, títulos, palavra e força da palavra. Na mãe, também a gestação e a recuperação. Ver [[Procriação]].
 - **Ovos:** raça, sexo, seed, dados dos pais (cópia) e, se estiver em incubação, o estado da incubação.
@@ -22,6 +22,8 @@ O save é uma **foto do estado atual**, em JSON. O jogo não guarda a lista de a
 - **Histórico de lutas:** só vitórias e títulos de cada monstro.
 
 Os números decimais (alelos e taxas de ganho) vão como **texto com os 64 bits do número**. **Por quê:** o JSON do Godot escreve só 16 dígitos e lê o texto com erro, e cerca de 15% dos números voltam diferentes no último bit. Um bit diferente pode mudar um arredondamento depois de carregar o save. O custo é que esses campos ficam ilegíveis no arquivo. *Decisão do Daniel* (ticket DAN-30). As alternativas foram o decimal legível, com o risco do último bit, e o ponto fixo, que muda as contas do modelo.
+
+*Mudança (redesign com dragões, spec #65):* o save **não guarda o calendário**. As edições não têm mais dados sorteados (sem raça predominante), então o jogo calcula o calendário pela semana. Os oponentes de cada edição vêm da seed da edição. O texto abaixo é do design antigo.
 
 O calendário guardado tem só as **próximas edições** que a tela mostra. O jogo gera as edições seguintes, pela seed por evento, quando a semana chega perto. Decidido na spec da versão 3 do [[Protótipo jogável]]. **Por quê:** a partida não tem fim, então um calendário inteiro não cabe no save.
 As próximas edições são as das **12 semanas** a partir da semana que o jogador vai passar (o mesmo tamanho da grade da Ficha). Com 12 semanas, a tela sempre mostra pelo menos 1 edição de cada nível. Decidido no ticket "V3 08: Torneios" (DAN-36).

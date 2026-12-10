@@ -27,6 +27,7 @@ As fórmulas vêm da aba Batalha. X ataca Y; o cálculo de Y contra X é igual.
    - Se 2 ataques empatam no maior dano, os 2 recebem a chance do maior. A média ponderada abaixo divide pela soma das chances, então o resultado continua válido.
 4. **Dano Médio** de X = média dos 3 danos, ponderada pelas chances, × acerto.
 5. **Rounds2die** de X = Vitalidade de X ÷ Dano Médio de Y. É o número estimado de rounds que X aguenta.
+   - Se o Dano Médio de Y é 0, X não recebe dano: o Rounds2die de X é 1.000.000 (um valor finito, não infinito). Assim X vence quem recebe dano, 2 dragões sem dano empatam, e a margem fica no máximo 2. Com stats a partir de 10, este caso não acontece no jogo; a regra só protege a conta.
 
 ## Vencedor e empate
 

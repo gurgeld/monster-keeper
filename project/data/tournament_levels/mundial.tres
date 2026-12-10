@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="TournamentLevel" format=3]
 
 [ext_resource type="Script" path="res://scripts/logic/tournament_level.gd" id="1"]
+[ext_resource type="Resource" path="res://data/rarities/opponent_mundial.tres" id="opponent_rarity"]
+[ext_resource type="Resource" path="res://data/rarities/tournament_egg_mundial.tres" id="egg_rarity"]
 
 [resource]
 script = ExtResource("1")
@@ -12,6 +14,6 @@ training_weeks_max = 110
 entry_fee = 400
 champion_prize = 1500
 runner_up_prize = 600
-egg_allele_min = 0.1
-egg_allele_max = 0.3
-monster_sale_price = 800
+dragon_sale_price = 800
+opponent_rarity = ExtResource("opponent_rarity")
+egg_rarity = ExtResource("egg_rarity")
