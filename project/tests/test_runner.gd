@@ -99,6 +99,7 @@ func _initialize() -> void:
 		"test_rounds_to_die_follows_the_spreadsheet_and_the_order_of_size",
 		"test_fight_result_draws_inside_the_5_percent_band",
 		"test_fight_margin",
+		"test_fight_with_no_damage_stays_finite",
 		"test_tournament_plays_15_fights_and_gives_2_1_0_points",
 		"test_tournament_tie_break_1_head_to_head",
 		"test_tournament_tie_break_2_margin_sum",
@@ -1274,6 +1275,27 @@ func test_fight_margin() -> bool:
 	check(is_equal_approx(FightRules.margin(8.0, 12.0), -0.4), "the loser gets the negative margin")
 	check(FightRules.margin(5.0, 5.0) == 0.0, "equal values give margin 0")
 	check(FightRules.margin(0.0, 0.0) == 0.0, "0 and 0 give margin 0")
+	return true
+
+
+func test_fight_with_no_damage_stays_finite() -> bool:
+	var stats: Array[int] = [100, 100, 100, 100, 100, 100]
+	var normal := Duelist.new(stats, [1.0, 1.0, 1.0], 75)
+	var untouchable := Duelist.new(stats, [0.0, 0.0, 0.0], 75)
+	var r_untouchable := FightRules.rounds_to_die(untouchable, normal)
+	var r_normal := FightRules.rounds_to_die(normal, untouchable)
+	check(is_finite(r_untouchable) and r_untouchable == FightRules.NO_DAMAGE_ROUNDS,
+		"a dragon that takes no damage lasts NO_DAMAGE_ROUNDS, not INF (got %s)" % r_untouchable)
+	check(FightRules.fight(untouchable, normal, 0.05) == FightRules.X_WINS, "the dragon that takes no damage wins")
+	var margin := FightRules.margin(r_untouchable, r_normal)
+	check(is_finite(margin) and margin > 1.99 and margin <= 2.0, "the margin is finite and at most 2 (got %s)" % margin)
+	var r_both := FightRules.rounds_to_die(untouchable, untouchable)
+	check(FightRules.result(r_both, r_both, 0.05) == FightRules.DRAW and FightRules.margin(r_both, r_both) == 0.0,
+		"2 dragons that take no damage draw with margin 0")
+	var table := TournamentTable.play([untouchable, normal, normal, normal, normal, untouchable] as Array[Duelist], 1, 0.05)
+	check(table["ranking"][0] in [0, 5] and table["ranking"][1] in [0, 5], "the tie-break sort stays valid")
+	for total: float in table["margin_sums"]:
+		check(is_finite(total), "every margin sum is finite")
 	return true
 
 
