@@ -663,6 +663,8 @@ func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 		var dragon := dragons[i]
 		var gains: Array[int] = [0, 0, 0, 0, 0, 0]
 		if decided[i] == CONCEPTION:
+			# Any action but a rest resets the count; the conception changes no Fadiga or Tensão.
+			dragon.rests_in_a_row = 0
 			entries.append({"dragon": dragon.id, "action": CONCEPTION, "gains": gains})
 			continue
 		if decided[i] != Routine.REST and decided[i] != TOURNAMENT:

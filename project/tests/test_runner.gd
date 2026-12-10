@@ -50,6 +50,7 @@ func _initialize() -> void:
 		"test_breeding_pair_needs_a_living_male_and_female_of_51_weeks",
 		"test_conception_gives_an_egg_in_the_9th_week",
 		"test_conception_is_the_action_of_the_week_of_the_2_parents",
+		"test_conception_resets_the_rest_count",
 		"test_mother_waits_3_weeks_after_the_egg_and_father_does_not_wait",
 		"test_1_conception_per_dragon_per_week",
 		"test_mother_last_conception_is_in_week_291_of_life",
@@ -2555,6 +2556,22 @@ func test_conception_is_the_action_of_the_week_of_the_2_parents() -> bool:
 	check(father.stats == stats and father.fatigue == 20, "the conception gives no gain and costs no Fadiga")
 	check(a[0].money == b[0].money, "the conception costs no money")
 	check(father.routine.next_step == 0 and b[1].routine.next_step == 1, "the conception does not move the routine")
+	return true
+
+
+func test_conception_resets_the_rest_count() -> bool:
+	var pair: Array = game_with_pair(43)
+	var game: Game = pair[0]
+	var father: Dragon = pair[1]
+	father.rests_in_a_row = 2
+	father.fatigue = 50
+	father.tension = 30
+	game.conceive(father.id, pair[2].id)
+	game.advance_week()
+	check(father.rests_in_a_row == 0, "the conception is another action: the count of rests goes to 0")
+	check(father.fatigue == 50 and father.tension == 30, "the conception does not change Fadiga or Tensão")
+	game.advance_week()
+	check(father.fatigue == 40, "the next rest is the 1st in a row: Fadiga −10 (got %d)" % father.fatigue)
 	return true
 
 
