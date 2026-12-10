@@ -14,6 +14,5 @@ training_weeks_max = 65
 entry_fee = 150
 champion_prize = 600
 runner_up_prize = 250
-dragon_sale_price = 300
 opponent_rarity = ExtResource("opponent_rarity")
 egg_rarity = ExtResource("egg_rarity")

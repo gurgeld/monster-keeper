@@ -115,7 +115,7 @@ func power_text(genome: Genome) -> String:
 
 func show_week() -> void:
 	clear_content()
-	add_label("Semana %d" % game.week, 28)
+	add_label(Calendar.text(game.week), 28)
 	show_save_warnings()
 	add_label("Dinheiro: %d   Vagas: %d" % [game.money, game.slots])
 
@@ -596,6 +596,40 @@ func add_routine_editor(dragon_id: int) -> void:
 		draft_rules.append(game.rules.new_routine_rule())
 		draw_sheet(dragon_id))
 	add_button("Salvar rotina", func() -> void: on_save_routine(dragon_id))
+	add_template_editor(dragon_id)
+
+
+## Saved routines: a copy of the list and the rules, with a name (vault/llm/Treino semanal.md, Rotina salva).
+func add_template_editor(dragon_id: int) -> void:
+	add_label("Modelos de rotina", 22)
+	add_label("O modelo guarda a rotina salva do dragão. Aplicar um modelo copia a lista e as regras, e a lista recomeça do passo 1.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var save_row := HBoxContainer.new()
+	content.add_child(save_row)
+	var name_field := LineEdit.new()
+	name_field.placeholder_text = "Nome do modelo"
+	name_field.custom_minimum_size.x = 160
+	save_row.add_child(name_field)
+	add_button("Salvar como modelo", func() -> void:
+		on_template_command(dragon_id, game.save_template(dragon_id, name_field.text), draw_sheet), save_row)
+	for i in game.templates.size():
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		var field := LineEdit.new()
+		field.text = game.templates[i]["name"]
+		field.custom_minimum_size.x = 160
+		row.add_child(field)
+		add_button("Aplicar", func() -> void: on_template_command(dragon_id, game.apply_template(i, dragon_id), show_sheet), row)
+		add_button("Renomear", func() -> void: on_template_command(dragon_id, game.rename_template(i, field.text), draw_sheet), row)
+		add_button("Apagar", func() -> void: on_template_command(dragon_id, game.delete_template(i), draw_sheet), row)
+
+
+## Saves after a template command, then redraws the sheet. Only "Aplicar" uses show_sheet, which
+## resets the draft to the new routine; the others keep the draft the player is editing.
+func on_template_command(dragon_id: int, result: String, redraw: Callable) -> void:
+	refusal = result
+	if refusal == "":
+		save_now()
+	redraw.call(dragon_id)
 
 
 static func _training_names() -> Array[String]:

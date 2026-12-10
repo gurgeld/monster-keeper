@@ -11,19 +11,16 @@ const CURRENT_VERSION := 3
 ## Version 1 is the old design (monsters with breeds). It cannot become a dragon save
 ## (vault/llm/Save.md, Migração impossível).
 const OLD_DESIGN_TEXT := "Este save é do design antigo e não abre nesta versão do jogo."
-## Version 2 is before the changes of December 2026 (spec #78): decision of Daniel, old saves stop
-## working and the game starts a new game.
-const BEFORE_V3_TEXT := "Este save é de antes das mudanças de dezembro e não abre nesta versão do jogo."
+## Version 2 is from before the December changes (spec #78): old saves stop working.
+const BEFORE_DECEMBER_TEXT := "Este save é de antes das mudanças de dezembro e não abre nesta versão do jogo."
 
 
 ## migrations()[i] takes a save from version i + 1 to version i + 2. A step that cannot
 ## migrate returns a String with the reason (or null).
 ## Add one function here each time CURRENT_VERSION goes up.
 static func migrations() -> Array[Callable]:
-	return [
-		func(_data: Dictionary) -> Variant: return OLD_DESIGN_TEXT,
-		func(_data: Dictionary) -> Variant: return BEFORE_V3_TEXT,
-	]
+	return [func(_data: Dictionary) -> Variant: return OLD_DESIGN_TEXT,
+		func(_data: Dictionary) -> Variant: return BEFORE_DECEMBER_TEXT]
 
 
 ## The save of a game: the state and the week report the player did not see yet.

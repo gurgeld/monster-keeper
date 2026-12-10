@@ -43,6 +43,9 @@ var conceptions: Array[Array] = []
 ## Records of the dead dragons: {"id", "name", "stats", "wins", "titles"}. A sold dragon does not
 ## enter (vault/llm/Progressão.md, Venda). The memorial has no effect on the game.
 var memorial: Array[Dictionary] = []
+## Saved routines: {"name", "steps", "rules"} each. A template is a copy: it is not linked to
+## any dragon (vault/llm/Treino semanal.md, Rotina salva). No limit.
+var templates: Array[Dictionary] = []
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -284,15 +287,12 @@ func buy_slot() -> String:
 	return ""
 
 
-## The sale price depends only on the level, and the Velhice halves it (vault/llm/Economia.md, Venda).
+## The sale price comes from the Poder and the Vitalidade (vault/llm/Economia.md, Venda).
 func dragon_sale_price(dragon: Dragon) -> int:
-	var price := rules.tournament_levels[dragon.level].dragon_sale_price
-	if rules.phase_of(dragon.age) == rules.phase_last_weeks.size():
-		price = roundi(price * rules.old_dragon_sale_share)
-	return price
+	return rules.dragon_sale_price(dragon.power(), dragon.vitality())
 
 
-## Sells a living dragon for the price of its level. The dragon leaves the ranch
+## Sells a living dragon for its sale price. The dragon leaves the ranch
 ## (vault/llm/Progressão.md, Venda). Returns "" on success, or the reason for the refusal.
 func sell_dragon(dragon_id: int) -> String:
 	var dragon := dragon_of(dragon_id)
@@ -403,6 +403,51 @@ func set_routine(dragon_id: int, steps: Array[int], routine_rules: Array[Diction
 		routine.steps = steps.duplicate()
 		routine.next_step = 0
 	routine.rules = routine_rules.duplicate(true)
+	return ""
+
+
+## Saves the list and the rules of a dragon as a new template. Returns "" on success, or the
+## reason for the refusal.
+func save_template(dragon_id: int, template_name: String) -> String:
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	if template_name.strip_edges() == "":
+		return "O nome não pode ficar vazio."
+	templates.append({"name": template_name.strip_edges(), "steps": dragon.routine.steps.duplicate(),
+		"rules": dragon.routine.rules.duplicate(true)})
+	return ""
+
+
+## Copies the list and the rules of a template to a dragon. The list always starts again at step 1.
+## Returns "" on success, or the reason for the refusal.
+func apply_template(index: int, dragon_id: int) -> String:
+	if index < 0 or index >= templates.size():
+		return "Este modelo não existe."
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	dragon.routine.steps = templates[index]["steps"].duplicate()
+	dragon.routine.rules = templates[index]["rules"].duplicate(true)
+	dragon.routine.next_step = 0
+	return ""
+
+
+## Returns "" on success, or the reason for the refusal.
+func rename_template(index: int, new_name: String) -> String:
+	if index < 0 or index >= templates.size():
+		return "Este modelo não existe."
+	if new_name.strip_edges() == "":
+		return "O nome não pode ficar vazio."
+	templates[index]["name"] = new_name.strip_edges()
+	return ""
+
+
+## The dragons keep their routines. Returns "" on success, or the reason for the refusal.
+func delete_template(index: int) -> String:
+	if index < 0 or index >= templates.size():
+		return "Este modelo não existe."
+	templates.remove_at(index)
 	return ""
 
 
@@ -570,25 +615,28 @@ func _trained(stats: Array[int], bonus: Array[float], weeks: int) -> Array[int]:
 	return result
 
 
-## [lowest, highest] stat an opponent of this level can have, for the entry screen: the lowest
-## hatch stats with no gene after the fewest weeks, and the highest hatch stats with the highest
-## Bônus after the most weeks.
+## [lowest, highest] stat an opponent of this level can have, for the entry screen: every hatch
+## stat with no gene after the fewest weeks, and with the highest Bônus after the most weeks. The
+## gain is not monotone in the hatch stat (a low stat gains more), so each hatch stat is tried.
 func level_stat_range(level: int) -> Array[int]:
 	var level_data := rules.tournament_levels[level]
-	var lowest_stats: Array[int] = []
-	var highest_stats: Array[int] = []
 	var no_bonus: Array[float] = []
 	var top_bonus: Array[float] = []
 	var top := 1.0
 	for intensity: float in Genome.INTENSITIES:
 		top += intensity
 	for stat in TrainingRules.Stat.size():
-		lowest_stats.append(rules.initial_stat_min)
-		highest_stats.append(rules.initial_stat_max)
 		no_bonus.append(1.0)
 		top_bonus.append(top)
-	return [_trained(lowest_stats, no_bonus, level_data.training_weeks_min).min(),
-		_trained(highest_stats, top_bonus, level_data.training_weeks_max).max()]
+	var lowest := rules.training_rules.stat_cap
+	var highest := 0
+	for hatch in range(rules.initial_stat_min, rules.initial_stat_max + 1):
+		var stats: Array[int] = []
+		stats.resize(TrainingRules.Stat.size())
+		stats.fill(hatch)
+		lowest = mini(lowest, _trained(stats, no_bonus, level_data.training_weeks_min).min())
+		highest = maxi(highest, _trained(stats, top_bonus, level_data.training_weeks_max).max())
+	return [lowest, highest]
 
 
 ## The egg of a champion at its level: fictitious parents with the rarity of the level. It goes to the stored eggs.
@@ -896,6 +944,7 @@ func to_dict() -> Dictionary:
 		"memorial": memorial.duplicate(true),
 		"conceptions": conceptions.duplicate(true),
 		"entries": entries.duplicate(true),
+		"templates": templates.duplicate(true),
 	}
 
 
@@ -928,6 +977,9 @@ static func dict_error(data: Dictionary) -> String:
 	if not _is_list_of(data.get("entries", []), func(entry: Variant) -> bool:
 			return _has_whole_numbers(entry, ["week", "level", "dragon", "fee"])):
 		return "O campo \"entries\" não é uma lista de inscrições completas."
+	if not _is_list_of(data.get("templates"), func(template: Variant) -> bool:
+			return template is Dictionary and template.get("name") is String and _is_routine_lists(template)):
+		return "O campo \"templates\" não é uma lista de modelos completos."
 	return ""
 
 
@@ -966,8 +1018,12 @@ static func _is_dragon(dragon: Variant) -> bool:
 	if dragon.get("pregnancy") != null and not _is_egg(dragon["pregnancy"]):
 		return false
 	var routine: Variant = dragon.get("routine")
-	return routine is Dictionary and routine.get("steps") is Array and not routine["steps"].is_empty() \
-		and routine.get("rules") is Array and _is_whole_number(routine.get("next_step"))
+	return routine is Dictionary and _is_routine_lists(routine) and _is_whole_number(routine.get("next_step"))
+
+
+## A routine or a template has a list with at least 1 step, and rules.
+static func _is_routine_lists(routine: Dictionary) -> bool:
+	return routine.get("steps") is Array and not routine["steps"].is_empty() and routine.get("rules") is Array
 
 
 ## Returns "" if the Week screen can show this report, or the reason it cannot. {} is a valid
@@ -1064,4 +1120,7 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	for entry: Dictionary in data.get("entries", []):
 		game.entries.append({"week": int(entry["week"]), "level": int(entry["level"]), "dragon": int(entry["dragon"]),
 			"fee": int(entry["fee"])})
+	for template: Dictionary in data["templates"]:
+		var routine := Routine.from_dict({"steps": template["steps"], "rules": template["rules"], "next_step": 0})
+		game.templates.append({"name": template["name"], "steps": routine.steps, "rules": routine.rules})
 	return game
