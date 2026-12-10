@@ -49,14 +49,14 @@
   - Semana 17: C1 x C4; C2 x C6; C3 x C7; C5 x C8.
   - Semana 19: C1 x C5; C2 x C3; C6 x C7; C4 x C8.
   - Semana 21: C1 x C6; C2 x C5; C4 x C7; C3 x C8.
-  - Semana 23: C1 x C7; C2 x C8; C4 x C6; C2 x C8.
+  - Semana 23: C1 x C7; C2 x C8; C4 x C6; C3 x C5.
   - Semana 25: C1 x C8; C2 x C7; C3 x C6; C4 x C5.
   - Semana 27: C1 x C2; C3 x C4; C5 x C6; C7 x C8.
   - Semana 29: C1 x C3; C2 x C4; C5 x C7; C6 x C8.
   - Semana 31: C1 x C4; C2 x C6; C3 x C7; C5 x C8.
   - Semana 33: C1 x C5; C2 x C3; C6 x C7; C4 x C8.
   - Semana 35: C1 x C6; C2 x C5; C4 x C7; C3 x C8.
-  - Semana 37: C1 x C7; C2 x C8; C4 x C6; C2 x C8.
+  - Semana 37: C1 x C7; C2 x C8; C4 x C6; C3 x C5.
   - Semana 39: C1 x C8; C2 x C7; C3 x C6; C4 x C5.
 
 ### 2.2.2. Torneio Imperial
@@ -71,7 +71,7 @@
   - Semana 4: Quartas 3: 1º colocado da divisão A do Reino do Leste vs. 2º colocado da divisão A do Reino do Sul.
   - Semana 4: Quartas 4: 1º colocado da divisão A do Reino do Oeste vs. 2º colocado da divisão A do Reino do Norte.
   - Semana 7: Semifinal 1: Vencedor das Quartas 1 vs. Vencedor das Quartas 2.
-  - Semana 7: Semifinal 1: Vencedor das Quartas 3 vs. Vencedor das Quartas 4.
+  - Semana 7: Semifinal 2: Vencedor das Quartas 3 vs. Vencedor das Quartas 4.
   - Semana 10: Disputa do 3º: Perdedor da Semifinal 1 vs. Perdedor da Semifinal 2.
   - Semana 10: Final: Vencedor da Semifinal 1 vs. Vencedor da Semifinal 2.
 
