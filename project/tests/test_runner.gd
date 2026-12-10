@@ -185,6 +185,10 @@ func _initialize() -> void:
 		"test_friendly_weeks_follow_the_note",
 		"test_friendly_opponent_is_the_east_rival_with_the_smallest_distance",
 		"test_friendly_opponent_tie_is_decided_by_the_seed",
+		"test_friendly_win_pays_double_and_counts_as_a_match",
+		"test_friendly_draw_gives_the_bet_back_and_defeat_loses_it",
+		"test_friendly_fight_uses_the_fatigue_of_the_start_of_the_week",
+		"test_friendly_entry_refusals",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3510,4 +3514,77 @@ func test_friendly_opponent_tie_is_decided_by_the_seed() -> bool:
 		game.championship.divisions[game.championship.rules.player_kingdom][0].reverse()
 		check(game.friendly_opponent(game.dragons[0].id).id == opponent, "the order of the list does not decide the tie")
 	check(chosen.size() == 2 and not chosen.has(-1), "the seed picks each of the 2 Rivais at distance 0 (got %s)" % [chosen.keys()])
+	return true
+
+
+## Plays a week-9 Amistoso of the only dragon (stats dragon_stat) against the only Rival of the Leste
+## (no gene, stats rival_stat), with this bet. Returns [game, report, money before the bet].
+func play_friendly(game_seed: int, dragon_stat: int, rival_stat: int, bet: int) -> Array:
+	var game := game_with_friendly_world(game_seed, dragon_stat, [[["", rival_stat]]], [])
+	advance_to(game, 9)
+	var money := game.money
+	var dragon: Dragon = game.dragons[0]
+	check(game.enter_friendly(dragon.id, bet) == "", "the dragon enters the Amistoso")
+	check(game.money == money - bet, "the bet is paid at the confirmation")
+	return [game, game.advance_week(), money]
+
+
+func test_friendly_win_pays_double_and_counts_as_a_match() -> bool:
+	var played := play_friendly(520, 500, 300, 100)
+	var game: Game = played[0]
+	var report: Dictionary = played[1]
+	var dragon: Dragon = game.dragons[0]
+	var rival := east_rival(game, 0, 0)
+	check(actions_of(report) == [Game.FRIENDLY], "the Amistoso is the action of the week")
+	check(report["friendlies"] == [{"dragon": dragon.id, "rival": rival, "bet": 100, "result": FightRules.X_WINS,
+		"payout": 200, "walkover": false}], "the report has the win (got %s)" % [report["friendlies"]])
+	check(game.money == played[2] - 100 + 200 - game.rules.state_rules.meal_costs[dragon.meal], "the win pays double")
+	# A match: Fadiga 0 + 30 − 19, Tensão 0 + 12 − 8; Motivação 6 + 3 (first win) − 4.
+	check([dragon.fatigue, dragon.tension, dragon.motivation] == [11, 4, 5],
+		"the account of the week has the match and the win (got %s)" % [[dragon.fatigue, dragon.tension, dragon.motivation]])
+	check(dragon.encounter_with(rival) == {"won": true, "last": FightRules.X_WINS}, "the encounter goes in the history")
+	check(game.friendlies.is_empty(), "the Amistoso of the week goes away")
+	return true
+
+
+func test_friendly_draw_gives_the_bet_back_and_defeat_loses_it() -> bool:
+	var played := play_friendly(521, 500, 500, 100)
+	var game: Game = played[0]
+	var meal: int = game.rules.state_rules.meal_costs[game.dragons[0].meal]
+	check(played[1]["friendlies"][0]["result"] == FightRules.DRAW and played[1]["friendlies"][0]["payout"] == 100,
+		"a draw gives the bet back")
+	check(game.money == played[2] - meal and game.dragons[0].motivation == 0, "a draw costs nothing and keeps the Motivação")
+	played = play_friendly(522, 300, 500, 100)
+	game = played[0]
+	check(played[1]["friendlies"][0]["result"] == FightRules.Y_WINS and played[1]["friendlies"][0]["payout"] == 0,
+		"a defeat pays nothing")
+	check(game.money == played[2] - 100 - meal, "a defeat loses the bet")
+	check(game.dragons[0].motivation == -2, "a defeat gives −6, then the decay +4 (got %d)" % game.dragons[0].motivation)
+	return true
+
+
+func test_friendly_fight_uses_the_fatigue_of_the_start_of_the_week() -> bool:
+	# Fadiga 100 takes 20% of Velocidade and Precisão: the dragon that wins at Fadiga 0 does not win.
+	var game := game_with_friendly_world(523, 500, [[["", 480]]], [])
+	advance_to(game, 9)
+	game.dragons[0].fatigue = 100
+	game.enter_friendly(game.dragons[0].id, 10)
+	check(game.advance_week()["friendlies"][0]["result"] != FightRules.X_WINS, "the Fadiga lowers the fight stats")
+	return true
+
+
+func test_friendly_entry_refusals() -> bool:
+	var game := game_with_friendly_world(524, 500, [[["", 400]]], [])
+	var dragon: Dragon = game.dragons[0]
+	check(game.enter_friendly(dragon.id, 10) != "", "week 5 has no Amistoso")
+	advance_to(game, 9)
+	var money := game.money
+	check(game.enter_friendly(dragon.id, 0) != "", "the bet is at least 1")
+	check(game.enter_friendly(dragon.id, money + 1) != "", "the bet is at most all the money")
+	check(game.enter_friendly(999, 10) != "", "a dragon not in the ranch cannot play")
+	check(game.money == money and game.friendlies.is_empty(), "a refusal pays nothing")
+	check(game.enter_friendly(dragon.id, money) == "" and game.money == 0, "the bet can be all the money")
+	var empty := game_with_friendly_world(525, 500, [], [])
+	advance_to(empty, 9)
+	check(empty.enter_friendly(empty.dragons[0].id, 10) != "", "with no Rival in the Leste there is no Amistoso")
 	return true

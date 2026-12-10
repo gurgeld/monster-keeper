@@ -8,6 +8,8 @@ extends RefCounted
 const CONCEPTION := -2
 ## The action of a dragon with an entry this week (Routine.REST and TrainingRules.Training are the others).
 const TOURNAMENT := -3
+## The action of a dragon with an Amistoso this week (vault/llm/Amistoso.md).
+const FRIENDLY := -4
 ## The fixed routine of an opponent: the 6 stat trainings in order, with no Geral.
 const OPPONENT_TRAININGS: Array[int] = [TrainingRules.Training.GOLPE, TrainingRules.Training.MORDIDA,
 	TrainingRules.Training.FOGO, TrainingRules.Training.VELOCIDADE, TrainingRules.Training.PRECISAO,
@@ -45,6 +47,9 @@ var conceptions: Array[Array] = []
 var memorial: Array[Dictionary] = []
 ## The Campeonato of the 4 kingdoms and its Rivais. Empty until create_world.
 var championship: Championship
+## The Amistosos of the week to play: {"dragon": ID, "rival": Rival ID, "bet": money paid}. The
+## opponent is fixed at the confirmation. They run when the week passes (vault/llm/Amistoso.md).
+var friendlies: Array[Dictionary] = []
 ## Saved routines: {"name", "steps", "rules"} each. A template is a copy: it is not linked to
 ## any dragon (vault/llm/Treino semanal.md, Rotina salva). No limit.
 var templates: Array[Dictionary] = []
@@ -98,6 +103,8 @@ func advance_week() -> Dictionary:
 			decided.append(Routine.REST)
 		elif entry_this_week(dragon.id):
 			decided.append(TOURNAMENT)
+		elif not friendly_of(dragon.id).is_empty():
+			decided.append(FRIENDLY)
 		elif not conception_of(dragon.id).is_empty():
 			decided.append(CONCEPTION)
 		else:
@@ -108,6 +115,7 @@ func advance_week() -> Dictionary:
 		start[dragon.id] = [dragon.fatigue, dragon.tension, dragon.hunger]
 	report["actions"] = _run_actions(decided)
 	report["tournaments"] = _run_tournaments()
+	report["friendlies"] = _run_friendlies()
 	var week_of_year: int = Calendar.date(week)["week_of_year"]
 	championship.play_week(week_of_year)
 	if week_of_year == rules.championship_rules.last_match_week():
@@ -750,6 +758,56 @@ func friendly_opponent(dragon_id: int) -> Rival:
 	return best
 
 
+## Puts a dragon in an Amistoso of this week against friendly_opponent, and pays the bet now.
+## Returns "" on success, or the reason for the refusal.
+func enter_friendly(dragon_id: int, bet: int) -> String:
+	if not is_friendly_week():
+		return "Esta semana não tem Amistoso."
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	if bet < 1 or bet > money:
+		return "A aposta vai de 1 até todo o seu dinheiro (%d)." % money
+	var opponent := friendly_opponent(dragon_id)
+	if opponent == null:
+		return "O Reino do Leste não tem Rival para o Amistoso."
+	money -= bet
+	friendlies.append({"dragon": dragon_id, "rival": opponent.id, "bet": bet})
+	return ""
+
+
+## The Amistoso of this dragon in this week, or {}.
+func friendly_of(dragon_id: int) -> Dictionary:
+	for friendly in friendlies:
+		if friendly["dragon"] == dragon_id:
+			return friendly
+	return {}
+
+
+## Plays the Amistosos of the week. The dragon fights with the Fadiga and the Tensão of the start of
+## the week; the Rival has no state attributes. A win pays double the bet, a draw gives it back. The
+## change of the Motivação goes in the account of the week. Returns one result per Amistoso:
+## {"dragon", "rival", "bet", "result" (FightRules, seen from the dragon), "payout", "walkover"}.
+func _run_friendlies() -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	for friendly in friendlies:
+		var dragon := dragon_of(friendly["dragon"])
+		var player := dragon.duelist()
+		player.stats = rules.state_rules.fight_stats(player.stats, dragon.fatigue, dragon.tension)
+		var rival: Rival = championship.rivals[friendly["rival"]]
+		var result := FightRules.fight(player, rival.duelist(rules.championship_rules.rival_age),
+			rules.fight_balance.draw_band)
+		# The week account adds this change before the decay and clamps only at its end.
+		dragon.motivation += rules.state_rules.match_motivation(result, dragon.encounter_with(rival.id))
+		dragon.record_encounter(rival.id, result)
+		var payout: int = {FightRules.X_WINS: 2, FightRules.DRAW: 1, FightRules.Y_WINS: 0}[result] * friendly["bet"]
+		money += payout
+		results.append({"dragon": dragon.id, "rival": rival.id, "bet": friendly["bet"], "result": result,
+			"payout": payout, "walkover": false})
+	friendlies.clear()
+	return results
+
+
 static func _mean(values: Array[float]) -> float:
 	var total := 0.0
 	for value in values:
@@ -839,7 +897,7 @@ func _feed_dragons(actions: Array) -> Array[int]:
 			cost = mini(state_rules.meal_costs[Dragon.Meal.POOR], money)
 		money -= cost
 		var action := StateRules.Action.NONE
-		if entry["action"] == TOURNAMENT:
+		if entry["action"] in [TOURNAMENT, FRIENDLY]:
 			action = StateRules.Action.MATCH
 		elif entry["action"] >= 0:
 			action = StateRules.Action.TRAINING
