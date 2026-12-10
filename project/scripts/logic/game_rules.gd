@@ -106,6 +106,10 @@ extends Resource
 ## Index = level of a dragon: Regional, Nacional, Mundial (vault/llm/Progressão.md, Níveis).
 @export var tournament_levels: Array[TournamentLevel] = []
 
+@export_group("Championship")
+## The Campeonato Real and the Rivais (vault/llm/Campeonato.md, vault/llm/Rivais.md).
+@export var championship_rules: ChampionshipRules
+
 
 ## mean_power goes from 0 (no gene) to 1 (27 genes).
 func egg_price(mean_power: float) -> int:

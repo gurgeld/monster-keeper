@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="ChampionshipRules" format=3]
+
+[ext_resource type="Script" path="res://scripts/logic/championship_rules.gd" id="1"]
+[ext_resource type="Resource" path="res://data/rarities/shop.tres" id="rarity_shop"]
+
+[resource]
+script = ExtResource("1")
+kingdom_names = Array[String](["Norte", "Sul", "Leste", "Oeste"])
+division_names = Array[String](["A", "B", "C"])
+competitors_per_division = 8
+rounds = Array[PackedInt32Array]([PackedInt32Array(1, 2, 3, 4, 5, 6, 7, 8), PackedInt32Array(1, 3, 2, 4, 5, 7, 6, 8), PackedInt32Array(1, 4, 2, 6, 3, 7, 5, 8), PackedInt32Array(1, 5, 2, 3, 6, 7, 4, 8), PackedInt32Array(1, 6, 2, 5, 4, 7, 3, 8), PackedInt32Array(1, 7, 2, 8, 4, 6, 3, 5), PackedInt32Array(1, 8, 2, 7, 3, 6, 4, 5)])
+first_match_week = 13
+match_week_interval = 2
+legs = 2
+win_points = 3
+draw_points = 1
+promoted_count = 2
+excluded_count = 2
+rival_rarity = ExtResource("rarity_shop")
+entry_weeks_min = 20
+entry_weeks_max = 45
+season_training_weeks = 10
+career_min = 4
+career_max = 6
+hidden_seasons = 20
+rival_age = 75
+name_syllables = Array[String](["ba", "bo", "ca", "da", "do", "fa", "ga", "go", "ja", "ka", "la", "li", "lu", "ma", "mi", "na", "no", "ra", "ri", "ru", "sa", "ta", "to", "va", "xi", "za", "zu", "dra", "tri", "gor"])
+name_syllables_min = 2
+name_syllables_max = 3

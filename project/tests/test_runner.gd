@@ -156,6 +156,15 @@ func _initialize() -> void:
 		"test_entry_and_conception_do_not_share_a_week",
 		"test_pending_and_alert_of_a_tournament_with_no_entry",
 		"test_save_keeps_the_entries_and_the_tournament_report",
+		"test_championship_rounds_play_each_pair_twice",
+		"test_new_rival_has_unique_name_shop_genome_and_career_4_to_6",
+		"test_championship_points_3_1_0_and_tie_break_by_vitality_then_seed",
+		"test_season_plays_56_matches_per_division_and_the_stronger_wins",
+		"test_end_of_season_moves_2_up_2_down_and_excludes_the_last_2_of_c",
+		"test_vacancy_chain_with_1_and_2_retirements_in_a",
+		"test_new_world_has_4_kingdoms_of_3_divisions_of_8_rivals_after_the_hidden_seasons",
+		"test_game_plays_the_championship_in_the_weeks_of_the_note",
+		"test_save_keeps_the_rivals_divisions_and_results",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -2828,3 +2837,280 @@ func test_save_keeps_the_entries_and_the_tournament_report() -> bool:
 	broken["entries"] = [{"week": 8}]
 	check(Game.dict_error(broken) != "", "an incomplete entry is detected")
 	return true
+
+
+# --- Championship and Rivals (vault/llm/Campeonato.md, vault/llm/Rivais.md) ---
+
+func championship_rules() -> ChampionshipRules:
+	return load_rules().championship_rules
+
+
+func test_championship_rounds_play_each_pair_twice() -> bool:
+	var rules := championship_rules()
+	var weeks := rules.match_weeks()
+	check(weeks == [13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35, 37, 39], "matches in the odd weeks 13 to 39 (got %s)" % [weeks])
+	check(rules.pairs_of_week(13) == [[0, 1], [2, 3], [4, 5], [6, 7]], "week 13 is C1×C2, C3×C4, C5×C6, C7×C8")
+	check(rules.pairs_of_week(19) == [[0, 4], [1, 2], [5, 6], [3, 7]], "week 19 is C1×C5, C2×C3, C6×C7, C4×C8")
+	check(rules.pairs_of_week(33) == rules.pairs_of_week(19), "week 33 repeats week 19")
+	check(rules.pairs_of_week(14).is_empty() and rules.pairs_of_week(41).is_empty() and rules.pairs_of_week(11).is_empty(),
+		"no match out of the odd weeks 13 to 39")
+	var count := {}
+	var each_week_once := true
+	for week in weeks:
+		var seen := {}
+		for pair: Array in rules.pairs_of_week(week):
+			var key := "%d-%d" % [mini(pair[0], pair[1]), maxi(pair[0], pair[1])]
+			count[key] = count.get(key, 0) + 1
+			seen[pair[0]] = true
+			seen[pair[1]] = true
+		each_week_once = each_week_once and seen.size() == 8
+	check(each_week_once, "each competitor plays once in each match week")
+	check(count.size() == 28 and count.values().all(func(n: int) -> bool: return n == 2), "each pair plays 2 times")
+	return true
+
+
+func test_new_rival_has_unique_name_shop_genome_and_career_4_to_6() -> bool:
+	var championship := Championship.new(load_rules(), 401)
+	var names := {}
+	var careers := {}
+	var trained := true
+	for i in 300:
+		var rival := championship.new_rival()
+		names[rival.name] = true
+		careers[rival.career] = true
+		trained = trained and rival.stats.size() == 6 and rival.stats.min() > 30 and rival.seasons == 0
+	check(names.size() == 300, "each Rival has its own name (got %d names)" % names.size())
+	check(careers.keys().all(func(c: int) -> bool: return c >= 4 and c <= 6) and careers.size() == 3,
+		"the career is 4, 5 or 6 seasons (got %s)" % [careers.keys()])
+	check(trained, "a new Rival trained its entry weeks: every stat is above the hatch range")
+	var first: Rival = championship.rivals[1]
+	check(first.name == first.name.capitalize() and first.name.length() >= 4, "the name is syllables, with a capital letter")
+	var again := Championship.new(load_rules(), 401).new_rival()
+	check(again.to_dict() == first.to_dict(), "the same seed gives the same Rival")
+	check(Championship.new(load_rules(), 402).new_rival().to_dict() != first.to_dict(), "another seed gives another Rival")
+	return true
+
+
+## A championship of 1 kingdom whose Rivais have no gene and a fixed strength: in each division,
+## the Rival at index i is stronger than the one at index i + 1, and A is stronger than B, B than C.
+## careers: Rival index in the kingdom (0 to 23) -> career. The others never retire.
+func graded_championship(careers := {}) -> Championship:
+	var rules := load_rules().duplicate()
+	rules.championship_rules = rules.championship_rules.duplicate()
+	var kingdoms: Array[String] = ["Leste"]
+	rules.championship_rules.kingdom_names = kingdoms
+	var championship := Championship.new(rules, 403)
+	championship.divisions = [[[], [], []]]
+	for division in 3:
+		for i in 8:
+			var rival := championship.new_rival()
+			rival.genome = Genome.parse("")
+			var value := 900 - division * 300 - i * 30
+			rival.stats.assign([value, value, value, value, value, value])
+			rival.career = careers.get(division * 8 + i, 99)
+			championship.divisions[0][division].append(rival.id)
+	championship.start_season(1)
+	return championship
+
+
+func play_season(championship: Championship) -> void:
+	for week in championship.rules.match_weeks():
+		championship.play_week(week)
+
+
+func test_championship_points_3_1_0_and_tie_break_by_vitality_then_seed() -> bool:
+	var championship := graded_championship()
+	var ids: Array = championship.tables[0][2]
+	# 2 matches by hand: C1 beats C2, C3 and C4 draw.
+	championship.results.assign([
+		{"week": 13, "kingdom": 0, "division": 2, "a": ids[0], "b": ids[1], "result": FightRules.X_WINS},
+		{"week": 13, "kingdom": 0, "division": 2, "a": ids[2], "b": ids[3], "result": FightRules.DRAW},
+	])
+	var table := championship.standings(0, 2)
+	var points := {}
+	for row in table:
+		points[row["label"]] = [row["points"], row["wins"], row["draws"], row["losses"]]
+	check(points[0] == [3, 1, 0, 0] and points[1] == [0, 0, 0, 1] and points[2] == [1, 0, 1, 0] and points[3] == [1, 0, 1, 0],
+		"win 3, draw 1, loss 0 (got %s)" % [points])
+	check(table[0]["label"] == 0, "the winner is 1st")
+	var tied: Array = table.slice(1, 3).map(func(row: Dictionary) -> int: return row["rival"])
+	var stronger: int = ids[2] if championship.rivals[ids[2]].stats[0] > championship.rivals[ids[3]].stats[0] else ids[3]
+	check(tied[0] == stronger, "with the same points, the higher Vitalidade goes first")
+	# Same points and same Vitalidade: the seed decides, the same way each time.
+	for id: int in ids:
+		championship.rivals[id].stats.assign([500, 500, 500, 500, 500, 500])
+	championship.results.clear()
+	var order: Array = championship.standings(0, 2).map(func(row: Dictionary) -> int: return row["rival"])
+	var by_seed := ids.duplicate()
+	by_seed.sort_custom(func(x: int, y: int) -> bool:
+		return Game.event_seed(403, 1, x, "championship_tie_break") > Game.event_seed(403, 1, y, "championship_tie_break"))
+	check(order == by_seed, "with the same points and Vitalidade, the seed of the season decides")
+	championship.year = 2
+	var other_year: Array = championship.standings(0, 2).map(func(row: Dictionary) -> int: return row["rival"])
+	check(other_year != order, "another season gives another seed order")
+	return true
+
+
+func test_season_plays_56_matches_per_division_and_the_stronger_wins() -> bool:
+	var championship := graded_championship()
+	play_season(championship)
+	check(championship.results.size() == 3 * 56, "56 matches in each division")
+	for division in 3:
+		var order: Array = championship.standings(0, division).map(func(row: Dictionary) -> int: return row["rival"])
+		check(order == championship.divisions[0][division], "the table follows the strength in division %d" % division)
+		check(championship.standings(0, division)[0]["points"] == 42, "the strongest wins its 14 matches")
+	return true
+
+
+func test_end_of_season_moves_2_up_2_down_and_excludes_the_last_2_of_c() -> bool:
+	var championship := graded_championship()
+	var a: Array = championship.divisions[0][0].duplicate()
+	var b: Array = championship.divisions[0][1].duplicate()
+	var c: Array = championship.divisions[0][2].duplicate()
+	play_season(championship)
+	championship.end_season()
+	var after: Array = championship.divisions[0]
+	check(sorted(after[0]) == sorted(a.slice(0, 6) + b.slice(0, 2)), "A keeps its 6 first and gets the 2 first of B")
+	check(sorted(after[1]) == sorted(a.slice(6, 8) + b.slice(2, 6) + c.slice(0, 2)),
+		"B gets the 2 last of A and the 2 first of C")
+	check(sorted(after[2].filter(func(id: int) -> bool: return (b + c).has(id))) == sorted(b.slice(6, 8) + c.slice(2, 6)),
+		"C keeps its 3rd to 6th and gets the 2 last of B")
+	var new_ones: Array = after[2].filter(func(id: int) -> bool: return not (b + c).has(id))
+	check(new_ones.size() == 2 and not after[2].has(c[6]) and not after[2].has(c[7]),
+		"the 2 last of C leave, and 2 new Rivais enter C")
+	check(championship.rivals[a[0]].seasons == 1, "each Rival finished 1 season")
+	championship.start_season(2)
+	check(not championship.rivals.has(c[6]) and not championship.rivals.has(c[7]), "the excluded Rivais leave the world")
+	return true
+
+
+func test_vacancy_chain_with_1_and_2_retirements_in_a() -> bool:
+	# 1 retirement: the 1st of A (index 0) ends its career.
+	var championship := graded_championship({0: 1})
+	var a: Array = championship.divisions[0][0].duplicate()
+	var b: Array = championship.divisions[0][1].duplicate()
+	var c: Array = championship.divisions[0][2].duplicate()
+	play_season(championship)
+	championship.end_season()
+	var after: Array = championship.divisions[0]
+	check(sorted(after[0]) == sorted(a.slice(1, 6) + b.slice(0, 3)), "the vacancy in A goes to the 3rd of B")
+	check(sorted(after[1]) == sorted(a.slice(6, 8) + b.slice(3, 6) + c.slice(0, 3)), "the vacancy in B goes to the 3rd of C")
+	check(after[2].filter(func(id: int) -> bool: return not (b + c).has(id)).size() == 3, "3 new Rivais enter C")
+	check(not (after[0] + after[1] + after[2]).has(a[0]), "the retired Rival leaves")
+
+	# 2 retirements: the 1st of A and the 7th of A (the 7th was going down to B).
+	championship = graded_championship({0: 1, 6: 1})
+	a = championship.divisions[0][0].duplicate()
+	b = championship.divisions[0][1].duplicate()
+	c = championship.divisions[0][2].duplicate()
+	play_season(championship)
+	championship.end_season()
+	after = championship.divisions[0]
+	check(sorted(after[0]) == sorted(a.slice(1, 6) + b.slice(0, 3)), "the vacancy in A goes to the 3rd of B")
+	check(sorted(after[1]) == sorted([a[7]] + b.slice(3, 6) + c.slice(0, 4)),
+		"the 2 vacancies in B go to the 3rd and the 4th of C")
+	check(after[2].filter(func(id: int) -> bool: return not (b + c).has(id)).size() == 4, "4 new Rivais enter C")
+
+	# 2 retirements of Rivais that stay in A: the 3rd and the 4th of B go up.
+	championship = graded_championship({1: 1, 2: 1})
+	a = championship.divisions[0][0].duplicate()
+	b = championship.divisions[0][1].duplicate()
+	c = championship.divisions[0][2].duplicate()
+	play_season(championship)
+	championship.end_season()
+	after = championship.divisions[0]
+	check(sorted(after[0]) == sorted([a[0]] + a.slice(3, 6) + b.slice(0, 4)), "the 2 vacancies in A go to the 3rd and the 4th of B")
+	check(sorted(after[1]) == sorted(a.slice(6, 8) + b.slice(4, 6) + c.slice(0, 4)),
+		"the 2 vacancies in B go to the 3rd and the 4th of C")
+	return true
+
+
+func test_new_world_has_4_kingdoms_of_3_divisions_of_8_rivals_after_the_hidden_seasons() -> bool:
+	var championship := Championship.new(load_rules(), 404)
+	championship.create_world()
+	check(championship.year == 1 and championship.results.is_empty(), "the world is at the start of the season of year 1")
+	var ids := {}
+	var shape_ok := championship.divisions.size() == 4 and championship.tables.size() == 4
+	for kingdom in 4:
+		shape_ok = shape_ok and championship.divisions[kingdom].size() == 3
+		for division in 3:
+			shape_ok = shape_ok and championship.divisions[kingdom][division].size() == 8 \
+				and sorted(championship.tables[kingdom][division]) == sorted(championship.divisions[kingdom][division])
+			for id: int in championship.divisions[kingdom][division]:
+				ids[id] = true
+	check(shape_ok, "4 kingdoms × 3 divisions × 8 Rivais, and each table has the Rivais of its division")
+	check(ids.size() == 96 and championship.rivals.size() == 96, "96 different Rivais, and the ones that left are gone")
+	var names := {}
+	var seasons := {}
+	var careers_ok := true
+	for rival: Rival in championship.rivals.values():
+		names[rival.name] = true
+		seasons[rival.seasons] = true
+		careers_ok = careers_ok and rival.seasons < rival.career
+	check(names.size() == 96, "the names are unique in the world")
+	check(careers_ok and seasons.size() >= 4, "the careers are spread: Rivais of 0 to 5 seasons (got %s)" % [seasons.keys()])
+	var mean := func(division: int) -> float:
+		var total := 0.0
+		for kingdom in 4:
+			for id: int in championship.divisions[kingdom][division]:
+				total += FightRules.vitality(championship.rivals[id].duelist(75))
+		return total / 32.0
+	check(mean.call(0) > mean.call(1) and mean.call(1) > mean.call(2), "A is stronger than B, and B than C")
+	var again := Championship.new(load_rules(), 404)
+	again.create_world()
+	check(again.to_dict() == championship.to_dict(), "the same seed gives the same world")
+	return true
+
+
+func test_game_plays_the_championship_in_the_weeks_of_the_note() -> bool:
+	var game := new_game(405)
+	game.create_world()
+	var championship := game.championship
+	check(championship.year == 1 and championship.tables.size() == 4, "a new game has the world and the tables of year 1")
+	advance_to(game, 13)
+	check(championship.results.is_empty(), "no match before week 13")
+	game.advance_week()
+	check(championship.results.size() == 4 * 3 * 4 and championship.results.all(func(bout: Dictionary) -> bool:
+		return bout["week"] == 13), "week 13: 4 matches in each of the 12 divisions")
+	game.advance_week()
+	check(championship.results.size() == 48, "no match in week 14")
+	advance_to(game, 39)
+	var tables := championship.tables.duplicate(true)
+	game.advance_week()
+	check(championship.results.size() == 14 * 48, "14 match weeks in the season")
+	check(championship.tables == tables and championship.divisions != tables,
+		"after week 39 the tables of the season stay, and the divisions change")
+	var rival: Rival = championship.rivals[championship.divisions[0][0][0]]
+	var stats := rival.stats.duplicate()
+	advance_to(game, 53)
+	check(championship.year == 2 and championship.results.is_empty(), "week 1 of year 2 starts the season 2")
+	check(rival.stats != stats, "each Rival trains in week 1")
+	check(championship.tables[0][0].has(rival.id), "the new tables have the Rivais of the divisions")
+	return true
+
+
+func test_save_keeps_the_rivals_divisions_and_results() -> bool:
+	var game := new_game(406)
+	game.create_world()
+	advance_to(game, 20)
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with the Campeonato opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.to_dict() == game.to_dict(), "the Rivais, the divisions, the tables and the results survive the save")
+	check(loaded.championship.standings(1, 2) == game.championship.standings(1, 2), "the table is the same after the load")
+	advance_to(game, 40)
+	advance_to(loaded, 40)
+	check(loaded.to_dict() == game.to_dict(), "the loaded game plays the same season")
+	var broken: Dictionary = parsed["data"]["game"].duplicate(true)
+	broken["championship"]["results"][0]["a"] = 999999
+	check(Game.dict_error(broken) != "", "a result of an unknown Rival is detected")
+	check(SaveFormat.CURRENT_VERSION == 3, "the Campeonato changes the save version")
+	var old := SaveFormat.parse(JSON.stringify({"save_version": 2, "game": {}, "report": {}}))
+	check(old["status"] == SaveFormat.Status.CANNOT_MIGRATE, "a save of version 2 does not open")
+	return true
+
+
+func sorted(ids: Array) -> Array:
+	var copy := ids.duplicate()
+	copy.sort()
+	return copy

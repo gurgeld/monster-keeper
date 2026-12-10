@@ -7,17 +7,21 @@ extends RefCounted
 ## INVALID is a broken file: the store tries the backup.
 enum Status { OK, NEWER, INVALID, CANNOT_MIGRATE }
 
-const CURRENT_VERSION := 2
+const CURRENT_VERSION := 3
 ## Version 1 is the old design (monsters with breeds). It cannot become a dragon save
 ## (vault/llm/Save.md, Migração impossível).
 const OLD_DESIGN_TEXT := "Este save é do design antigo e não abre nesta versão do jogo."
+## Version 2 is from before the changes of December (spec #78): old saves do not work any more,
+## a decision of Daniel. The player starts a new game.
+const BEFORE_CHAMPIONSHIP_TEXT := "Este save é de antes do Campeonato e não abre nesta versão do jogo. Comece um novo jogo."
 
 
 ## migrations()[i] takes a save from version i + 1 to version i + 2. A step that cannot
 ## migrate returns a String with the reason (or null).
 ## Add one function here each time CURRENT_VERSION goes up.
 static func migrations() -> Array[Callable]:
-	return [func(_data: Dictionary) -> Variant: return OLD_DESIGN_TEXT]
+	return [func(_data: Dictionary) -> Variant: return OLD_DESIGN_TEXT,
+		func(_data: Dictionary) -> Variant: return BEFORE_CHAMPIONSHIP_TEXT]
 
 
 ## The save of a game: the state and the week report the player did not see yet.

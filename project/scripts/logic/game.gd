@@ -43,6 +43,8 @@ var conceptions: Array[Array] = []
 ## Records of the dead dragons: {"id", "name", "stats", "wins", "titles"}. A sold dragon does not
 ## enter (vault/llm/Progressão.md, Venda). The memorial has no effect on the game.
 var memorial: Array[Dictionary] = []
+## The Campeonato of the 4 kingdoms and its Rivais. Empty until create_world.
+var championship: Championship
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -50,7 +52,24 @@ func _init(game_rules: GameRules, new_game_seed: int) -> void:
 	game_seed = new_game_seed
 	money = rules.starting_money
 	slots = rules.starting_slots
+	championship = Championship.new(rules, game_seed)
 	_refresh_shop()
+
+
+## The world of the Rivais for a new game: the hidden seasons, then the season of year 1
+## (vault/llm/Rivais.md, Mundo inicial). Apart from _init, so a game from a save does not make it again.
+func create_world() -> void:
+	championship.create_world()
+
+
+## The year of a week: week 1 to 52 is year 1 (vault/llm/Calendário.md).
+static func year_of(absolute_week: int) -> int:
+	return (absolute_week - 1) / 52 + 1
+
+
+## The week of the year: 1 to 52.
+static func week_of_year(absolute_week: int) -> int:
+	return (absolute_week - 1) % 52 + 1
 
 
 ## The seed of one roll. Each roll makes its own RandomNumberGenerator with it,
@@ -91,6 +110,9 @@ func advance_week() -> Dictionary:
 	var start := dragons.map(func(dragon: Dragon) -> Array[int]: return [dragon.fatigue, dragon.tension])
 	report["actions"] = _run_actions(decided)
 	report["tournaments"] = _run_tournaments()
+	championship.play_week(week_of_year(week))
+	if week_of_year(week) == rules.championship_rules.last_match_week():
+		championship.end_season()
 	report["limits"] = _limits_reached(start)
 	_do_conceptions()
 	# 3. Age:
@@ -102,6 +124,8 @@ func advance_week() -> Dictionary:
 	# 6. World:
 	report["diet_falls"] = _feed_dragons()
 	week += 1
+	if week_of_year(week) == 1:
+		championship.start_season(year_of(week))
 	report["shop_refreshed"] = week >= shop_refresh_week
 	if report["shop_refreshed"]:
 		_refresh_shop()
@@ -856,6 +880,7 @@ func to_dict() -> Dictionary:
 		"memorial": memorial.duplicate(true),
 		"conceptions": conceptions.duplicate(true),
 		"entries": entries.duplicate(true),
+		"championship": championship.to_dict(),
 	}
 
 
@@ -888,6 +913,9 @@ static func dict_error(data: Dictionary) -> String:
 	if not _is_list_of(data.get("entries", []), func(entry: Variant) -> bool:
 			return _has_whole_numbers(entry, ["week", "level", "dragon", "fee"])):
 		return "O campo \"entries\" não é uma lista de inscrições completas."
+	# A game dict with no "championship" (as the old saves of the migration tests) reads as an empty one.
+	if data.has("championship"):
+		return Championship.dict_error(data["championship"])
 	return ""
 
 
@@ -1018,4 +1046,6 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	for entry: Dictionary in data.get("entries", []):
 		game.entries.append({"week": int(entry["week"]), "level": int(entry["level"]), "dragon": int(entry["dragon"]),
 			"fee": int(entry["fee"])})
+	if data.has("championship"):
+		game.championship = Championship.from_dict(data["championship"], game_rules, game.game_seed)
 	return game

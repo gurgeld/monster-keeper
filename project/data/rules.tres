@@ -10,6 +10,7 @@
 [ext_resource type="Resource" path="res://data/training_rules.tres" id="training_rules"]
 [ext_resource type="Resource" path="res://data/enchantment_rules.tres" id="enchantment_rules"]
 [ext_resource type="Resource" path="res://data/fight_balance.tres" id="fight_balance"]
+[ext_resource type="Resource" path="res://data/championship_rules.tres" id="championship_rules"]
 
 [resource]
 script = ExtResource("1")
@@ -61,3 +62,4 @@ motivation_step = 10
 opponent_count = 5
 opponent_age = 75
 tournament_levels = Array[ExtResource("4")]([ExtResource("level_regional"), ExtResource("level_nacional"), ExtResource("level_mundial")])
+championship_rules = ExtResource("championship_rules")
