@@ -50,3 +50,11 @@ advance_until_alert_weeks = 60
 fight_balance = ExtResource("fight_balance")
 championship_rules = ExtResource("championship_rules")
 friendly_weeks = Array[int]([1, 4, 9, 11, 14, 17, 19, 22, 24, 27, 30, 32, 35, 37, 40, 43, 45, 48, 50])
+max_prestige = 1000
+prestige_values = Dictionary[String, int]({
+"championship_a": 40,
+"championship_b": 20,
+"championship_c": 10,
+"friendly": 3,
+"imperial": 80
+})

@@ -182,6 +182,8 @@ func _initialize() -> void:
 		"test_rival_plays_the_friendly_and_the_championship_in_the_same_week",
 		"test_sale_gives_the_bet_of_the_friendly_back",
 		"test_save_keeps_the_friendlies_and_the_friendly_report",
+		"test_prestige_starts_at_0_and_a_match_adds_or_takes_the_value_of_the_competition",
+		"test_prestige_stays_between_0_and_1000",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3507,4 +3509,38 @@ func test_save_keeps_the_friendlies_and_the_friendly_report() -> bool:
 	var broken_report: Dictionary = parsed["data"]["report"].duplicate(true)
 	broken_report["friendlies"][0].erase("payout")
 	check(Game.report_error(broken_report) != "", "an Amistoso result with no payout is detected")
+	return true
+
+
+# --- Prestígio (vault/llm/Prestígio.md) ---
+
+
+func test_prestige_starts_at_0_and_a_match_adds_or_takes_the_value_of_the_competition() -> bool:
+	var rules := load_rules()
+	check(rules.prestige_values == {"friendly": 3, "championship_c": 10, "championship_b": 20, "championship_a": 40,
+		"imperial": 80}, "the value of each competition (got %s)" % [rules.prestige_values])
+	var game := new_game(540)
+	check(game.prestige == 0, "the game starts with prestige 0")
+	game.add_match_prestige("championship_c", FightRules.X_WINS)
+	check(game.prestige == 10, "a win in C adds 10")
+	game.add_match_prestige("imperial", FightRules.X_WINS)
+	check(game.prestige == 90, "a win in the Imperial adds 80")
+	game.add_match_prestige("championship_a", FightRules.Y_WINS)
+	check(game.prestige == 50, "a defeat in A takes 40")
+	game.add_match_prestige("championship_b", FightRules.DRAW)
+	check(game.prestige == 50, "a draw changes nothing")
+	game.add_match_prestige("friendly", FightRules.Y_WINS)
+	check(game.prestige == 47, "a defeat in an Amistoso takes 3")
+	return true
+
+
+func test_prestige_stays_between_0_and_1000() -> bool:
+	var game := new_game(541)
+	game.add_match_prestige("championship_a", FightRules.Y_WINS)
+	check(game.prestige == 0, "a defeat at 0 stays at 0")
+	game.prestige = 990
+	game.add_match_prestige("imperial", FightRules.X_WINS)
+	check(game.prestige == 1000, "a win at 990 stops at 1000")
+	game.add_match_prestige("championship_c", FightRules.X_WINS)
+	check(game.prestige == 1000, "a win at 1000 stays at 1000")
 	return true

@@ -51,6 +51,8 @@ var friendlies: Array[Dictionary] = []
 ## Saved routines: {"name", "steps", "rules"} each. A template is a copy: it is not linked to
 ## any dragon (vault/llm/Treino semanal.md, Rotina salva). No limit.
 var templates: Array[Dictionary] = []
+## The prestige of the player, 0 to rules.max_prestige (vault/llm/Prestígio.md).
+var prestige := 0
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -658,6 +660,13 @@ func _end_championship_season() -> Array[Dictionary]:
 			"division": place["division"], "place": place["place"]})
 	return [{"year": championship.year, "division": place["division"], "place": place["place"], "prize": prize,
 		"egg": egg_id, "dragon": dragon.id if dragon != null else 0}]
+
+
+## The prestige of 1 match of a dragon of the player: a win adds the value of the competition, a defeat
+## (also by W.O.) takes it, a draw changes nothing (vault/llm/Prestígio.md). competition is a key of
+## rules.prestige_values; result is FightRules, seen from the player.
+func add_match_prestige(competition: String, result: int) -> void:
+	prestige = clampi(prestige + result * rules.prestige_values[competition], 0, rules.max_prestige)
 
 
 ## Returns "" if this pair can conceive in this week, or the reason it cannot

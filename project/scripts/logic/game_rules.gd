@@ -96,6 +96,13 @@ extends Resource
 ## The weeks of the year with an Amistoso (vault/llm/Amistoso.md).
 @export var friendly_weeks: Array[int] = []
 
+@export_group("Prestige")
+## The prestige of the player stays in 0..max_prestige (vault/llm/Prestígio.md).
+@export var max_prestige: int = 1000
+## Competition -> the prestige a win adds and a defeat takes: "friendly", "championship_" + the division
+## name in lower case, "imperial".
+@export var prestige_values: Dictionary[String, int] = {}
+
 
 ## mean_power goes from 0 (no gene) to 1 (27 genes).
 func egg_price(mean_power: float) -> int:
