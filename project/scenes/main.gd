@@ -6,6 +6,7 @@ const RULES_PATH := "res://data/rules.tres"
 ## Screen ID → title, in the order of the "Mais" menu.
 const SCREENS := {
 	"calendar": "Calendário",
+	"championship": "Campeonato",
 	"shop": "Loja",
 	"eggs": "Ovos",
 	"notebook": "Caderno de palavras",
@@ -43,6 +44,8 @@ var blocked_reason := ""
 ## The pair chosen on the Breeding screen. 0 is no dragon.
 var breeding_father_id := 0
 var breeding_mother_id := 0
+## The kingdom the Championship screen shows. -1 is the kingdom of the player.
+var championship_kingdom := -1
 ## Keeps the JavaScript callback of the file upload alive while the browser waits.
 var file_callback: JavaScriptObject
 
@@ -703,6 +706,7 @@ func on_conceive(father_id: int, mother_id: int) -> void:
 func start_new_game() -> void:
 	# The game seed is rolled with no choice by the player.
 	game = Game.new(load(RULES_PATH) as GameRules, randi())
+	game.create_world()
 	last_report = {}
 	save_now()
 	show_week()
@@ -891,6 +895,8 @@ func show_screen(screen: String) -> void:
 	match screen:
 		"calendar":
 			show_calendar()
+		"championship":
+			show_championship()
 		"shop":
 			show_shop()
 		"eggs":
@@ -1003,3 +1009,67 @@ func add_tournament_card(result: Dictionary) -> void:
 			stats.append("%s %d" % [STAT_NAMES[stat], int(opponent["stats"][stat])])
 		add_label("Oponente %d: %s" % [i + 1, "  ".join(stats)], 16, box)
 		add_label("    %s" % resistance_text(Genome.parse(opponent["genome"])), 14, box)
+
+
+# --- Championship (vault/llm/Campeonato.md, vault/llm/Rivais.md) ---
+
+## The tables of the 3 divisions of a kingdom and the results of each week, with the stats of each Rival.
+func show_championship(kingdom := championship_kingdom) -> void:
+	var championship := game.championship
+	var rules := championship.rules
+	championship_kingdom = kingdom if kingdom >= 0 else rules.player_kingdom
+	clear_content()
+	add_label(SCREENS["championship"], 28)
+	if championship.tables.is_empty():
+		add_label("Esta partida não tem o mundo dos Rivais. Comece um novo jogo na tela Jogo.")
+		add_button("Voltar", show_week).grab_focus()
+		return
+	add_label("Temporada do ano %d. Partidas nas semanas ímpares de %d a %d." % [championship.year,
+		rules.match_weeks()[0], rules.last_match_week()])
+	var kingdoms := HBoxContainer.new()
+	content.add_child(kingdoms)
+	for index in rules.kingdom_names.size():
+		add_button("Reino do %s" % rules.kingdom_names[index], show_championship.bind(index), kingdoms) \
+			.disabled = index == championship_kingdom
+	for division in rules.division_names.size():
+		add_label("Divisão %s" % rules.division_names[division], 22)
+		var table := championship.standings(championship_kingdom, division)
+		for place in table.size():
+			var row: Dictionary = table[place]
+			var rival: Rival = championship.rivals[row["rival"]]
+			add_label("%dº  C%d  %s — %d pts (%dV %dE %dD) — Vitalidade %d" % [place + 1, row["label"] + 1, rival.name,
+				row["points"], row["wins"], row["draws"], row["losses"], roundi(row["vitality"])])
+			add_label("    %s" % rival_stats_text(rival), 14)
+	add_label("Resultados", 22)
+	var any := false
+	for week in rules.match_weeks():
+		var bouts := championship.results.filter(func(bout: Dictionary) -> bool:
+			return bout["week"] == week and bout["kingdom"] == championship_kingdom)
+		if bouts.is_empty():
+			continue
+		any = true
+		add_label("Semana %d" % week, 18)
+		for bout: Dictionary in bouts:
+			add_label("    Divisão %s: %s" % [rules.division_names[bout["division"]], bout_text(bout)])
+	if not any:
+		add_label("Nenhuma partida desta temporada ainda.")
+	add_button("Voltar", show_week).grab_focus()
+
+
+func rival_stats_text(rival: Rival) -> String:
+	var parts := PackedStringArray()
+	for stat in STAT_NAMES.size():
+		parts.append("%s %d" % [STAT_NAMES[stat], rival.stats[stat]])
+	return "  ".join(parts)
+
+
+## "Fulano vence Beltrano" or "Fulano empata com Beltrano".
+func bout_text(bout: Dictionary) -> String:
+	var a: String = game.championship.rivals[bout["a"]].name
+	var b: String = game.championship.rivals[bout["b"]].name
+	match bout["result"]:
+		FightRules.X_WINS:
+			return "%s vence %s" % [a, b]
+		FightRules.Y_WINS:
+			return "%s vence %s" % [b, a]
+	return "%s empata com %s" % [a, b]

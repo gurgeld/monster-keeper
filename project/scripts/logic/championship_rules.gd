@@ -6,6 +6,8 @@ extends Resource
 @export_group("Format")
 ## The kingdoms of the world, in a fixed order.
 @export var kingdom_names: Array[String] = []
+## The index of the kingdom of the player in kingdom_names.
+@export var player_kingdom: int = 2
 ## The divisions of each kingdom, the strongest first.
 @export var division_names: Array[String] = []
 @export var competitors_per_division: int = 8
