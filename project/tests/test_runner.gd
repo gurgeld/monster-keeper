@@ -151,6 +151,7 @@ func _initialize() -> void:
 		"test_tournament_adds_fatigue_and_tension_with_high_fatigue",
 		"test_dragon_fights_with_the_age_of_the_start_of_the_week",
 		"test_opponents_follow_the_level",
+		"test_level_stat_range_holds_every_hatch_stat",
 		"test_same_edition_gives_same_opponents",
 		"test_sale_and_death_cancel_the_entries_and_give_the_fee_back",
 		"test_entry_and_conception_do_not_share_a_week",
@@ -1575,8 +1576,8 @@ func test_training_week_follows_the_note_example() -> bool:
 	var dragon: Dragon = game.dragons[0]
 	check(game.set_routine(dragon.id, [GOLPE_TRAINING], []) == "", "the routine can have a training")
 	var report := game.advance_week()
-	check(dragon.stats == [128, 10, 10, 68, 10, 33], "Golpe +28, Velocidade +18, Inteligência +13 (got %s)" % [dragon.stats])
-	check(report["actions"] == [{"dragon": dragon.id, "action": GOLPE_TRAINING, "gains": [28, 0, 0, 18, 0, 13]}],
+	check(dragon.stats == [156, 10, 10, 86, 10, 47], "Golpe +56, Velocidade +36, Inteligência +27 (got %s)" % [dragon.stats])
+	check(report["actions"] == [{"dragon": dragon.id, "action": GOLPE_TRAINING, "gains": [56, 0, 0, 36, 0, 27]}],
 		"the report has the action and the gain of each stat (got %s)" % [report["actions"]])
 	return true
 
@@ -1591,7 +1592,7 @@ func test_training_gain_uses_the_state_of_the_start_of_the_week() -> bool:
 	dragon.motivation = 30
 	dragon.hunger = -20
 	var report := game.advance_week()
-	check(report["actions"][0]["gains"] == [26, 0, 0, 17, 0, 13],
+	check(report["actions"][0]["gains"] == [52, 0, 0, 34, 0, 25],
 		"the gain uses the Fator geral of the start of the week (got %s)" % [report["actions"][0]["gains"]])
 	check(dragon.fatigue == 55, "the Fadiga changes after the gain")
 	return true
@@ -1733,7 +1734,7 @@ func test_hunger_walks_10_points_to_the_diet_target() -> bool:
 	check(game.set_diet(dragon.id, Dragon.Diet.HIGH) == "", "the diet changes with no week")
 	game.set_routine(dragon.id, [GOLPE_TRAINING], [])
 	var first := game.advance_week()
-	check(first["actions"][0]["gains"][TrainingRules.Stat.GOLPE] == 28, "the gain uses the Fome of the start of the week")
+	check(first["actions"][0]["gains"][TrainingRules.Stat.GOLPE] == 56, "the gain uses the Fome of the start of the week")
 	var seen: Array = [dragon.hunger]
 	for i in 6:
 		game.advance_week()
@@ -1889,9 +1890,9 @@ func test_training_gain_note_example() -> bool:
 	var points: Array[int] = [100, 10, 10, 50, 10, 20]
 	var bonus: Array[float] = [1.3, 1.0, 1.0, 1.0, 1.0, 1.1]
 	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0)
-	check(gains[TrainingRules.Stat.GOLPE] == 28, "Golpe 100 pts, bonus 130% gains 28")
-	check(gains[TrainingRules.Stat.VELOCIDADE] == 18, "Velocidade 50 pts, bonus 100% gains 18")
-	check(gains[TrainingRules.Stat.INTELIGENCIA] == 13, "Inteligência 20 pts, bonus 110% gains 13")
+	check(gains[TrainingRules.Stat.GOLPE] == 56, "Golpe 100 pts, bonus 130% gains 56")
+	check(gains[TrainingRules.Stat.VELOCIDADE] == 36, "Velocidade 50 pts, bonus 100% gains 36")
+	check(gains[TrainingRules.Stat.INTELIGENCIA] == 27, "Inteligência 20 pts, bonus 110% gains 27")
 	check(gains[TrainingRules.Stat.MORDIDA] == 0, "Golpe training gives nothing to Mordida")
 	return true
 
@@ -2731,6 +2732,32 @@ func test_opponents_follow_the_level() -> bool:
 	check(means[0] < means[1] and means[1] < means[2], "the opponents are stronger at each level (got %s)" % [means])
 	var game := new_game(317)
 	check(game.level_stat_range(REGIONAL)[1] < game.level_stat_range(WORLD)[1], "the stat range goes up with the level")
+	return true
+
+
+## The gain is not monotone in the start stat (a low stat gains more), so the range must hold every
+## hatch stat, not only the lowest and the highest.
+func test_level_stat_range_holds_every_hatch_stat() -> bool:
+	var game := new_game(318)
+	var training_rules := game.rules.training_rules
+	for level in game.rules.tournament_levels.size():
+		var level_data: TournamentLevel = game.rules.tournament_levels[level]
+		var stat_range := game.level_stat_range(level)
+		for hatch in range(game.rules.initial_stat_min, game.rules.initial_stat_max + 1):
+			for bonus_value: float in [1.0, 1.7]:
+				var weeks := level_data.training_weeks_min if bonus_value == 1.0 else level_data.training_weeks_max
+				var stats: Array[int] = []
+				var bonus: Array[float] = []
+				for stat in TrainingRules.Stat.size():
+					stats.append(hatch)
+					bonus.append(bonus_value)
+				for week in weeks:
+					var training: int = Game.OPPONENT_TRAININGS[week % Game.OPPONENT_TRAININGS.size()]
+					var gains := training_rules.gains(training, stats, bonus, 1.0)
+					for stat in gains.size():
+						stats[stat] += gains[stat]
+				check(stats.min() >= stat_range[0] and stats.max() <= stat_range[1],
+					"level %d, hatch %d, bonus %.1f: %s in %s" % [level, hatch, bonus_value, stats, stat_range])
 	return true
 
 
