@@ -186,6 +186,7 @@ func _initialize() -> void:
 		"test_prestige_stays_between_0_and_1000",
 		"test_championship_match_changes_the_prestige_by_the_division",
 		"test_friendly_changes_the_prestige_by_3",
+		"test_save_keeps_the_prestige_and_its_change_in_the_report",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3578,4 +3579,22 @@ func test_friendly_changes_the_prestige_by_3() -> bool:
 	var report := game.advance_week()
 	check(report["friendlies"][0]["walkover"] and game.prestige == 47 and report["prestige_change"] == -3,
 		"an Amistoso lost by W.O. takes 3")
+	return true
+
+
+func test_save_keeps_the_prestige_and_its_change_in_the_report() -> bool:
+	var played := play_friendly(520, 500, 300, 100)
+	var game: Game = played[0]
+	game.prestige = 640
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, played[1])))
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with prestige opens")
+	check(parsed["data"]["report"]["prestige_change"] == 3, "the report keeps the change of the prestige")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.prestige == 640 and loaded.to_dict() == game.to_dict(), "the prestige survives the save")
+	var broken: Dictionary = parsed["data"]["game"].duplicate(true)
+	broken["prestige"] = "alto"
+	check(Game.dict_error(broken) != "", "a prestige that is not a number is detected")
+	var broken_report: Dictionary = parsed["data"]["report"].duplicate(true)
+	broken_report["prestige_change"] = "3"
+	check(Game.report_error(broken_report) != "", "a change of prestige that is not a number is detected")
 	return true

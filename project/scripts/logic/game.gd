@@ -1085,6 +1085,7 @@ func to_dict() -> Dictionary:
 		"friendlies": friendlies.duplicate(true),
 		"championship": championship.to_dict(),
 		"templates": templates.duplicate(true),
+		"prestige": prestige,
 	}
 
 
@@ -1123,6 +1124,9 @@ static func dict_error(data: Dictionary) -> String:
 	if not _is_list_of(data.get("templates"), func(template: Variant) -> bool:
 			return template is Dictionary and template.get("name") is String and _is_routine_lists(template)):
 		return "O campo \"templates\" não é uma lista de modelos completos."
+	# A game dict with no "prestige" (as the old saves of the migration tests) has prestige 0.
+	if not _is_whole_number(data.get("prestige", 0)):
+		return "O prestígio não é um número inteiro."
 	# A game dict with no "championship" (as the old saves of the migration tests) reads as an empty one.
 	if data.has("championship"):
 		return Championship.dict_error(data["championship"])
@@ -1208,6 +1212,8 @@ static func report_error(report: Dictionary) -> String:
 			return _has_whole_numbers(result, ["dragon", "rival", "bet", "result", "payout"]) \
 				and result.get("walkover") is bool):
 		return "O relatório não tem os resultados de Amistoso completos."
+	if not _is_whole_number(report.get("prestige_change", 0)):
+		return "A mudança de prestígio do relatório não é um número inteiro."
 	if report.has("last_week") and not _is_whole_number(report["last_week"]):
 		return "O relatório não tem a última semana."
 	if report.has("stop") and not (report["stop"] is String and _is_whole_number(report.get("weeks"))
@@ -1266,6 +1272,7 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	for template: Dictionary in data["templates"]:
 		var routine := Routine.from_dict({"steps": template["steps"], "rules": template["rules"], "next_step": 0})
 		game.templates.append({"name": template["name"], "steps": routine.steps, "rules": routine.rules})
+	game.prestige = int(data.get("prestige", 0))
 	if data.has("championship"):
 		game.championship = Championship.from_dict(data["championship"], game_rules, game.game_seed)
 	return game
