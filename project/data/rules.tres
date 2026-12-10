@@ -11,6 +11,7 @@
 [ext_resource type="Resource" path="res://data/enchantment_rules.tres" id="enchantment_rules"]
 [ext_resource type="Resource" path="res://data/fight_balance.tres" id="fight_balance"]
 [ext_resource type="Resource" path="res://data/championship_rules.tres" id="championship_rules"]
+[ext_resource type="Resource" path="res://data/state_rules.tres" id="state_rules"]
 
 [resource]
 script = ExtResource("1")
@@ -24,7 +25,8 @@ free_egg_rarity = ExtResource("rarity_free_egg")
 egg_min_price = 400
 egg_max_price = 900
 egg_sale_share = 0.2
-old_dragon_sale_share = 0.5
+dragon_sale_power_weight = 2000.0
+dragon_sale_vitality_weight = 0.5
 incubation_weeks = 4
 initial_stat_min = 10
 initial_stat_max = 30
@@ -36,14 +38,7 @@ training_rules = ExtResource("training_rules")
 routine_max_steps = 8
 routine_max_rules = 3
 new_rule_fatigue = 80
-training_fatigue = 15
-high_fatigue = 61
-tension_from_high_fatigue = 5
-rest_fatigue = Array[int]([10, 20, 30])
-rest_tension = Array[int]([0, 5, 10])
-diet_hunger_targets = Array[int]([50, 0, -50])
-hunger_step = 10
-diet_costs = Array[int]([2, 5, 10])
+state_rules = ExtResource("state_rules")
 pending_fatigue = 80
 alert_fatigue = 80
 alert_tension = 70
@@ -58,7 +53,6 @@ recovery_weeks = 3
 advance_until_alert_weeks = 60
 calendar_weeks = 12
 fight_balance = ExtResource("fight_balance")
-motivation_step = 10
 opponent_count = 5
 opponent_age = 75
 tournament_levels = Array[ExtResource("4")]([ExtResource("level_regional"), ExtResource("level_nacional"), ExtResource("level_mundial")])

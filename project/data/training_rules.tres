@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 modifiers = Array[PackedFloat64Array]([PackedFloat64Array(1.0, 0.0, 0.0, 0.667, 0.0, 0.333), PackedFloat64Array(0.0, 1.0, 0.0, 0.333, 0.667, 0.0), PackedFloat64Array(0.0, 0.0, 1.0, 0.0, 0.333, 0.667), PackedFloat64Array(0.333, 0.333, 0.333, 0.333, 0.333, 0.333), PackedFloat64Array(0.0, 0.0, 0.0, 1.0, 0.667, 0.333), PackedFloat64Array(0.0, 0.0, 0.0, 0.333, 1.0, 0.667), PackedFloat64Array(0.0, 0.0, 0.0, 0.667, 0.333, 1.0)])
-base_gain = 100.0
+base_gain = 200.0
 stat_cap = 999
 fatigue_weight = 0.4
 tension_weight = 0.5

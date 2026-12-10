@@ -36,6 +36,12 @@ novo valor = valor + efeito da ação + efeito da refeição (só a Fome) + degr
 
 **Por quê:** *decisão do Daniel.* Assim o descanso fica simples e previsível.
 
+**Detalhes da implementação** (ticket #81, decisões da LLM, a confirmar com o Daniel):
+
+- A degradação da Motivação usa o valor depois do resultado das partidas. Exemplo: Motivação 2 e uma vitória (+9) dá 11 − 4 = 7.
+- Um dragão que nasce na semana não paga a refeição e não faz a conta nessa semana. Ele começa a semana seguinte com os 4 valores em 0.
+- Cada dragão paga a refeição na ordem dos dragões, depois da semana inteira (inclusive dos prêmios).
+
 ## Efeito de cada ação
 
 | Ação | Fadiga | Tensão | Fome | Motivação |
@@ -70,6 +76,7 @@ Exemplo: Fadiga 75 → −10% em Precisão e Velocidade. Fadiga 100 → −20%. 
   - Os bônus **somam**. Exemplo: a primeira vitória depois de uma derrota dá 6 + 3 + 6 = +15.
   - "Oponente" é o dragão oponente. O jogo guarda o histórico de encontros de cada dragão do jogador.
 - **Em −100**, o dragão recusa toda ação: ele descansa de forma obrigatória, e uma partida marcada vira **derrota por W.O.** A degradação natural (+4 por semana) tira o dragão desta situação.
+  - *Decisão da LLM (ticket #81):* uma concepção marcada com este dragão não acontece, e o outro pai segue a rotina. Na derrota por W.O., a taxa de inscrição não volta.
 
 ## Fome
 
