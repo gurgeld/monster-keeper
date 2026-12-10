@@ -74,6 +74,7 @@ func _initialize() -> void:
 		"test_routine_rule_on_fatigue_decides_the_week",
 		"test_routine_list_starts_again_only_when_the_list_changes",
 		"test_invalid_routine_is_refused",
+		"test_new_routine_rule_is_rest_with_fatigue_80",
 		"test_hunger_walks_10_points_to_the_diet_target",
 		"test_diet_costs_money_every_week",
 		"test_diet_falls_to_low_without_money",
@@ -1643,6 +1644,17 @@ func test_another_action_resets_the_rest_count() -> bool:
 		seen.append([dragon.fatigue, dragon.tension])
 	check(seen == [[70, 20], [50, 15], [65, 15], [55, 15]],
 		"a training between rests starts the count again (got %s)" % [seen])
+	return true
+
+
+func test_new_routine_rule_is_rest_with_fatigue_80() -> bool:
+	var rules := load(RULES_PATH) as GameRules
+	var rule := rules.new_routine_rule()
+	check(rule == {"attribute": Routine.Attribute.FATIGUE, "threshold": 80, "action": Routine.REST},
+		"a new rule is \"Fadiga 80 ou mais: descansar\" (got %s)" % rule)
+	check(Routine.error([Routine.REST] as Array[int], [rule] as Array[Dictionary], 8, 3) == "", "the new rule is valid")
+	rule["threshold"] = 50
+	check(rules.new_routine_rule()["threshold"] == 80, "each call gives a new rule")
 	return true
 
 

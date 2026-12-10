@@ -39,6 +39,8 @@ extends Resource
 ## Limits of a routine (vault/llm/Treino semanal.md, Semana e rotina).
 @export var routine_max_steps: int = 8
 @export var routine_max_rules: int = 3
+## A new rule of the routine editor: "Fadiga new_rule_fatigue ou mais: descansar".
+@export var new_rule_fatigue: int = 80
 
 @export_group("State attributes")
 ## Changes after the action of the week (vault/llm/Atributos de estado.md).
@@ -113,6 +115,11 @@ func egg_price(mean_power: float) -> int:
 
 func egg_sale_price(shop_price: int) -> int:
 	return roundi(shop_price * egg_sale_share)
+
+
+## The rule the routine editor adds with "+ Regra" (a new Dictionary each call).
+func new_routine_rule() -> Dictionary:
+	return {"attribute": Routine.Attribute.FATIGUE, "threshold": new_rule_fatigue, "action": Routine.REST}
 
 
 ## Phase index for a week of life: 0 Filhote, 1 Auge, 2 Velhice.

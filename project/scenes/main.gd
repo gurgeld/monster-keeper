@@ -579,7 +579,7 @@ func add_routine_editor(dragon_id: int) -> void:
 			draft_rules.remove_at(i)
 			draw_sheet(dragon_id), row)
 	add_button("+ Regra", func() -> void:
-		draft_rules.append({"attribute": Routine.Attribute.FATIGUE, "threshold": 80, "action": Routine.REST})
+		draft_rules.append(game.rules.new_routine_rule())
 		draw_sheet(dragon_id))
 	add_button("Salvar rotina", func() -> void: on_save_routine(dragon_id))
 
