@@ -4,8 +4,16 @@
 
 ### 1.1. Sistema de prestígio
 - Quando os dragões do jogador/treinador ganham partidas, ele ganha pontos de prestígio.
+- Quando perde, também perde prestígio. 
 - Prestígio vai de 0 a 1000.
 - Ovos vendidos na loja melhoram à medida que o prestígio aumenta.
+
+### 1.2. Treino
+- Possibilidade de salvar uma rotina para ser reaproveitada por outros dragões
+
+### 1.3. Economia
+- O preço do ovo é baseado na genética dos pais
+- O preço do dragão é baseado na própria genética (potencial de gerar ovos melhores) e na vitalidade (potencial de ganhar campeonatos).
 
 ## 2. Rebalance
 
@@ -16,10 +24,14 @@
 - Unidade nova: Ano, que tem 52 semanas (4 estações, 13 meses) cada.
 - Todo ano, a primavera e o primeiro mês do ano começam na semana 1.
 
-### 2.2. Torneios x campeonatos
+### 2.2. Competições
 - Em vez de ter vários torneios a cada período de tempo, tudo vai ser separado por temporadas.
 - Cada temporada dura 1 ano.
 - Em vez de ser um torneio inteiro dentro de uma semana, será uma partida por semana.
+- Em vez do jogador jogar contra dragões gerados no momento do torneio, ele vai estar jogando contra outros pré-gerados de diferentes níveis que participam das competições.
+- O jogador pode ver o resultado das outras partidas e a classificação dos campeonatos e torneios, inclusive as que ele não participa.
+- Um mesmo dragão do jogador só pode participar de uma competição por semana.
+- O jogador só pode ter um dragão no campeonato, por ano.
 
 ### 2.2.1. Campeonato Real
 - 3 divisões: Divisão A (mais forte), Divisão B e Divisão C.
@@ -62,4 +74,48 @@
   - Semana 7: Semifinal 1: Vencedor das Quartas 3 vs. Vencedor das Quartas 4.
   - Semana 10: Disputa do 3º: Perdedor da Semifinal 1 vs. Perdedor da Semifinal 2.
   - Semana 10: Final: Vencedor da Semifinal 1 vs. Vencedor da Semifinal 2.
+
+### 2.2.3. Amistosos
+- São opcionais.
+- A partida acontece contra o outro dragão existente cuja vitalidade e a média das resistências mais se aproximam do dragão que o jogador escolhe para participar do amistoso.
+- O jogador aposta um valor à sua escolha antes da partida; se ganhar a partida, ganha o dobro; se perder, não ganha nada.
+- Acontecem nas semanas do ano: 1, 4, 9, 11, 14, 17, 19, 22, 24, 27, 30, 32, 35, 37, 40, 43, 45, 48, 50
+
+## 2.3. Estados
+- Fadiga, tensão, motivação e fome têm uma degradação natural a cada semana.
+- Descansar é o mesmo que não fazer nada, ou seja, o que se reduz é apenas a degradação natural.
+- Então, se, por exemplo, o treino aumenta X e o valor de degradação da semana é Y, o quanto aumenta a fadiga é X - Y.
+  - Fadiga reduz 19 pontos a cada semana.
+  - Tensão reduz 8 pontos a cada semana.
+  - Motivação aumenta 4 quando está negativo e reduz 4 quando está positivo.
+  - Fome aumenta 5 pontos a cada semana.
   
+### 2.3.1. Fadiga
+- Treino aumenta 26 pontos de fadiga.
+- Batalha aumenta 30 pontos de fadiga.
+- Fadiga afeta a performance do dragão; abaixo de 50 pontos não tem efeito, acima de 50 pontos reduz a precisão e velocidade gradualmente até -20% de debuff.
+
+### 2.3.2. Tensão
+- Treino aumenta 10 pontos de tensão.
+- Competição aumenta 12 pontos de tensão.
+- Tensão afeta a performance do dragão; abaixo de 50 pontos não tem efeito, acima de 50 pontos reduz a inteligência gradualmente até -30% de debuff.
+
+### 2.3.3. Motivação
+- Aumenta 6 pontos quando ganha uma competição e reduz 6 pontos quando perde uma competição.
+- Aumenta mais 3 pontos quando ganha de um oponente que nunca ganhou antes.
+- Aumenta mais 6 pontos quando ganha de um oponente que perdeu da vez passada.
+- Reduz mais 6 pontos quando perde de um oponente que ganhou da vez passada.
+- Se a motivação chegar ao valor mínimo, o dragão recusa-se a fazer qualquer coisa.
+
+### 2.3.4. Fome
+- Reduz 6 pontos com uma refeição pobre.
+- Reduz 11 pontos com uma refeição normal.
+- Reduz 16 pontos com uma refeição rica.
+- Aumenta 5 pontos com treino.
+- Aumenta 7 pontos com competição.
+- Se a fome chegar ao estado mínimo, o dragão morre.
+
+## Treino
+- Mudar a fórmula de treino 
+  - de:   ROUND( ( 100 * [bônus genético] * [Fator de Estado] ) / POWER( [Pontos atuais]; 1/3 ) * [Fator do Treino]; 0 )
+  - para: ROUND( ( 200 * [bônus genético] * [Fator de Estado] ) / POWER( [Pontos atuais]; 1/3 ) * [Fator do Treino]; 0 )
