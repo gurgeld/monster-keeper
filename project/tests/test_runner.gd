@@ -157,6 +157,7 @@ func _initialize() -> void:
 		"test_entry_and_conception_do_not_share_a_week",
 		"test_pending_and_alert_of_a_tournament_with_no_entry",
 		"test_save_keeps_the_entries_and_the_tournament_report",
+		"test_calendar_date_of_an_absolute_week",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -2837,4 +2838,21 @@ func test_save_keeps_the_entries_and_the_tournament_report() -> bool:
 	var broken: Dictionary = parsed["data"]["game"].duplicate(true)
 	broken["entries"] = [{"week": 8}]
 	check(Game.dict_error(broken) != "", "an incomplete entry is detected")
+	return true
+
+
+# --- Calendar (vault/llm/Calendário.md) ---
+
+func test_calendar_date_of_an_absolute_week() -> bool:
+	var cases := [
+		[1, {"year": 1, "week_of_year": 1, "month": 1, "season": Calendar.Season.SPRING}],
+		[14, {"year": 1, "week_of_year": 14, "month": 4, "season": Calendar.Season.SUMMER}],
+		[27, {"year": 1, "week_of_year": 27, "month": 7, "season": Calendar.Season.AUTUMN}],
+		[52, {"year": 1, "week_of_year": 52, "month": 13, "season": Calendar.Season.WINTER}],
+		[53, {"year": 2, "week_of_year": 1, "month": 1, "season": Calendar.Season.SPRING}],
+	]
+	for item: Array in cases:
+		var date := Calendar.date(item[0])
+		check(date == item[1], "week %d gives %s (got %s)" % [item[0], item[1], date])
+	check(Calendar.text(62) == "Ano 2 · Mês 3 · Semana 10 · Primavera", "the text of week 62 (got %s)" % Calendar.text(62))
 	return true
