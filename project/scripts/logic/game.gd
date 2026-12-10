@@ -278,15 +278,12 @@ func buy_slot() -> String:
 	return ""
 
 
-## The sale price depends only on the level, and the Velhice halves it (vault/llm/Economia.md, Venda).
+## The sale price comes from the Poder and the Vitalidade (vault/llm/Economia.md, Venda).
 func dragon_sale_price(dragon: Dragon) -> int:
-	var price := rules.tournament_levels[dragon.level].dragon_sale_price
-	if rules.phase_of(dragon.age) == rules.phase_last_weeks.size():
-		price = roundi(price * rules.old_dragon_sale_share)
-	return price
+	return rules.dragon_sale_price(dragon.power(), dragon.vitality())
 
 
-## Sells a living dragon for the price of its level. The dragon leaves the ranch
+## Sells a living dragon for its sale price. The dragon leaves the ranch
 ## (vault/llm/Progressão.md, Venda). Returns "" on success, or the reason for the refusal.
 func sell_dragon(dragon_id: int) -> String:
 	var dragon := dragon_of(dragon_id)
@@ -616,25 +613,28 @@ func _trained(stats: Array[int], bonus: Array[float], weeks: int) -> Array[int]:
 	return result
 
 
-## [lowest, highest] stat an opponent of this level can have, for the entry screen: the lowest
-## hatch stats with no gene after the fewest weeks, and the highest hatch stats with the highest
-## Bônus after the most weeks.
+## [lowest, highest] stat an opponent of this level can have, for the entry screen: every hatch
+## stat with no gene after the fewest weeks, and with the highest Bônus after the most weeks. The
+## gain is not monotone in the hatch stat (a low stat gains more), so each hatch stat is tried.
 func level_stat_range(level: int) -> Array[int]:
 	var level_data := rules.tournament_levels[level]
-	var lowest_stats: Array[int] = []
-	var highest_stats: Array[int] = []
 	var no_bonus: Array[float] = []
 	var top_bonus: Array[float] = []
 	var top := 1.0
 	for intensity: float in Genome.INTENSITIES:
 		top += intensity
 	for stat in TrainingRules.Stat.size():
-		lowest_stats.append(rules.initial_stat_min)
-		highest_stats.append(rules.initial_stat_max)
 		no_bonus.append(1.0)
 		top_bonus.append(top)
-	return [_trained(lowest_stats, no_bonus, level_data.training_weeks_min).min(),
-		_trained(highest_stats, top_bonus, level_data.training_weeks_max).max()]
+	var lowest := rules.training_rules.stat_cap
+	var highest := 0
+	for hatch in range(rules.initial_stat_min, rules.initial_stat_max + 1):
+		var stats: Array[int] = []
+		stats.resize(TrainingRules.Stat.size())
+		stats.fill(hatch)
+		lowest = mini(lowest, _trained(stats, no_bonus, level_data.training_weeks_min).min())
+		highest = maxi(highest, _trained(stats, top_bonus, level_data.training_weeks_max).max())
+	return [lowest, highest]
 
 
 ## The egg of a champion at its level: fictitious parents with the rarity of the level. It goes to the stored eggs.
