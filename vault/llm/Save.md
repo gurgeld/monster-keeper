@@ -69,7 +69,9 @@ O campo para colar o texto do save também ficou no jogo. **Por quê:** é a res
 - **Antes de migrar,** o jogo guarda uma cópia do save original.
 - **Mudança de balanceamento:** os monstros existentes mantêm os valores. Só os sorteios futuros usam as regras novas.
 - **Save mais novo que o jogo** (ex.: versão antiga no cache): o jogo não abre o save e não o altera.
-- **Migração impossível:** o jogo mostra uma mensagem e oferece Exportar e Novo jogo. Ele nunca apaga o save sozinho.
+- **Migração impossível:** o jogo guarda uma cópia do save (`save.vN.json`), começa uma partida nova e mostra um aviso.
+
+**Mudança (spec #78, decisão do Daniel):** os saves antigos deixam de funcionar, e o jogo começa uma partida nova. A versão 3 é a das mudanças de dezembro de 2026. Antes, o jogo mostrava uma mensagem e oferecia Exportar e Novo jogo. A cópia do save antigo é uma decisão da LLM (ticket #81): assim o jogo não perde o save sem deixar uma cópia.
 
 ## Proteção contra perda
 
