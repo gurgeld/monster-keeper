@@ -77,6 +77,7 @@ func _initialize() -> void:
 		"test_routine_template_copies_list_and_rules_and_starts_at_step_1",
 		"test_routine_template_and_dragons_do_not_change_each_other",
 		"test_routine_templates_are_renamed_and_deleted_with_no_limit",
+		"test_save_keeps_the_routine_templates",
 		"test_new_routine_rule_is_rest_with_fatigue_80",
 		"test_hunger_walks_10_points_to_the_diet_target",
 		"test_diet_costs_money_every_week",
@@ -87,6 +88,7 @@ func _initialize() -> void:
 		"test_event_seed",
 		"test_old_save_migrates_to_current_version",
 		"test_save_of_the_old_design_cannot_migrate",
+		"test_save_from_before_the_december_changes_cannot_migrate",
 		"test_newer_save_is_refused",
 		"test_store_with_no_save",
 		"test_store_keeps_the_previous_save_as_backup",
@@ -1023,7 +1025,7 @@ func test_old_save_migrates_to_current_version() -> bool:
 		"save_version": 1,
 		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4,
 			"shop": [], "shop_refresh_week": 9, "eggs": [],
-			"incubations": [], "dragons": []},
+			"incubations": [], "dragons": [], "templates": []},
 		"report": {},
 	}
 	var result := SaveFormat.parse(JSON.stringify(old_save), 3, fake_migrations())
@@ -1042,6 +1044,16 @@ func test_save_of_the_old_design_cannot_migrate() -> bool:
 	check(result["status"] == SaveFormat.Status.CANNOT_MIGRATE, "a save of the old design cannot migrate")
 	check(result["data"].is_empty(), "a save that cannot migrate gives no data to load")
 	check("design antigo" in result["error"], "the reason tells that the save is of the old design")
+	return true
+
+
+func test_save_from_before_the_december_changes_cannot_migrate() -> bool:
+	var version_2 := SaveFormat.make(game_with_dragon(92), {})
+	version_2["save_version"] = 2
+	version_2["game"].erase("templates")
+	var result := SaveFormat.parse(JSON.stringify(version_2))
+	check(result["status"] == SaveFormat.Status.CANNOT_MIGRATE, "a version 2 save cannot migrate")
+	check(result["error"] != "", "the reason tells why the save does not open")
 	return true
 
 
@@ -1131,7 +1143,7 @@ func test_store_copies_the_original_before_migration() -> bool:
 		"save_version": 1,
 		"game": {"game_seed": "42", "week": 7, "cash": 500, "next_entity_id": 4,
 			"shop": [], "shop_refresh_week": 9, "eggs": [],
-			"incubations": [], "dragons": []},
+			"incubations": [], "dragons": [], "templates": []},
 		"report": {},
 	})
 	var main := FileAccess.open(TEST_SAVE_DIR + SaveStore.MAIN_FILE, FileAccess.WRITE)
@@ -1766,6 +1778,35 @@ func test_routine_templates_are_renamed_and_deleted_with_no_limit() -> bool:
 	check(game.delete_template(0) == "", "the player deletes a template")
 	check(game.templates.size() == 19 and game.templates[0]["name"] == "Modelo 1", "the deleted template leaves the list")
 	check(game.delete_template(19) != "" and game.delete_template(-1) != "", "deleting an unknown template is refused")
+	return true
+
+
+func test_save_keeps_the_routine_templates() -> bool:
+	var game := game_with_dragon(91)
+	var dragon: Dragon = game.dragons[0]
+	var steps: Array[int] = [GOLPE_TRAINING, Routine.REST]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 70, "action": Routine.REST}]
+	game.set_routine(dragon.id, steps, fatigue_rule)
+	game.save_template(dragon.id, "Golpe")
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with templates opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.to_dict() == game.to_dict(), "to_dict -> JSON -> from_dict gives the same templates")
+	check(loaded.templates[0]["steps"] == steps and loaded.templates[0]["rules"] == fatigue_rule,
+		"the loaded template has the list and the rules")
+	var other: Dragon = loaded.dragons[0]
+	other.routine.steps = [Routine.REST]
+	check(loaded.apply_template(0, other.id) == "" and other.routine.steps == steps, "a loaded template applies")
+	var bad := {
+		"no templates": func(g: Dictionary) -> void: g.erase("templates"),
+		"template with no name": func(g: Dictionary) -> void: g["templates"][0].erase("name"),
+		"template with an empty list": func(g: Dictionary) -> void: g["templates"][0]["steps"] = [],
+		"template with rules as text": func(g: Dictionary) -> void: g["templates"][0]["rules"] = "x",
+	}
+	for label: String in bad:
+		var data: Dictionary = SaveFormat.make(game, {}).duplicate(true)
+		bad[label].call(data["game"])
+		check(SaveFormat.parse(JSON.stringify(data))["status"] == SaveFormat.Status.INVALID, "invalid save: %s" % label)
 	return true
 
 

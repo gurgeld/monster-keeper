@@ -904,6 +904,7 @@ func to_dict() -> Dictionary:
 		"memorial": memorial.duplicate(true),
 		"conceptions": conceptions.duplicate(true),
 		"entries": entries.duplicate(true),
+		"templates": templates.duplicate(true),
 	}
 
 
@@ -936,6 +937,9 @@ static func dict_error(data: Dictionary) -> String:
 	if not _is_list_of(data.get("entries", []), func(entry: Variant) -> bool:
 			return _has_whole_numbers(entry, ["week", "level", "dragon", "fee"])):
 		return "O campo \"entries\" não é uma lista de inscrições completas."
+	if not _is_list_of(data.get("templates"), func(template: Variant) -> bool:
+			return template is Dictionary and template.get("name") is String and _is_routine_lists(template)):
+		return "O campo \"templates\" não é uma lista de modelos completos."
 	return ""
 
 
@@ -971,8 +975,12 @@ static func _is_dragon(dragon: Variant) -> bool:
 	if dragon.get("pregnancy") != null and not _is_egg(dragon["pregnancy"]):
 		return false
 	var routine: Variant = dragon.get("routine")
-	return routine is Dictionary and routine.get("steps") is Array and not routine["steps"].is_empty() \
-		and routine.get("rules") is Array and _is_whole_number(routine.get("next_step"))
+	return routine is Dictionary and _is_routine_lists(routine) and _is_whole_number(routine.get("next_step"))
+
+
+## A routine or a template has a list with at least 1 step, and rules.
+static func _is_routine_lists(routine: Dictionary) -> bool:
+	return routine.get("steps") is Array and not routine["steps"].is_empty() and routine.get("rules") is Array
 
 
 ## Returns "" if the Week screen can show this report, or the reason it cannot. {} is a valid
@@ -1066,4 +1074,7 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	for entry: Dictionary in data.get("entries", []):
 		game.entries.append({"week": int(entry["week"]), "level": int(entry["level"]), "dragon": int(entry["dragon"]),
 			"fee": int(entry["fee"])})
+	for template: Dictionary in data["templates"]:
+		var routine := Routine.from_dict({"steps": template["steps"], "rules": template["rules"], "next_step": 0})
+		game.templates.append({"name": template["name"], "steps": routine.steps, "rules": routine.rules})
 	return game
