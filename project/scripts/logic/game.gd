@@ -9,6 +9,8 @@ const CONCEPTION := -2
 ## The action of a dragon with a match of the Campeonato this week (Routine.REST and TrainingRules.Training
 ## are the others).
 const TOURNAMENT := -3
+## The action of a dragon with an Amistoso this week (vault/llm/Amistoso.md).
+const FRIENDLY := -4
 
 var rules: GameRules
 ## Every roll gets its own seed from this one (vault/Aleatoriedade determinística.md).
@@ -43,6 +45,9 @@ var conceptions: Array[Array] = []
 var memorial: Array[Dictionary] = []
 ## The Campeonato of the 4 kingdoms and its Rivais. Empty until create_world.
 var championship: Championship
+## The Amistosos of the week to play: {"dragon": ID, "rival": Rival ID, "bet": money paid}. The
+## opponent is fixed at the confirmation. They run when the week passes (vault/llm/Amistoso.md).
+var friendlies: Array[Dictionary] = []
 ## Saved routines: {"name", "steps", "rules"} each. A template is a copy: it is not linked to
 ## any dragon (vault/llm/Treino semanal.md, Rotina salva). No limit.
 var templates: Array[Dictionary] = []
@@ -96,6 +101,8 @@ func advance_week() -> Dictionary:
 			decided.append(Routine.REST)
 		elif competes_this_week(dragon.id):
 			decided.append(TOURNAMENT)
+		elif not friendly_of(dragon.id).is_empty():
+			decided.append(FRIENDLY)
 		elif not conception_of(dragon.id).is_empty():
 			decided.append(CONCEPTION)
 		else:
@@ -105,6 +112,7 @@ func advance_week() -> Dictionary:
 	for dragon in dragons:
 		start[dragon.id] = [dragon.fatigue, dragon.tension, dragon.hunger]
 	report["actions"] = _run_actions(decided)
+	report["friendlies"] = _run_friendlies()
 	var week_of_year: int = Calendar.date(week)["week_of_year"]
 	var motivation_changes := {}
 	report["championship_matches"] = _play_championship_week(week_of_year, report["refusals"], motivation_changes)
@@ -318,6 +326,10 @@ func sell_dragon(dragon_id: int) -> String:
 	money += dragon_sale_price(dragon)
 	# The mark ends, and the egg of a pregnant mother is lost (vault/llm/Procriação.md).
 	conceptions.erase(conception_of(dragon_id))
+	var friendly := friendly_of(dragon_id)
+	if not friendly.is_empty():
+		money += friendly["bet"]
+		friendlies.erase(friendly)
 	dragons.erase(dragon)
 	return ""
 
@@ -524,6 +536,8 @@ func enter_championship(dragon_id: int) -> String:
 		# 1 action per week (vault/llm/Procriação.md).
 		if not conception_of(dragon_id).is_empty() and not _player_pair().is_empty():
 			return "%s tem uma concepção marcada nesta semana, que tem partida." % dragon.name
+		if not friendly_of(dragon_id).is_empty() and not _player_pair().is_empty():
+			return "%s joga um Amistoso nesta semana, que tem partida." % dragon.name
 		championship_entry["dragon"] = dragon_id
 		return ""
 	var block := championship_entry_block()
@@ -663,6 +677,8 @@ func breeding_block(father_id: int, mother_id: int) -> String:
 			return "%s já tem uma concepção marcada nesta semana." % parent.name
 		if competes_this_week(parent.id):
 			return "%s tem uma partida do Campeonato nesta semana." % parent.name
+		if not friendly_of(parent.id).is_empty():
+			return "%s joga um Amistoso nesta semana." % parent.name
 	if mother.age + 1 > rules.mother_last_conception_week:
 		return "%s passou da semana %d de vida, a última concepção da mãe." % [mother.name,
 			rules.mother_last_conception_week]
@@ -696,6 +712,111 @@ func dragon_of(dragon_id: int) -> Dragon:
 		if dragon.id == dragon_id:
 			return dragon
 	return null
+
+
+## True when the week to play has an Amistoso (vault/llm/Amistoso.md).
+func is_friendly_week() -> bool:
+	return rules.friendly_weeks.has(Calendar.date(week)["week_of_year"])
+
+
+## The opponent of this dragon in an Amistoso of this week: the Rival of the Reino do Leste with the
+## smallest |V_R − V_J| ÷ V_J + |MR_R − MR_J| ÷ MR_J (V = Vitalidade, MR = mean of the 3
+## resistances). The seed decides a tie. null with no Rival.
+func friendly_opponent(dragon_id: int) -> Rival:
+	var dragon := dragon_of(dragon_id)
+	var kingdom := rules.championship_rules.player_kingdom
+	if dragon == null or championship.divisions.size() <= kingdom:
+		return null
+	var player := dragon.duelist()
+	var vitality := FightRules.vitality(player)
+	var resistance := _mean(player.resistances)
+	var tie_seed := event_seed(game_seed, week, dragon_id, "friendly_opponent")
+	var best: Rival = null
+	var best_distance := 0.0
+	var best_tie := 0
+	for ids: Array in championship.divisions[kingdom]:
+		for id: int in ids:
+			if id == Championship.PLAYER:
+				continue
+			var rival: Rival = championship.rivals[id]
+			var duelist := rival.duelist(rules.championship_rules.rival_age)
+			var distance := absf(FightRules.vitality(duelist) - vitality) / vitality \
+				+ absf(_mean(duelist.resistances) - resistance) / resistance
+			var tie := event_seed(tie_seed, 0, id, "tie")
+			if best == null or distance < best_distance or (distance == best_distance and tie > best_tie):
+				best = rival
+				best_distance = distance
+				best_tie = tie
+	return best
+
+
+## Puts a dragon in an Amistoso of this week against friendly_opponent, and pays the bet now.
+## Returns "" on success, or the reason for the refusal.
+func enter_friendly(dragon_id: int, bet: int) -> String:
+	if not is_friendly_week():
+		return "Esta semana não tem Amistoso."
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	# 1 competition per dragon per week, and 1 action per week (vault/llm/Amistoso.md).
+	if not friendly_of(dragon_id).is_empty():
+		return "Este dragão já joga um Amistoso nesta semana."
+	if competes_this_week(dragon_id):
+		return "Este dragão tem uma partida do Campeonato nesta semana."
+	if not conception_of(dragon_id).is_empty():
+		return "Este dragão tem uma concepção marcada nesta semana."
+	if bet < 1 or bet > money:
+		return "A aposta vai de 1 até todo o seu dinheiro (%d)." % money
+	var opponent := friendly_opponent(dragon_id)
+	if opponent == null:
+		return "O Reino do Leste não tem Rival para o Amistoso."
+	money -= bet
+	friendlies.append({"dragon": dragon_id, "rival": opponent.id, "bet": bet})
+	return ""
+
+
+## The Amistoso of this dragon in this week, or {}.
+func friendly_of(dragon_id: int) -> Dictionary:
+	for friendly in friendlies:
+		if friendly["dragon"] == dragon_id:
+			return friendly
+	return {}
+
+
+## Plays the Amistosos of the week. The dragon fights with the Fadiga and the Tensão of the start of
+## the week; the Rival has no state attributes. A win pays double the bet, a draw gives it back. The
+## change of the Motivação goes in the account of the week. A dragon that refuses loses by W.O.: no
+## fight, and the bet is lost. Returns one result per Amistoso:
+## {"dragon", "rival", "bet", "result" (FightRules, seen from the dragon), "payout", "walkover"}.
+func _run_friendlies() -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	for friendly in friendlies:
+		if friendly.get("walkover", false):
+			results.append({"dragon": friendly["dragon"], "rival": friendly["rival"], "bet": friendly["bet"],
+				"result": FightRules.Y_WINS, "payout": 0, "walkover": true})
+			continue
+		var dragon := dragon_of(friendly["dragon"])
+		var player := dragon.duelist()
+		player.stats = rules.state_rules.fight_stats(player.stats, dragon.fatigue, dragon.tension)
+		var rival: Rival = championship.rivals[friendly["rival"]]
+		var result := FightRules.fight(player, rival.duelist(rules.championship_rules.rival_age),
+			rules.fight_balance.draw_band)
+		# The week account adds this change before the decay and clamps only at its end.
+		dragon.motivation += rules.state_rules.match_motivation(result, dragon.encounter_with(rival.id))
+		dragon.record_encounter(rival.id, result)
+		var payout: int = {FightRules.X_WINS: 2, FightRules.DRAW: 1, FightRules.Y_WINS: 0}[result] * friendly["bet"]
+		money += payout
+		results.append({"dragon": dragon.id, "rival": rival.id, "bet": friendly["bet"], "result": result,
+			"payout": payout, "walkover": false})
+	friendlies.clear()
+	return results
+
+
+static func _mean(values: Array[float]) -> float:
+	var total := 0.0
+	for value in values:
+		total += value
+	return total / values.size()
 
 
 ## Runs the decided action of each dragon (in the order of dragons). The gain uses the values of
@@ -747,8 +868,8 @@ func _hunger_limits_reached(start: Dictionary) -> Array[Dictionary]:
 
 
 ## A dragon with a Motivação of refusal rests by force: its conception mark of this week ends, and
-## its match of this week is a defeat by W.O., with no fight (vault/llm/Atributos de estado.md,
-## Motivação). Returns the IDs of the dragons that refuse.
+## its match or Amistoso of this week is a defeat by W.O., with no fight and no bet back
+## (vault/llm/Atributos de estado.md, Motivação). Returns the IDs of the dragons that refuse.
 func _refuse_actions() -> Array[int]:
 	var refusals: Array[int] = []
 	for dragon in dragons:
@@ -756,6 +877,8 @@ func _refuse_actions() -> Array[int]:
 			continue
 		refusals.append(dragon.id)
 		conceptions.erase(conception_of(dragon.id))
+		if not friendly_of(dragon.id).is_empty():
+			friendly_of(dragon.id)["walkover"] = true
 	return refusals
 
 
@@ -778,7 +901,7 @@ func _feed_dragons(actions: Array, motivation_changes: Dictionary) -> Array[int]
 			cost = mini(state_rules.meal_costs[Dragon.Meal.POOR], money)
 		money -= cost
 		var action := StateRules.Action.NONE
-		if entry["action"] == TOURNAMENT:
+		if entry["action"] in [TOURNAMENT, FRIENDLY]:
 			action = StateRules.Action.MATCH
 		elif entry["action"] >= 0:
 			action = StateRules.Action.TRAINING
@@ -941,6 +1064,7 @@ func to_dict() -> Dictionary:
 		"memorial": memorial.duplicate(true),
 		"conceptions": conceptions.duplicate(true),
 		"championship_entry": championship_entry.duplicate(),
+		"friendlies": friendlies.duplicate(true),
 		"championship": championship.to_dict(),
 		"templates": templates.duplicate(true),
 	}
@@ -974,6 +1098,10 @@ static func dict_error(data: Dictionary) -> String:
 	var entry: Variant = data.get("championship_entry")
 	if not (entry is Dictionary and (entry.is_empty() or _has_whole_numbers(entry, ["season", "dragon", "fee"]))):
 		return "A inscrição do Campeonato está incompleta."
+	# A game dict with no "friendlies" (as the old saves of the migration tests) has no Amistoso.
+	if not _is_list_of(data.get("friendlies", []), func(friendly: Variant) -> bool:
+			return _has_whole_numbers(friendly, ["dragon", "rival", "bet"]) and friendly.get("walkover", false) is bool):
+		return "O campo \"friendlies\" não é uma lista de Amistosos completos."
 	if not _is_list_of(data.get("templates"), func(template: Variant) -> bool:
 			return template is Dictionary and template.get("name") is String and _is_routine_lists(template)):
 		return "O campo \"templates\" não é uma lista de modelos completos."
@@ -1058,6 +1186,10 @@ static func report_error(report: Dictionary) -> String:
 	if not _is_list_of(report.get("championship_end"), func(end: Variant) -> bool:
 			return _has_whole_numbers(end, ["year", "division", "place", "prize", "egg", "dragon"])):
 		return "O relatório não tem o fim da temporada do Campeonato."
+	if not _is_list_of(report.get("friendlies", []), func(result: Variant) -> bool:
+			return _has_whole_numbers(result, ["dragon", "rival", "bet", "result", "payout"]) \
+				and result.get("walkover") is bool):
+		return "O relatório não tem os resultados de Amistoso completos."
 	if report.has("last_week") and not _is_whole_number(report["last_week"]):
 		return "O relatório não tem a última semana."
 	if report.has("stop") and not (report["stop"] is String and _is_whole_number(report.get("weeks"))
@@ -1108,6 +1240,11 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	var entry: Dictionary = data["championship_entry"]
 	if not entry.is_empty():
 		game.championship_entry = {"season": int(entry["season"]), "dragon": int(entry["dragon"]), "fee": int(entry["fee"])}
+	for friendly: Dictionary in data.get("friendlies", []):
+		game.friendlies.append({"dragon": int(friendly["dragon"]), "rival": int(friendly["rival"]),
+			"bet": int(friendly["bet"])})
+		if friendly.has("walkover"):
+			game.friendlies[-1]["walkover"] = friendly["walkover"]
 	for template: Dictionary in data["templates"]:
 		var routine := Routine.from_dict({"steps": template["steps"], "rules": template["rules"], "next_step": 0})
 		game.templates.append({"name": template["name"], "steps": routine.steps, "rules": routine.rules})

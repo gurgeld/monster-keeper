@@ -6,6 +6,7 @@ const RULES_PATH := "res://data/rules.tres"
 ## Screen ID → title, in the order of the "Mais" menu.
 const SCREENS := {
 	"championship": "Campeonato",
+	"friendly": "Amistoso",
 	"shop": "Loja",
 	"eggs": "Ovos",
 	"notebook": "Caderno de palavras",
@@ -148,6 +149,8 @@ func show_week() -> void:
 			add_label("Campeonato: %s." % match_text(match))
 		for end: Dictionary in last_report["championship_end"]:
 			add_season_end_card(end)
+		for result: Dictionary in last_report["friendlies"]:
+			add_label(friendly_result_text(result))
 		for dragon_id: Variant in last_report.get("deaths", []):
 			add_death_card(int(dragon_id))
 		var ranch_eggs: int = last_report.get("ranch_eggs", []).size()
@@ -178,6 +181,8 @@ func show_week() -> void:
 			action = Routine.REST
 		elif game.competes_this_week(dragon.id):
 			action = Game.TOURNAMENT
+		elif not game.friendly_of(dragon.id).is_empty():
+			action = Game.FRIENDLY
 		elif not game.conception_of(dragon.id).is_empty():
 			action = Game.CONCEPTION
 		add_label("%s (%s) — %s — esta semana: %s" % [dragon.name, SEX_NAMES[dragon.sex], power_text(dragon.genome),
@@ -225,6 +230,8 @@ func add_report_actions(actions: Array) -> void:
 			text = "concebeu"
 		elif action == Game.TOURNAMENT:
 			text = "jogou a partida do Campeonato"
+		elif action == Game.FRIENDLY:
+			text = "lutou no Amistoso"
 		elif action != Routine.REST:
 			var gains := PackedStringArray()
 			for stat in STAT_NAMES.size():
@@ -245,6 +252,8 @@ func action_name(action: int) -> String:
 		return "Conceber"
 	if action == Game.TOURNAMENT:
 		return "Partida do Campeonato"
+	if action == Game.FRIENDLY:
+		return "Amistoso"
 	return "Descansar" if action == Routine.REST else "Treino %s" % TRAINING_NAMES[action]
 
 
@@ -950,6 +959,8 @@ func show_screen(screen: String) -> void:
 	match screen:
 		"championship":
 			show_championship()
+		"friendly":
+			show_friendly()
 		"shop":
 			show_shop()
 		"eggs":
@@ -1116,3 +1127,81 @@ func bout_text(bout: Dictionary) -> String:
 		FightRules.Y_WINS:
 			return "%s vence %s" % [b, a]
 	return "%s empata com %s" % [a, b]
+
+
+# --- Amistoso (vault/llm/Amistoso.md) ---
+
+## The Amistosos of the week, and the choice of a dragon and a bet. The player sees the opponent and
+## all its stats before the confirmation. dragon_id, when in the ranch, is the dragon the picker shows.
+func show_friendly(dragon_id := 0) -> void:
+	clear_content()
+	add_label(SCREENS["friendly"], 28)
+	add_label("Dinheiro: %d" % game.money)
+	show_refusal()
+	if not game.is_friendly_week():
+		add_label("Esta semana não tem Amistoso. Semanas do ano com Amistoso: %s." % ", ".join(PackedStringArray(
+			game.rules.friendly_weeks.map(func(week: int) -> String: return str(week)))))
+		add_button("Voltar", show_week).grab_focus()
+		return
+	add_label("Vitória: recebe o dobro da aposta. Empate: recebe a aposta de volta. Derrota: perde a aposta.")
+	for friendly: Dictionary in game.friendlies:
+		add_label("%s contra %s — aposta %d" % [dragon_name(friendly["dragon"]),
+			game.championship.rivals[friendly["rival"]].name, friendly["bet"]])
+	var free := game.dragons.filter(func(dragon: Dragon) -> bool: return game.friendly_of(dragon.id).is_empty())
+	if free.is_empty():
+		add_label("Nenhum dragão livre para o Amistoso.")
+		add_button("Voltar", show_week).grab_focus()
+		return
+	add_label("Novo Amistoso", 22)
+	var names: Array[String] = []
+	for dragon: Dragon in free:
+		names.append("%s (Vitalidade %d)" % [dragon.name, roundi(dragon.vitality())])
+	var index := maxi(free.find(game.dragon_of(dragon_id)), 0)
+	var dragon: Dragon = free[index]
+	var picker := add_options(names, index, content)
+	picker.item_selected.connect(func(selected: int) -> void: show_friendly(free[selected].id))
+	add_label("    %s" % dragon_stats_text(dragon.stats), 14)
+	add_label("    %s" % resistance_text(dragon.genome), 14)
+	var rival := game.friendly_opponent(dragon.id)
+	if rival == null:
+		add_label("O Reino do Leste não tem Rival para o Amistoso.")
+		add_button("Voltar", show_week).grab_focus()
+		return
+	add_label("Oponente: %s — Vitalidade %d" % [rival.name,
+		roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age)))], 20)
+	add_label("    %s" % rival_stats_text(rival), 14)
+	add_label("    %s" % resistance_text(rival.genome), 14)
+	var row := HBoxContainer.new()
+	content.add_child(row)
+	add_label("Aposta:", 16, row)
+	var bet := SpinBox.new()
+	bet.min_value = 1
+	bet.max_value = maxi(game.money, 1)
+	row.add_child(bet)
+	add_button("Confirmar e pagar", func() -> void:
+		refusal = game.enter_friendly(dragon.id, int(bet.value))
+		if refusal == "":
+			save_now()
+		show_friendly(dragon.id), row)
+	add_button("Voltar", show_week).grab_focus()
+
+
+func dragon_stats_text(stats: Array[int]) -> String:
+	var parts := PackedStringArray()
+	for stat in STAT_NAMES.size():
+		parts.append("%s %d" % [STAT_NAMES[stat], stats[stat]])
+	return "  ".join(parts)
+
+
+## A report read from the save has floats, not ints.
+func friendly_result_text(result: Dictionary) -> String:
+	var rival: Rival = game.championship.rivals.get(int(result["rival"]))
+	var text := "Amistoso de %s contra %s: " % [dragon_name(int(result["dragon"])), rival.name if rival else "um Rival"]
+	if result["walkover"]:
+		return text + "derrota por W.O. Perdeu a aposta de %d." % int(result["bet"])
+	match int(result["result"]):
+		FightRules.X_WINS:
+			return text + "vitória. Recebeu %d." % int(result["payout"])
+		FightRules.DRAW:
+			return text + "empate. A aposta de %d voltou." % int(result["bet"])
+	return text + "derrota. Perdeu a aposta de %d." % int(result["bet"])

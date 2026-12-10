@@ -170,6 +170,18 @@ func _initialize() -> void:
 		"test_hunger_alert_at_80_and_death_at_100",
 		"test_save_from_before_the_changes_of_december_cannot_migrate",
 		"test_calendar_date_of_an_absolute_week",
+		"test_friendly_weeks_follow_the_note",
+		"test_friendly_opponent_is_the_east_rival_with_the_smallest_distance",
+		"test_friendly_opponent_tie_is_decided_by_the_seed",
+		"test_friendly_win_pays_double_and_counts_as_a_match",
+		"test_friendly_draw_gives_the_bet_back_and_defeat_loses_it",
+		"test_friendly_fight_uses_the_fatigue_of_the_start_of_the_week",
+		"test_friendly_entry_refusals",
+		"test_refusal_turns_a_friendly_into_a_defeat_by_walkover",
+		"test_1_competition_per_dragon_per_week",
+		"test_rival_plays_the_friendly_and_the_championship_in_the_same_week",
+		"test_sale_gives_the_bet_of_the_friendly_back",
+		"test_save_keeps_the_friendlies_and_the_friendly_report",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3267,4 +3279,232 @@ func test_calendar_date_of_an_absolute_week() -> bool:
 		var date := Calendar.date(item[0])
 		check(date == item[1], "week %d gives %s (got %s)" % [item[0], item[1], date])
 	check(Calendar.text(62) == "Ano 2 · Mês 3 · Semana 10 · Primavera", "the text of week 62 (got %s)" % Calendar.text(62))
+	return true
+
+
+# --- Amistoso (vault/llm/Amistoso.md) ---
+
+## A game in week 5 with 1 dragon of age 75, a genome with no gene (every resistance 1) and these
+## 6 stats. In the world, the Reino do Leste has only the Rivais of east (a list of divisions) and the
+## Reino do Norte only the Rivais of north. Each Rival is [genome text, value of the 6 stats].
+func game_with_friendly_world(game_seed: int, dragon_stat: int, east: Array, north: Array) -> Game:
+	var game := game_with_fighter(game_seed, all_stats(dragon_stat))
+	game.dragons[0].genome = Genome.parse("")
+	var championship := game.championship
+	championship.divisions = []
+	for kingdom in 4:
+		var divisions := [[], [], []]
+		var lists: Array = east if kingdom == championship.rules.player_kingdom else (north if kingdom == 0 else [])
+		for division in lists.size():
+			for spec: Array in lists[division]:
+				var rival := championship.new_rival()
+				rival.genome = Genome.parse(spec[0])
+				rival.stats.assign(all_stats(spec[1]))
+				divisions[division].append(rival.id)
+		championship.divisions.append(divisions)
+	return game
+
+
+## The ID of the Rival at this place of the Leste.
+func east_rival(game: Game, division: int, index: int) -> int:
+	return game.championship.divisions[game.championship.rules.player_kingdom][division][index]
+
+
+func test_friendly_weeks_follow_the_note() -> bool:
+	var game := new_game(500)
+	var weeks: Array[int] = []
+	for week_of_year in range(1, 53):
+		game.week = 52 + week_of_year
+		if game.is_friendly_week():
+			weeks.append(week_of_year)
+	check(weeks == [1, 4, 9, 11, 14, 17, 19, 22, 24, 27, 30, 32, 35, 37, 40, 43, 45, 48, 50],
+		"the Amistoso weeks of each year (got %s)" % [weeks])
+	return true
+
+
+func test_friendly_opponent_is_the_east_rival_with_the_smallest_distance() -> bool:
+	# The dragon: Vitalidade 500, mean resistance 1. Distances: 400 → 0.2; 550 → 0.1;
+	# 500 with 2a2b2c (mean 1/1.4) → 0.286; 520 with 0a (mean (1/1.1 + 2)/3) → 0.04 + 0.030 = 0.070.
+	# The Rival of the Norte has distance 0, but it is not of the Leste.
+	var game := game_with_friendly_world(501, 500, [[["", 400], ["", 550], ["2a2b2c", 500]], [["0a", 520]]],
+		[[["", 500]]])
+	var opponent := game.friendly_opponent(game.dragons[0].id)
+	check(opponent != null and opponent.id == east_rival(game, 1, 0),
+		"the closest Rival of the Leste, in any division, is the opponent")
+	return true
+
+
+func test_friendly_opponent_tie_is_decided_by_the_seed() -> bool:
+	var chosen := {}
+	for game_seed in range(510, 530):
+		var game := game_with_friendly_world(game_seed, 500, [[["", 500], ["", 500], ["", 300]]], [])
+		var opponent := game.friendly_opponent(game.dragons[0].id).id
+		chosen[[east_rival(game, 0, 0), east_rival(game, 0, 1)].find(opponent)] = true
+		game.championship.divisions[game.championship.rules.player_kingdom][0].reverse()
+		check(game.friendly_opponent(game.dragons[0].id).id == opponent, "the order of the list does not decide the tie")
+	check(chosen.size() == 2 and not chosen.has(-1), "the seed picks each of the 2 Rivais at distance 0 (got %s)" % [chosen.keys()])
+	return true
+
+
+## Plays a week-9 Amistoso of the only dragon (stats dragon_stat) against the only Rival of the Leste
+## (no gene, stats rival_stat), with this bet. Returns [game, report, money before the bet].
+func play_friendly(game_seed: int, dragon_stat: int, rival_stat: int, bet: int) -> Array:
+	var game := game_with_friendly_world(game_seed, dragon_stat, [[["", rival_stat]]], [])
+	advance_to(game, 9)
+	var money := game.money
+	var dragon: Dragon = game.dragons[0]
+	check(game.enter_friendly(dragon.id, bet) == "", "the dragon enters the Amistoso")
+	check(game.money == money - bet, "the bet is paid at the confirmation")
+	return [game, game.advance_week(), money]
+
+
+func test_friendly_win_pays_double_and_counts_as_a_match() -> bool:
+	var played := play_friendly(520, 500, 300, 100)
+	var game: Game = played[0]
+	var report: Dictionary = played[1]
+	var dragon: Dragon = game.dragons[0]
+	var rival := east_rival(game, 0, 0)
+	check(actions_of(report) == [Game.FRIENDLY], "the Amistoso is the action of the week")
+	check(report["friendlies"] == [{"dragon": dragon.id, "rival": rival, "bet": 100, "result": FightRules.X_WINS,
+		"payout": 200, "walkover": false}], "the report has the win (got %s)" % [report["friendlies"]])
+	check(game.money == played[2] - 100 + 200 - game.rules.state_rules.meal_costs[dragon.meal], "the win pays double")
+	# A match: Fadiga 0 + 30 − 19, Tensão 0 + 12 − 8; Motivação 6 + 3 (first win) − 4.
+	check([dragon.fatigue, dragon.tension, dragon.motivation] == [11, 4, 5],
+		"the account of the week has the match and the win (got %s)" % [[dragon.fatigue, dragon.tension, dragon.motivation]])
+	check(dragon.encounter_with(rival) == {"won": true, "last": FightRules.X_WINS}, "the encounter goes in the history")
+	check(game.friendlies.is_empty(), "the Amistoso of the week goes away")
+	return true
+
+
+func test_friendly_draw_gives_the_bet_back_and_defeat_loses_it() -> bool:
+	var played := play_friendly(521, 500, 500, 100)
+	var game: Game = played[0]
+	var meal: int = game.rules.state_rules.meal_costs[game.dragons[0].meal]
+	check(played[1]["friendlies"][0]["result"] == FightRules.DRAW and played[1]["friendlies"][0]["payout"] == 100,
+		"a draw gives the bet back")
+	check(game.money == played[2] - meal and game.dragons[0].motivation == 0, "a draw costs nothing and keeps the Motivação")
+	played = play_friendly(522, 300, 500, 100)
+	game = played[0]
+	check(played[1]["friendlies"][0]["result"] == FightRules.Y_WINS and played[1]["friendlies"][0]["payout"] == 0,
+		"a defeat pays nothing")
+	check(game.money == played[2] - 100 - meal, "a defeat loses the bet")
+	check(game.dragons[0].motivation == -2, "a defeat gives −6, then the decay +4 (got %d)" % game.dragons[0].motivation)
+	return true
+
+
+func test_friendly_fight_uses_the_fatigue_of_the_start_of_the_week() -> bool:
+	# Fadiga 100 takes 20% of Velocidade and Precisão: the dragon that wins at Fadiga 0 does not win.
+	var game := game_with_friendly_world(523, 500, [[["", 480]]], [])
+	advance_to(game, 9)
+	game.dragons[0].fatigue = 100
+	game.enter_friendly(game.dragons[0].id, 10)
+	check(game.advance_week()["friendlies"][0]["result"] != FightRules.X_WINS, "the Fadiga lowers the fight stats")
+	return true
+
+
+func test_friendly_entry_refusals() -> bool:
+	var game := game_with_friendly_world(524, 500, [[["", 400]]], [])
+	var dragon: Dragon = game.dragons[0]
+	check(game.enter_friendly(dragon.id, 10) != "", "week 5 has no Amistoso")
+	advance_to(game, 9)
+	var money := game.money
+	check(game.enter_friendly(dragon.id, 0) != "", "the bet is at least 1")
+	check(game.enter_friendly(dragon.id, money + 1) != "", "the bet is at most all the money")
+	check(game.enter_friendly(999, 10) != "", "a dragon not in the ranch cannot play")
+	check(game.money == money and game.friendlies.is_empty(), "a refusal pays nothing")
+	check(game.enter_friendly(dragon.id, money) == "" and game.money == 0, "the bet can be all the money")
+	var empty := game_with_friendly_world(525, 500, [], [])
+	advance_to(empty, 9)
+	check(empty.enter_friendly(empty.dragons[0].id, 10) != "", "with no Rival in the Leste there is no Amistoso")
+	return true
+
+
+func test_refusal_turns_a_friendly_into_a_defeat_by_walkover() -> bool:
+	var game := game_with_friendly_world(526, 999, [[["", 100]]], [])
+	advance_to(game, 9)
+	var dragon: Dragon = game.dragons[0]
+	var money := game.money
+	check(game.enter_friendly(dragon.id, 100) == "", "the dragon enters the Amistoso")
+	dragon.motivation = -100
+	var report := game.advance_week()
+	check(report["refusals"] == [dragon.id] and actions_of(report) == [Routine.REST], "the dragon rests by force")
+	check(report["friendlies"] == [{"dragon": dragon.id, "rival": east_rival(game, 0, 0), "bet": 100,
+		"result": FightRules.Y_WINS, "payout": 0, "walkover": true}], "a defeat by W.O. (got %s)" % [report["friendlies"]])
+	check(game.money == money - 100 - game.rules.state_rules.meal_costs[dragon.meal], "the bet is lost")
+	check(dragon.encounters.is_empty(), "there is no fight")
+	check(game.friendlies.is_empty(), "the Amistoso goes away")
+	return true
+
+
+func test_1_competition_per_dragon_per_week() -> bool:
+	var game := game_in_championship(527, all_stats(100))
+	var father: Dragon = game.dragons[0]
+	var mother := add_twin(game)
+	var other := add_twin(game)
+	father.sex = Dragon.Sex.MALE
+	mother.sex = Dragon.Sex.FEMALE
+	advance_to(game, 9)
+	check(game.conceive(father.id, mother.id) == "", "a conception in week 9")
+	check(game.enter_friendly(father.id, 10) != "", "a dragon with a conception cannot play the Amistoso")
+	game.conceptions.clear()
+	check(game.enter_championship(father.id) == "", "the father enters the Campeonato")
+	advance_to(game, 17)
+	check(game.enter_friendly(father.id, 10) != "", "a dragon with a match of the Campeonato this week cannot play the Amistoso")
+	check(game.enter_friendly(mother.id, 10) == "", "the mother enters the Amistoso")
+	check(game.enter_friendly(mother.id, 10) != "", "a dragon plays 1 Amistoso per week")
+	check(game.conceive(father.id, mother.id) != "", "a dragon with an Amistoso cannot conceive")
+	check(game.enter_friendly(other.id, 10) == "", "2 dragons can play an Amistoso in the same week")
+	var report := game.advance_week()
+	check(actions_of(report) == [Game.TOURNAMENT, Game.FRIENDLY, Game.FRIENDLY] and report["friendlies"].size() == 2
+		and report["championship_matches"].size() == 1, "the match and the 2 Amistosos are played")
+	return true
+
+
+func test_rival_plays_the_friendly_and_the_championship_in_the_same_week() -> bool:
+	var pair := game_with_pair(528)
+	var game: Game = pair[0]
+	var dragon: Dragon = pair[1]
+	game.create_world()
+	advance_to(game, 17)
+	game.money = 1000
+	check(game.enter_friendly(dragon.id, 10) == "", "week 17 has an Amistoso")
+	var rival := game.friendly_opponent(dragon.id).id
+	var report := game.advance_week()
+	check(report["friendlies"].size() == 1 and report["friendlies"][0]["rival"] == rival, "the Rival plays the Amistoso")
+	check(game.championship.results.any(func(bout: Dictionary) -> bool:
+		return bout["week"] == 17 and (bout["a"] == rival or bout["b"] == rival)), "and its match of the Campeonato")
+	return true
+
+
+func test_sale_gives_the_bet_of_the_friendly_back() -> bool:
+	var pair := game_with_pair(529)
+	var game: Game = pair[0]
+	var dragon: Dragon = pair[1]
+	game.create_world()
+	game.money = 1000
+	game.enter_friendly(dragon.id, 300)
+	var price := game.dragon_sale_price(dragon)
+	check(game.sell_dragon(dragon.id) == "", "the dragon is sold")
+	check(game.money == 1000 + price and game.friendlies.is_empty(), "the bet comes back and the Amistoso goes away")
+	return true
+
+
+func test_save_keeps_the_friendlies_and_the_friendly_report() -> bool:
+	var played := play_friendly(530, 500, 300, 100)
+	var game: Game = played[0]
+	var report: Dictionary = played[1]
+	advance_to(game, 11)
+	game.enter_friendly(game.dragons[0].id, 50)
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, report)))
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with an Amistoso opens")
+	check(Game.report_error(parsed["data"]["report"]) == "", "the report with an Amistoso is valid")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.to_dict() == game.to_dict() and loaded.friendlies == game.friendlies, "the Amistoso of the week survives the save")
+	check(loaded.advance_week()["friendlies"] == game.advance_week()["friendlies"], "the loaded game plays the same Amistoso")
+	var broken: Dictionary = parsed["data"]["game"].duplicate(true)
+	broken["friendlies"][0].erase("bet")
+	check(Game.dict_error(broken) != "", "an Amistoso with no bet is detected")
+	var broken_report: Dictionary = parsed["data"]["report"].duplicate(true)
+	broken_report["friendlies"][0].erase("payout")
+	check(Game.report_error(broken_report) != "", "an Amistoso result with no payout is detected")
 	return true

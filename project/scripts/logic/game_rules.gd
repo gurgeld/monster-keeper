@@ -92,6 +92,10 @@ extends Resource
 ## The Campeonato Real and the Rivais (vault/llm/Campeonato.md, vault/llm/Rivais.md).
 @export var championship_rules: ChampionshipRules
 
+@export_group("Friendly")
+## The weeks of the year with an Amistoso (vault/llm/Amistoso.md).
+@export var friendly_weeks: Array[int] = []
+
 
 ## mean_power goes from 0 (no gene) to 1 (27 genes).
 func egg_price(mean_power: float) -> int:
