@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/logic/game_rules.gd" id="1"]
 [ext_resource type="Resource" path="res://data/rarities/shop.tres" id="rarity_shop"]
 [ext_resource type="Resource" path="res://data/rarities/free_egg.tres" id="rarity_free_egg"]
+[ext_resource type="Resource" path="res://data/rarities/shop_top_prestige.tres" id="rarity_shop_top"]
 [ext_resource type="Resource" path="res://data/training_rules.tres" id="training_rules"]
 [ext_resource type="Resource" path="res://data/enchantment_rules.tres" id="enchantment_rules"]
 [ext_resource type="Resource" path="res://data/fight_balance.tres" id="fight_balance"]
@@ -50,3 +51,12 @@ advance_until_alert_weeks = 60
 fight_balance = ExtResource("fight_balance")
 championship_rules = ExtResource("championship_rules")
 friendly_weeks = Array[int]([1, 4, 9, 11, 14, 17, 19, 22, 24, 27, 30, 32, 35, 37, 40, 43, 45, 48, 50])
+max_prestige = 1000
+prestige_values = Dictionary[String, int]({
+"championship_a": 40,
+"championship_b": 20,
+"championship_c": 10,
+"friendly": 3,
+"imperial": 80
+})
+top_shop_rarity = ExtResource("rarity_shop_top")

@@ -57,6 +57,8 @@ var friendlies: Array[Dictionary] = []
 ## Saved routines: {"name", "steps", "rules"} each. A template is a copy: it is not linked to
 ## any dragon (vault/llm/Treino semanal.md, Rotina salva). No limit.
 var templates: Array[Dictionary] = []
+## The prestige of the player, 0 to rules.max_prestige (vault/llm/Prestígio.md).
+var prestige := 0
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -95,11 +97,13 @@ func new_entity_id() -> int:
 ## {"week", "actions": [{"dragon", "action", "gains"}], "limits": [{"dragon", "attribute", "value"}],
 ## "births", "phase_changes", "last_weeks", "deaths", "meal_falls", "refusals" (each a list of dragon IDs),
 ## "hunger_limits": [{"dragon", "value"}], "ranch_eggs" (egg IDs), "championship_matches" (see
-## _play_championship_week), "championship_end" (see _end_championship_season), "imperial_matches" (see _play_imperial_week),
-## "imperial_end" (see _end_imperial_participation), "shop_refreshed", "free_egg"}.
+## _play_championship_week), "championship_end" (see _end_championship_season), "imperial_matches" (see
+## _play_imperial_week), "imperial_end" (see _end_imperial_participation), "prestige_change", "shop_refreshed",
+## "free_egg"}.
 ## "limits" has each Fadiga or Tensão (a Routine.Attribute) that got to its alert value this week.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
+	var start_prestige := prestige
 	# 1. Decide each dragon's action, with the values of the start of the week: a refusal first
 	# (vault/llm/Atributos de estado.md, Motivação), then a match (vault/llm/Campeonato.md, A semana de
 	# partida), then a marked conception, then the routine. The conception does not move the routine.
@@ -142,6 +146,7 @@ func advance_week() -> Dictionary:
 	report["deaths"].append_array(_starve())
 	report["limits"] = _limits_reached(start)
 	report["hunger_limits"] = _hunger_limits_reached(start)
+	report["prestige_change"] = prestige - start_prestige
 	week += 1
 	if Calendar.date(week)["week_of_year"] == 1:
 		championship.start_season(Calendar.date(week)["year"], imperial.rival_ids())
@@ -187,6 +192,8 @@ static func _add_to_report(total: Dictionary, report: Dictionary) -> void:
 			total[key].append_array(report[key])
 		elif report[key] is bool:
 			total[key] = total[key] or report[key]
+		elif key == "prestige_change":
+			total[key] += report[key]
 
 
 ## The alerts after a week. Each alert: {"kind", "text"}. Computed now, never saved.
@@ -649,6 +656,8 @@ func _play_championship_week(week_of_year: int, refusals: Array, motivation_chan
 		var opponent: int = bout["b"] if bout["a"] == Championship.PLAYER else bout["a"]
 		var result: int = bout["result"] if bout["a"] == Championship.PLAYER else -bout["result"]
 		var walkover: bool = bout.get("walkover", false)
+		add_match_prestige("championship_" + rules.championship_rules.division_names[
+			championship.player_division()].to_lower(), result)
 		if not walkover:
 			motivation_changes[dragon.id] = motivation_changes.get(dragon.id, 0) \
 				+ rules.state_rules.match_motivation(result, dragon.encounter_with(opponent))
@@ -763,6 +772,8 @@ func _play_imperial_week(week_of_year: int, refusals: Array, motivation_changes:
 		var opponent: int = bout["b"] if bout["a"] == Championship.PLAYER else bout["a"]
 		var result: int = bout["result"] if bout["a"] == Championship.PLAYER else -bout["result"]
 		var walkover: bool = bout.get("walkover", false)
+		# The prestige follows the fight: a draw won by the Vitalidade or the seed changes nothing.
+		add_match_prestige("imperial", result)
 		if not walkover:
 			motivation_changes[dragon.id] = motivation_changes.get(dragon.id, 0) \
 				+ rules.state_rules.match_motivation(result, dragon.encounter_with(opponent))
@@ -800,6 +811,13 @@ func _end_imperial_participation() -> Array[Dictionary]:
 		dragon.placements.append({"competition": "imperial", "year": imperial.year, "division": 0, "place": place})
 	imperial_entry = {}
 	return [{"year": imperial.year, "place": place, "prize": prize, "egg": egg_id, "dragon": dragon.id if dragon != null else 0}]
+
+
+## The prestige of 1 match of a dragon of the player: a win adds the value of the competition, a defeat
+## (also by W.O.) takes it, a draw changes nothing (vault/llm/Prestígio.md). competition is a key of
+## rules.prestige_values; result is FightRules, seen from the player.
+func add_match_prestige(competition: String, result: int) -> void:
+	prestige = clampi(prestige + result * rules.prestige_values[competition], 0, rules.max_prestige)
 
 
 ## Returns "" if this pair can conceive in this week, or the reason it cannot
@@ -936,6 +954,7 @@ func _run_friendlies() -> Array[Dictionary]:
 		if friendly.get("walkover", false):
 			results.append({"dragon": friendly["dragon"], "rival": friendly["rival"], "bet": friendly["bet"],
 				"result": FightRules.Y_WINS, "payout": 0, "walkover": true})
+			add_match_prestige("friendly", FightRules.Y_WINS)
 			continue
 		var dragon := dragon_of(friendly["dragon"])
 		var player := dragon.duelist()
@@ -948,6 +967,7 @@ func _run_friendlies() -> Array[Dictionary]:
 		dragon.record_encounter(rival.id, result)
 		var payout: int = {FightRules.X_WINS: 2, FightRules.DRAW: 1, FightRules.Y_WINS: 0}[result] * friendly["bet"]
 		money += payout
+		add_match_prestige("friendly", result)
 		results.append({"dragon": dragon.id, "rival": rival.id, "bet": friendly["bet"], "result": result,
 			"payout": payout, "walkover": false})
 	friendlies.clear()
@@ -1163,11 +1183,12 @@ func _roll_egg(rarity: EggRarity, egg_seed: int, origin: String) -> Egg:
 	return egg
 
 
-## Replaces every egg in the shop. Each position has its own seed.
+## Replaces every egg in the shop, with the rarity of the prestige of now. Each position has its own seed.
 func _refresh_shop() -> void:
 	shop.clear()
+	var rarity := rules.shop_rarity_at(prestige)
 	for position in rules.shop_size:
-		shop.append(_roll_egg(rules.shop_rarity, event_seed(game_seed, week, position, "shop"), "shop"))
+		shop.append(_roll_egg(rarity, event_seed(game_seed, week, position, "shop"), "shop"))
 	shop_refresh_week = week + rules.shop_refresh_weeks
 
 
@@ -1213,6 +1234,7 @@ func to_dict() -> Dictionary:
 		"imperial": imperial.to_dict(),
 		"imperial_entry": imperial_entry.duplicate(),
 		"templates": templates.duplicate(true),
+		"prestige": prestige,
 	}
 
 
@@ -1254,6 +1276,9 @@ static func dict_error(data: Dictionary) -> String:
 	var imperial_entry: Variant = data.get("imperial_entry", {})
 	if not (imperial_entry is Dictionary and (imperial_entry.is_empty() or _has_whole_numbers(imperial_entry, ["year", "dragon"]))):
 		return "A participação no Torneio Imperial está incompleta."
+	# A game dict with no "prestige" (as the old saves of the migration tests) has prestige 0.
+	if not _is_whole_number(data.get("prestige", 0)):
+		return "O prestígio não é um número inteiro."
 	# A game dict with no "championship" (as the old saves of the migration tests) reads as an empty one.
 	if data.has("championship"):
 		var error := Championship.dict_error(data["championship"])
@@ -1350,6 +1375,8 @@ static func report_error(report: Dictionary) -> String:
 			return _has_whole_numbers(result, ["dragon", "rival", "bet", "result", "payout"]) \
 				and result.get("walkover") is bool):
 		return "O relatório não tem os resultados de Amistoso completos."
+	if not _is_whole_number(report.get("prestige_change", 0)):
+		return "A mudança de prestígio do relatório não é um número inteiro."
 	if report.has("last_week") and not _is_whole_number(report["last_week"]):
 		return "O relatório não tem a última semana."
 	if report.has("stop") and not (report["stop"] is String and _is_whole_number(report.get("weeks"))
@@ -1408,6 +1435,7 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 	for template: Dictionary in data["templates"]:
 		var routine := Routine.from_dict({"steps": template["steps"], "rules": template["rules"], "next_step": 0})
 		game.templates.append({"name": template["name"], "steps": routine.steps, "rules": routine.rules})
+	game.prestige = int(data.get("prestige", 0))
 	if data.has("championship"):
 		game.championship = Championship.from_dict(data["championship"], game_rules, game.game_seed)
 	game.imperial = Imperial.new(game.championship)

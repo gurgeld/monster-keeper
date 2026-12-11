@@ -192,6 +192,14 @@ func _initialize() -> void:
 		"test_imperial_substitute_after_a_death_and_walkover_with_no_dragon",
 		"test_imperial_dragon_has_1_competition_per_week",
 		"test_save_keeps_the_imperial",
+		"test_imperial_match_changes_the_prestige_by_80",
+		"test_prestige_starts_at_0_and_a_match_adds_or_takes_the_value_of_the_competition",
+		"test_prestige_stays_between_0_and_1000",
+		"test_championship_match_changes_the_prestige_by_the_division",
+		"test_friendly_changes_the_prestige_by_3",
+		"test_save_keeps_the_prestige_and_its_change_in_the_report",
+		"test_shop_rarity_is_a_straight_line_from_prestige_0_to_1000",
+		"test_shop_refresh_uses_the_prestige_of_its_week",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3810,4 +3818,140 @@ func test_save_keeps_the_imperial() -> bool:
 	var broken_report: Dictionary = parsed["data"]["report"].duplicate(true)
 	broken_report["imperial_matches"][0].erase("won")
 	check(Game.report_error(broken_report) != "", "an Imperial match with no winner flag is detected")
+	return true
+
+
+# --- Prestígio (vault/llm/Prestígio.md) ---
+
+
+func test_prestige_starts_at_0_and_a_match_adds_or_takes_the_value_of_the_competition() -> bool:
+	var rules := load_rules()
+	check(rules.prestige_values == {"friendly": 3, "championship_c": 10, "championship_b": 20, "championship_a": 40,
+		"imperial": 80}, "the value of each competition (got %s)" % [rules.prestige_values])
+	var game := new_game(540)
+	check(game.prestige == 0, "the game starts with prestige 0")
+	game.add_match_prestige("championship_c", FightRules.X_WINS)
+	check(game.prestige == 10, "a win in C adds 10")
+	game.add_match_prestige("imperial", FightRules.X_WINS)
+	check(game.prestige == 90, "a win in the Imperial adds 80")
+	game.add_match_prestige("championship_a", FightRules.Y_WINS)
+	check(game.prestige == 50, "a defeat in A takes 40")
+	game.add_match_prestige("championship_b", FightRules.DRAW)
+	check(game.prestige == 50, "a draw changes nothing")
+	game.add_match_prestige("friendly", FightRules.Y_WINS)
+	check(game.prestige == 47, "a defeat in an Amistoso takes 3")
+	return true
+
+
+func test_prestige_stays_between_0_and_1000() -> bool:
+	var game := new_game(541)
+	game.add_match_prestige("championship_a", FightRules.Y_WINS)
+	check(game.prestige == 0, "a defeat at 0 stays at 0")
+	game.prestige = 990
+	game.add_match_prestige("imperial", FightRules.X_WINS)
+	check(game.prestige == 1000, "a win at 990 stops at 1000")
+	game.add_match_prestige("championship_c", FightRules.X_WINS)
+	check(game.prestige == 1000, "a win at 1000 stays at 1000")
+	return true
+
+
+func test_championship_match_changes_the_prestige_by_the_division() -> bool:
+	var game := game_in_championship(542, all_stats(999))
+	var dragon: Dragon = game.dragons[0]
+	game.enter_championship(dragon.id)
+	advance_to(game, 13)
+	game.prestige = 100
+	var report := game.advance_week()
+	check(report["championship_matches"][0]["result"] == FightRules.X_WINS, "the dragon wins the match in C")
+	check(game.prestige == 110 and report["prestige_change"] == 10, "a win in C adds 10 (got %d)" % game.prestige)
+	check(game.advance_week()["prestige_change"] == 0, "a week with no match does not change the prestige")
+	dragon.motivation = -100
+	report = game.advance_week()
+	check(report["championship_matches"][0]["walkover"], "the refusal is a defeat by W.O.")
+	check(game.prestige == 100 and report["prestige_change"] == -10, "a defeat by W.O. in C takes 10")
+	return true
+
+
+func test_friendly_changes_the_prestige_by_3() -> bool:
+	var played := play_friendly(520, 500, 300, 100)
+	check(played[0].prestige == 3 and played[1]["prestige_change"] == 3, "an Amistoso win adds 3")
+	played = play_friendly(521, 500, 500, 100)
+	check(played[0].prestige == 0 and played[1]["prestige_change"] == 0, "an Amistoso draw changes nothing")
+	var game := game_with_friendly_world(526, 999, [[["", 100]]], [])
+	advance_to(game, 9)
+	game.prestige = 50
+	game.enter_friendly(game.dragons[0].id, 10)
+	game.dragons[0].motivation = -100
+	var report := game.advance_week()
+	check(report["friendlies"][0]["walkover"] and game.prestige == 47 and report["prestige_change"] == -3,
+		"an Amistoso lost by W.O. takes 3")
+	return true
+
+
+func test_save_keeps_the_prestige_and_its_change_in_the_report() -> bool:
+	var played := play_friendly(520, 500, 300, 100)
+	var game: Game = played[0]
+	game.prestige = 640
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, played[1])))
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with prestige opens")
+	check(parsed["data"]["report"]["prestige_change"] == 3, "the report keeps the change of the prestige")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.prestige == 640 and loaded.to_dict() == game.to_dict(), "the prestige survives the save")
+	var broken: Dictionary = parsed["data"]["game"].duplicate(true)
+	broken["prestige"] = "alto"
+	check(Game.dict_error(broken) != "", "a prestige that is not a number is detected")
+	var broken_report: Dictionary = parsed["data"]["report"].duplicate(true)
+	broken_report["prestige_change"] = "3"
+	check(Game.report_error(broken_report) != "", "a change of prestige that is not a number is detected")
+	return true
+
+
+func rarity_values(rarity: EggRarity) -> Array:
+	return [Array(rarity.means), Array(rarity.deviations)]
+
+
+func test_shop_rarity_is_a_straight_line_from_prestige_0_to_1000() -> bool:
+	var rules := load_rules()
+	check(rarity_values(rules.shop_rarity_at(0)) == [[-1.5, -2.5, -20.0], [1.0, 1.0, 1.0]],
+		"prestige 0 is the shop of today (got %s)" % [rarity_values(rules.shop_rarity_at(0))])
+	check(rarity_values(rules.shop_rarity_at(500)) == [[-0.75, -1.75, -11.25], [1.0, 1.0, 1.0]],
+		"prestige 500 is the middle (got %s)" % [rarity_values(rules.shop_rarity_at(500))])
+	check(rarity_values(rules.shop_rarity_at(1000)) == [[0.0, -1.0, -2.5], [1.0, 1.0, 1.0]],
+		"prestige 1000 is the egg of the 1st of B (got %s)" % [rarity_values(rules.shop_rarity_at(1000))])
+	check(rarity_values(rules.shop_rarity) == [[-1.5, -2.5, -20.0], [1.0, 1.0, 1.0]], "the interpolation does not change the data")
+	check(rarity_values(rules.free_egg_rarity) != rarity_values(rules.shop_rarity_at(1000)), "the free egg has its own rarity")
+	return true
+
+
+func test_shop_refresh_uses_the_prestige_of_its_week() -> bool:
+	var grade_2 := [0, 0]
+	for game_seed in 40:
+		for top in 2:
+			var game := new_game(game_seed)
+			advance_to(game, 4)
+			game.prestige = 1000 * top
+			game.advance_week()
+			check(game.week == game.shop_refresh_week - 4, "the shop changed in week 4")
+			for egg: Egg in game.shop:
+				for parent: Genome in [egg.father, egg.mother]:
+					grade_2[top] += genes_of_grade(parent, 2)
+	check(grade_2[0] == 0, "with prestige 0 the shop has no gene of grade 2")
+	check(grade_2[1] > 0, "with prestige 1000 in the week of the change, the shop has genes of grade 2 (got %d)" % grade_2[1])
+	return true
+
+
+func test_imperial_match_changes_the_prestige_by_80() -> bool:
+	var game := game_in_imperial(611, all_stats(999))
+	advance_to(game, 53)
+	game.prestige = 100
+	var report := game.advance_week()
+	check(report["imperial_matches"][0]["result"] == FightRules.X_WINS, "the dragon wins the quarter")
+	check(game.prestige == 180 and report["prestige_change"] == 80, "an Imperial win adds 80 (got %d)" % game.prestige)
+	game = game_in_imperial(612, all_stats(999))
+	advance_to(game, 53)
+	game.prestige = 100
+	game.dragons[0].motivation = -100
+	report = game.advance_week()
+	check(report["imperial_matches"][0]["walkover"] and game.prestige == 20 and report["prestige_change"] == -80,
+		"an Imperial defeat by W.O. takes 80")
 	return true
