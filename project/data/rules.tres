@@ -14,6 +14,7 @@
 script = ExtResource("1")
 starting_money = 2000
 starting_slots = 3
+starting_egg_genomes = Array[String](["0b0g1d1g", "0c0h1e1h", "0a0i1f1i"])
 slot_prices = Array[int]([1000, 2000, 4000])
 shop_size = 5
 shop_refresh_weeks = 4

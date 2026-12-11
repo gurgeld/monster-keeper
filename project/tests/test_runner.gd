@@ -204,6 +204,11 @@ func _initialize() -> void:
 		"test_rival_name_has_a_numbered_fallback_when_every_roll_is_taken",
 		"test_competition_week_refusals_name_any_competition",
 		"test_player_tie_break_uses_the_vitality_of_week_39",
+		"test_starting_eggs_are_3_fixed_females_with_no_parents",
+		"test_starting_egg_choice_is_free_and_only_once",
+		"test_starting_egg_hatches_with_initial_stats_from_its_seed",
+		"test_save_keeps_the_starting_egg_choice",
+		"test_old_save_does_not_show_the_starting_eggs",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -2837,7 +2842,7 @@ func test_save_keeps_the_rivals_divisions_and_results() -> bool:
 	var broken: Dictionary = parsed["data"]["game"].duplicate(true)
 	broken["championship"]["results"][0]["a"] = 999999
 	check(Game.dict_error(broken) != "", "a result of an unknown Rival is detected")
-	check(SaveFormat.CURRENT_VERSION == 3, "the Campeonato changes the save version")
+	check(SaveFormat.CURRENT_VERSION >= 3, "the Campeonato changes the save version")
 	var old := SaveFormat.parse(JSON.stringify({"save_version": 2, "game": {}, "report": {}}))
 	check(old["status"] == SaveFormat.Status.CANNOT_MIGRATE, "a save of version 2 does not open")
 	return true
@@ -3275,7 +3280,7 @@ func test_save_from_before_the_changes_of_december_cannot_migrate() -> bool:
 	var data := SaveFormat.make(game_with_dragon(334), {})
 	data["save_version"] = 2
 	var result := SaveFormat.parse(JSON.stringify(data))
-	check(SaveFormat.CURRENT_VERSION == 3, "the changes of December bump the save version")
+	check(SaveFormat.CURRENT_VERSION >= 3, "the changes of December bump the save version")
 	check(result["status"] == SaveFormat.Status.CANNOT_MIGRATE and result["error"].contains("dezembro"),
 		"a version 2 save cannot migrate: the game starts a new game")
 	return true
@@ -4030,4 +4035,80 @@ func test_player_tie_break_uses_the_vitality_of_week_39() -> bool:
 	check(game.championship.player_vitality > 0.0, "the player has the Vitalidade of the match of week 38")
 	game.advance_week()
 	check(game.championship.player_vitality == 0.0, "with no dragon in week 39, the tie break has Vitalidade 0")
+	return true
+
+
+# --- Ovo inicial (vault/llm/Ovo.md, Ovo inicial) ---
+
+
+func test_starting_eggs_are_3_fixed_females_with_no_parents() -> bool:
+	var eggs := new_game(5).starting_eggs()
+	check(eggs.map(func(egg: Egg) -> String: return egg.genome.to_text()) == ["0b0g1d1g", "0c0h1e1h", "0a0i1f1i"],
+		"the 3 starting eggs have the fixed genomes")
+	check(eggs.all(func(egg: Egg) -> bool: return egg.sex == Dragon.Sex.FEMALE), "the 3 starting eggs are females")
+	check(eggs.all(func(egg: Egg) -> bool: return egg.father == null and egg.mother == null),
+		"the starting eggs have no parents")
+	var other := new_game(6).starting_eggs()
+	check(other.map(func(egg: Egg) -> String: return egg.genome.to_text())
+		== eggs.map(func(egg: Egg) -> String: return egg.genome.to_text()), "another seed gives the same genomes")
+	return true
+
+
+func test_starting_egg_choice_is_free_and_only_once() -> bool:
+	var game := new_game(5)
+	check(not game.starting_egg_chosen, "a new game has no starting egg chosen")
+	check(game.choose_starting_egg(3) != "" and game.eggs.is_empty(), "an egg that is not offered is refused")
+	check(game.choose_starting_egg(1) == "", "the player chooses the 2nd starting egg")
+	check(game.starting_egg_chosen, "the choice is made")
+	check(game.eggs.size() == 1 and game.eggs[0].genome.to_text() == "0c0h1e1h", "the chosen egg is stored")
+	check(game.eggs[0].id > 0, "the chosen egg gets an ID")
+	check(game.money == 2000, "the starting egg costs nothing")
+	check(game.starting_eggs().is_empty(), "the other 2 eggs are gone")
+	check(game.choose_starting_egg(0) != "" and game.eggs.size() == 1, "a 2nd choice is refused")
+	return true
+
+
+func test_starting_egg_hatches_with_initial_stats_from_its_seed() -> bool:
+	var game := new_game(5)
+	game.choose_starting_egg(0)
+	var dragon := hatch_first_egg(game)
+	check(dragon != null and dragon.genome.to_text() == "0b0g1d1g", "the starting egg hatches with its genome")
+	check(dragon.sex == Dragon.Sex.FEMALE, "the dragon of the starting egg is a female")
+	check(dragon.stats.all(func(value: int) -> bool: return value >= 10 and value <= 30),
+		"the initial stats are from 10 to 30")
+	var again := new_game(5)
+	again.choose_starting_egg(0)
+	check(hatch_first_egg(again).stats == dragon.stats, "the same seed gives the same initial stats")
+	var stats_of_seeds := {}
+	for game_seed in 5:
+		var other := new_game(100 + game_seed)
+		other.choose_starting_egg(0)
+		stats_of_seeds[hatch_first_egg(other).stats] = true
+	check(stats_of_seeds.size() > 1, "the initial stats come from the seed of the egg")
+	return true
+
+
+func test_save_keeps_the_starting_egg_choice() -> bool:
+	var game := new_game(5)
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
+	check(parsed["status"] == SaveFormat.Status.OK, "a save before the choice opens")
+	check(not Game.from_dict(parsed["data"]["game"], load_rules()).starting_egg_chosen,
+		"a save before the choice still shows the starting eggs")
+	game.choose_starting_egg(2)
+	parsed = SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
+	check(parsed["status"] == SaveFormat.Status.OK, "a save with the starting egg opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.starting_egg_chosen, "the save keeps the choice")
+	check(loaded.to_dict() == game.to_dict(), "the starting egg with no parents survives the save")
+	return true
+
+
+func test_old_save_does_not_show_the_starting_eggs() -> bool:
+	var data := SaveFormat.make(game_with_dragon(334), {})
+	data["save_version"] = 3
+	data["game"].erase("starting_egg_chosen")
+	var parsed := SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a version 3 save opens")
+	check(Game.from_dict(parsed["data"]["game"], load_rules()).starting_egg_chosen,
+		"a version 3 save does not show the starting eggs")
 	return true
