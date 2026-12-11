@@ -1354,6 +1354,10 @@ func show_friendly(dragon_id := 0) -> void:
 	add_label("Dinheiro: %d" % game.money)
 	show_refusal()
 	var in_week := game.is_friendly_week()
+	if game.next_friendly_week() == 0:
+		add_label("Não há semana de Amistoso no calendário.")
+		add_button("Voltar", show_week).grab_focus()
+		return
 	add_label("Próximo Amistoso: %s%s." % [Calendar.text(game.next_friendly_week()), " (esta semana)" if in_week else ""])
 	add_label("Vitória: recebe o dobro da aposta. Empate: recebe a aposta de volta. Derrota: perde a aposta.")
 	if not in_week:

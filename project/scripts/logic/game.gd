@@ -945,12 +945,13 @@ func is_friendly_week() -> bool:
 	return rules.friendly_weeks.has(Calendar.date(week)["week_of_year"])
 
 
-## The absolute week of the next Amistoso: this week, or a later one.
+## The absolute week of the next Amistoso: this week, or a later one. 0 when friendly_weeks has no
+## valid week of the year.
 func next_friendly_week() -> int:
-	var next := week
-	while not rules.friendly_weeks.has(Calendar.date(next)["week_of_year"]):
-		next += 1
-	return next
+	for next in range(week, week + Calendar.WEEKS_PER_YEAR):
+		if rules.friendly_weeks.has(Calendar.date(next)["week_of_year"]):
+			return next
+	return 0
 
 
 ## The opponent of this dragon in the next Amistoso, with the values of now: the Rival of the Reino do
@@ -993,6 +994,8 @@ func enter_friendly(dragon_id: int, bet: int) -> String:
 		return "Este dragão não está no rancho."
 	# 1 competition per dragon per week (vault/llm/Amistoso.md). The match is not the action of the
 	# week, so a conception can come with it (vault/llm/Treino semanal.md, Ordem da semana (v0.4)).
+	if next_friendly_week() == 0:
+		return "Não há semana de Amistoso no calendário."
 	if not friendly_of(dragon_id).is_empty():
 		return "Este dragão já está marcado para o próximo Amistoso."
 	if competes_this_week(dragon_id, next_friendly_week()):

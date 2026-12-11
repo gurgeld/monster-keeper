@@ -200,6 +200,7 @@ func _initialize() -> void:
 		"test_friendly_mark_is_refused_with_a_match_in_the_week_of_the_friendly",
 		"test_save_keeps_the_mark_and_a_confirmed_friendly_of_version_6_stays",
 		"test_week_plan_shows_the_match_and_the_action_that_advance_week_plays",
+		"test_no_valid_friendly_week_means_no_next_friendly",
 		"test_imperial_of_year_1_has_the_2_rivals_of_a_with_most_vitality",
 		"test_imperial_bracket_follows_the_weeks_and_the_matches_of_the_note",
 		"test_imperial_draw_goes_to_more_vitality_then_the_seed",
@@ -3956,6 +3957,16 @@ func test_week_plan_shows_the_match_and_the_action_that_advance_week_plays() -> 
 	dragon.motivation = -100
 	check(game.week_plan(dragon.id) == {"match": 0, "action": Routine.REST},
 		"Motivação -100: no match, a rest (got %s)" % [game.week_plan(dragon.id)])
+	return true
+
+
+func test_no_valid_friendly_week_means_no_next_friendly() -> bool:
+	for weeks: Array[int] in [[] as Array[int], [0, 53] as Array[int]]:
+		var game := game_with_friendly_world(542, 500, [[["", 400]]], [])
+		game.rules = game.rules.duplicate()
+		game.rules.friendly_weeks = weeks
+		check(game.next_friendly_week() == 0, "friendly weeks %s: no next Amistoso" % [weeks])
+		check(game.enter_friendly(game.dragons[0].id, 10) != "", "friendly weeks %s: no mark" % [weeks])
 	return true
 
 
