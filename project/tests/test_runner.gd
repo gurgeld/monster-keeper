@@ -151,14 +151,16 @@ func _initialize() -> void:
 		"test_game_plays_the_championship_in_the_weeks_of_the_note",
 		"test_save_keeps_the_rivals_divisions_and_results",
 		"test_championship_entry_in_the_window_pays_the_fee_of_the_division",
-		"test_championship_match_is_the_action_of_the_week_and_changes_the_motivation",
+		"test_championship_match_changes_the_state_and_the_motivation",
 		"test_dragon_fights_the_match_worse_with_fatigue_and_tension",
+		"test_match_comes_before_the_action_of_the_week",
+		"test_routine_rule_reads_the_fatigue_after_the_match",
+		"test_dragon_plays_a_match_and_conceives_in_the_same_week",
 		"test_refusal_and_a_dead_dragon_with_no_substitute_lose_by_walkover",
 		"test_end_of_season_gives_the_prize_the_egg_and_the_placement",
 		"test_entered_dragon_cannot_be_sold_until_week_39",
 		"test_player_keeps_the_position_only_with_an_entry_in_each_season",
 		"test_last_2_of_c_cannot_enter_the_next_season",
-		"test_entry_and_conception_do_not_share_a_week_of_match",
 		"test_pending_and_alerts_of_the_championship",
 		"test_save_keeps_the_entry_and_the_player_in_the_championship",
 		"test_week_account_sums_everything_and_clamps_only_at_the_end",
@@ -2918,7 +2920,7 @@ func test_championship_entry_in_the_window_pays_the_fee_of_the_division() -> boo
 	return true
 
 
-func test_championship_match_is_the_action_of_the_week_and_changes_the_motivation() -> bool:
+func test_championship_match_changes_the_state_and_the_motivation() -> bool:
 	var game := game_in_championship(501, all_stats(999))
 	var dragon: Dragon = game.dragons[0]
 	var twin := add_twin(game)
@@ -2927,15 +2929,13 @@ func test_championship_match_is_the_action_of_the_week_and_changes_the_motivatio
 	advance_to(game, 13)
 	check(game.competes_this_week(dragon.id) and not game.competes_this_week(twin.id),
 		"the entered dragon has a competition in a week of match")
-	var stats := dragon.stats.duplicate()
 	var hunger := dragon.hunger
 	dragon.fatigue = 70
 	dragon.tension = 0
 	var report := game.advance_week()
-	check(actions_of(report) == [Game.TOURNAMENT, Routine.REST], "the match is the action of the week, with priority over the routine")
-	check(dragon.stats == stats and dragon.routine.next_step == 0, "the match gives no gain and does not move the list")
-	check(dragon.fatigue == 81 and dragon.tension == 4 and dragon.hunger == hunger + 1,
-		"a match: Fadiga 70 + 30 − 19, Tensão 0 + 12 − 8, Fome +7 − 11 + 5")
+	check(actions_of(report) == [GOLPE_TRAINING, Routine.REST], "the match is not the action of the week")
+	check(dragon.fatigue == 100 and dragon.tension == 14 and dragon.hunger == hunger + 6,
+		"a match and a training: Fadiga 70 + 30 + 26 − 19, Tensão 0 + 12 + 10 − 8, Fome +7 +5 − 11 + 5")
 	check(report["championship_matches"].size() == 1, "the report has the match of the player")
 	var bout: Dictionary = report["championship_matches"][0]
 	check(bout["week"] == 13 and bout["dragon"] == dragon.id and bout["result"] == FightRules.X_WINS and not bout["walkover"],
@@ -3099,17 +3099,81 @@ func test_last_2_of_c_cannot_enter_the_next_season() -> bool:
 	return true
 
 
-func test_entry_and_conception_do_not_share_a_week_of_match() -> bool:
+func test_match_comes_before_the_action_of_the_week() -> bool:
+	var game := game_in_championship(511, all_stats(500))
+	var dragon: Dragon = game.dragons[0]
+	var twin := add_twin(game)
+	game.set_routine(dragon.id, [GOLPE_TRAINING, Routine.REST] as Array[int], [] as Array[Dictionary])
+	game.enter_championship(dragon.id)
+	advance_to(game, 13)
+	dragon.fatigue = 0
+	dragon.tension = 0
+	dragon.motivation = 0
+	dragon.hunger = 0
+	dragon.encounters.clear()
+	dragon.routine.next_step = 0
+	var stats := dragon.stats.duplicate()
+	var report := game.advance_week()
+	check(report["championship_matches"].size() == 1 and not report["championship_matches"][0]["walkover"],
+		"the dragon plays the match")
+	check(actions_of(report) == [GOLPE_TRAINING, Routine.REST], "the routine decides the action of the week after the match")
+	check(dragon.routine.next_step == 1, "in a week of match, the list moves")
+	check(dragon.fatigue == 37 and dragon.tension == 14 and dragon.hunger == 6,
+		"match + training, normal meal: Fadiga 30 + 26 − 19, Tensão 12 + 10 − 8, Fome 7 + 5 − 11 + 5 (got %s)"
+		% [[dragon.fatigue, dragon.tension, dragon.hunger]])
+	# The gain uses the values after the match: Fadiga 30, Tensão 12, Fome 7, and the Motivação of the
+	# result (first win +9, draw 0, defeat −6).
+	var motivation: int = {FightRules.X_WINS: 9, FightRules.DRAW: 0, FightRules.Y_WINS: -6}[
+		report["championship_matches"][0]["result"]]
+	var training := game.rules.training_rules
+	var bonus: Array[float] = []
+	for stat in TrainingRules.Stat.size():
+		bonus.append(dragon.bonus(stat))
+	var expected := training.gains(GOLPE_TRAINING, stats, bonus, training.general_factor(30, 12, motivation, 7))
+	check(report["actions"][0]["gains"] == expected and expected != training.gains(GOLPE_TRAINING, stats, bonus, 1.0),
+		"the gain uses the values after the match (got %s, expected %s)" % [report["actions"][0]["gains"], expected])
+	return true
+
+
+func test_routine_rule_reads_the_fatigue_after_the_match() -> bool:
+	var game := game_in_championship(512, all_stats(999))
+	var dragon: Dragon = game.dragons[0]
+	var rest_at_80: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 80, "action": Routine.REST}]
+	game.set_routine(dragon.id, [GOLPE_TRAINING] as Array[int], rest_at_80)
+	game.enter_championship(dragon.id)
+	advance_to(game, 13)
+	dragon.fatigue = 60
+	var report := game.advance_week()
+	check(actions_of(report) == [Routine.REST], "the rule sees Fadiga 60 + 30 = 90 after the match and the dragon rests")
+	check(dragon.fatigue == 71, "match and rest: Fadiga 60 + 30 − 19 (got %d)" % dragon.fatigue)
+	return true
+
+
+func test_dragon_plays_a_match_and_conceives_in_the_same_week() -> bool:
 	var game := game_in_championship(510, all_stats(100))
 	var father: Dragon = game.dragons[0]
 	var mother := add_twin(game)
 	father.sex = Dragon.Sex.MALE
 	mother.sex = Dragon.Sex.FEMALE
+	father.age = 60
+	mother.age = 60
 	game.enter_championship(father.id)
 	advance_to(game, 13)
-	check(game.conceive(father.id, mother.id) != "", "a dragon with a match cannot conceive in that week")
-	game.advance_week()
-	check(game.conceive(father.id, mother.id) == "", "with no match, the pair conceives")
+	check(game.conceive(father.id, mother.id) == "", "a dragon with a match can conceive in that week")
+	var report := game.advance_week()
+	check(report["championship_matches"].size() == 1 and not report["championship_matches"][0]["walkover"],
+		"the father plays the match")
+	check(actions_of(report) == [Game.CONCEPTION, Game.CONCEPTION] and mother.gestation_week == 2,
+		"and the pair conceives (got %s)" % [actions_of(report)])
+	advance_to(game, 17)
+	check(game.enter_friendly(mother.id, 10) == "" and game.conceive(father.id, mother.id) != "",
+		"the mother is pregnant")
+	var other := add_twin(game)
+	other.sex = Dragon.Sex.FEMALE
+	other.gestation_week = 0
+	other.recovery_weeks = 0
+	check(game.enter_friendly(other.id, 10) == "" and game.conceive(father.id, other.id) == "",
+		"a dragon with an Amistoso can conceive")
 	return true
 
 
@@ -3386,7 +3450,7 @@ func test_friendly_win_pays_double_and_counts_as_a_match() -> bool:
 	var report: Dictionary = played[1]
 	var dragon: Dragon = game.dragons[0]
 	var rival := east_rival(game, 0, 0)
-	check(actions_of(report) == [Game.FRIENDLY], "the Amistoso is the action of the week")
+	check(actions_of(report) == [Routine.REST], "the Amistoso is not the action of the week")
 	check(report["friendlies"] == [{"dragon": dragon.id, "rival": rival, "bet": 100, "result": FightRules.X_WINS,
 		"payout": 200, "walkover": false}], "the report has the win (got %s)" % [report["friendlies"]])
 	check(game.money == played[2] - 100 + 200 - game.rules.state_rules.meal_costs[dragon.meal], "the win pays double")
@@ -3467,17 +3531,16 @@ func test_1_competition_per_dragon_per_week() -> bool:
 	mother.sex = Dragon.Sex.FEMALE
 	advance_to(game, 9)
 	check(game.conceive(father.id, mother.id) == "", "a conception in week 9")
-	check(game.enter_friendly(father.id, 10) != "", "a dragon with a conception cannot play the Amistoso")
+	check(game.enter_friendly(father.id, 10) == "", "a dragon with a conception can play the Amistoso")
 	game.conceptions.clear()
 	check(game.enter_championship(father.id) == "", "the father enters the Campeonato")
 	advance_to(game, 17)
 	check(game.enter_friendly(father.id, 10) != "", "a dragon with a match of the Campeonato this week cannot play the Amistoso")
 	check(game.enter_friendly(mother.id, 10) == "", "the mother enters the Amistoso")
 	check(game.enter_friendly(mother.id, 10) != "", "a dragon plays 1 Amistoso per week")
-	check(game.conceive(father.id, mother.id) != "", "a dragon with an Amistoso cannot conceive")
 	check(game.enter_friendly(other.id, 10) == "", "2 dragons can play an Amistoso in the same week")
 	var report := game.advance_week()
-	check(actions_of(report) == [Game.TOURNAMENT, Game.FRIENDLY, Game.FRIENDLY] and report["friendlies"].size() == 2
+	check(report["friendlies"].size() == 2
 		and report["championship_matches"].size() == 1, "the match and the 2 Amistosos are played")
 	return true
 
@@ -3711,7 +3774,7 @@ func test_imperial_match_is_the_action_of_the_week_and_the_winner_gets_the_prize
 	dragon.motivation = 0
 	var stats := dragon.stats.duplicate()
 	var report := game.advance_week()
-	check(actions_of(report)[0] == Game.TOURNAMENT and dragon.stats == stats, "the match is the action of the week")
+	check(actions_of(report)[0] == Routine.REST and dragon.stats == stats, "the dragon rests after the match")
 	check(dragon.fatigue == 81 and dragon.tension == 4, "the match changes the state: Fadiga 70 + 30 − 19, Tensão 0 + 12 − 8")
 	var bout: Dictionary = report["imperial_matches"][0]
 	check(report["imperial_matches"].size() == 1 and bout["week"] == 1 and bout["match"] == 0 and bout["dragon"] == dragon.id
@@ -3794,10 +3857,10 @@ func test_imperial_dragon_has_1_competition_per_week() -> bool:
 	advance_to(game, 53)
 	check(game.is_friendly_week() and game.enter_friendly(dragon.id, 10) != "",
 		"a dragon with a match of the Imperial cannot play the Amistoso of the same week")
-	check(game.conceive(dragon.id, mate.id) != "", "a dragon with a match of the Imperial cannot conceive")
+	check(game.conceive(dragon.id, mate.id) == "", "a dragon with a match of the Imperial can conceive")
 	check(game.enter_friendly(mate.id, 10) == "", "another dragon plays the Amistoso")
 	var report := game.advance_week()
-	check(actions_of(report) == [Game.TOURNAMENT, Game.FRIENDLY], "the match and the Amistoso are played")
+	check(report["imperial_matches"].size() == 1 and report["friendlies"].size() == 1, "the match and the Amistoso are played")
 	return true
 
 
@@ -4005,7 +4068,6 @@ func test_competition_week_refusals_name_any_competition() -> bool:
 	game.enter_championship(father.id)
 	advance_to(game, 17)
 	check("partida de competição" in game.enter_friendly(father.id, 10), "the Amistoso refusal fits the Campeonato and the Imperial")
-	check("partida de competição" in game.breeding_block(father.id, mother.id), "the breeding refusal fits both too")
 	return true
 
 

@@ -116,6 +116,7 @@ Decidido na revisão das mudanças da v0.4 (`vault/human/changes-v0-4.md`). Para
 5. A **degradação natural** entra 1 vez, no fim da semana.
 
 - Um dragão com Motivação −100 ainda perde a partida por W.O. e descansa.
+- *Decisões da LLM (ticket #95):* os valores depois da partida ficam presos na faixa só para a rotina e o ganho do treino. A conta da semana continua a somar tudo e a prender o valor só no fim. Uma derrota por W.O. não tem efeito de partida.
 - **Exemplo:** com refeição normal, partida e treino na mesma semana somam Fadiga +37 (30 + 26 − 19).
 
 *Mudança (v0.4), decisão do Daniel:* antes, a partida usava a ação da semana, e o dragão não treinava nessa semana. A partida vem antes da ação, então ela pesa no treino da mesma semana.
