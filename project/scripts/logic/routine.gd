@@ -13,9 +13,6 @@ enum Comparator { LE, LT, EQ, GE, GT }
 const COMPARATOR_TEXTS: Array[String] = ["<=", "<", "=", ">=", ">"]
 ## The top value of a rule: Fadiga and Tensão go from 0 to 100.
 const MAX_THRESHOLD := 100
-## The range of a meal rule: the Fome goes from −100 to 100.
-const MIN_HUNGER_THRESHOLD := -100
-const MAX_HUNGER_THRESHOLD := 100
 
 ## A new dragon only rests, so nothing happens without a decision of the player.
 var steps: Array[int] = [REST]
@@ -117,8 +114,8 @@ static func meal_error(new_rules: Array[Dictionary], new_default: int, max_rules
 	for rule in new_rules:
 		if not (rule.get("comparator") is int and rule["comparator"] in Comparator.values()):
 			return "Uma regra de refeição precisa de um comparador: <=, <, =, >= ou >."
-		if not (rule.get("threshold") is int and rule["threshold"] >= MIN_HUNGER_THRESHOLD and rule["threshold"] <= MAX_HUNGER_THRESHOLD):
-			return "O valor de uma regra de refeição precisa ir de %d a %d." % [MIN_HUNGER_THRESHOLD, MAX_HUNGER_THRESHOLD]
+		if not (rule.get("threshold") is int and rule["threshold"] >= Dragon.MIN_HUNGER and rule["threshold"] <= Dragon.MAX_HUNGER):
+			return "O valor de uma regra de refeição precisa ir de %d a %d." % [Dragon.MIN_HUNGER, Dragon.MAX_HUNGER]
 		if not _is_meal(rule.get("meal")):
 			return "Uma regra de refeição precisa de uma refeição: pobre, normal ou rica."
 	return ""

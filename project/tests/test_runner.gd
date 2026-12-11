@@ -83,6 +83,7 @@ func _initialize() -> void:
 		"test_version_3_routine_rules_migrate_to_at_least",
 		"test_version_5_meal_becomes_the_else_of_the_routine",
 		"test_new_routine_rule_is_rest_with_fatigue_80",
+		"test_new_meal_rule_comes_from_the_rules_data",
 		"test_meal_changes_the_hunger_every_week",
 		"test_meal_costs_money_every_week",
 		"test_unpaid_meal_means_no_meal_for_the_week",
@@ -1613,6 +1614,20 @@ func test_rest_has_only_the_natural_decay() -> bool:
 		seen.append([dragon.fatigue, dragon.tension])
 	check(seen == [[81, 22], [62, 14], [43, 6], [24, 0], [5, 0]],
 		"each rest: Fadiga −19, Tensão −8, stop at 0 (got %s)" % [seen])
+	return true
+
+
+func test_new_meal_rule_comes_from_the_rules_data() -> bool:
+	var rules := (load(RULES_PATH) as GameRules).duplicate()
+	check(rules.new_meal_rule() == {"comparator": Routine.Comparator.GE, "threshold": 0, "meal": Dragon.Meal.RICH},
+		"a new meal rule is \"Fome 0 ou mais: rica\" (got %s)" % rules.new_meal_rule())
+	rules.new_meal_rule_hunger = 40
+	rules.new_meal_rule_meal = Dragon.Meal.NORMAL
+	check(rules.new_meal_rule() == {"comparator": Routine.Comparator.GE, "threshold": 40, "meal": Dragon.Meal.NORMAL},
+		"the threshold and the meal come from the rules data")
+	check(Routine.meal_error([rules.new_meal_rule()] as Array[Dictionary], Dragon.Meal.NORMAL, 3) == "", "the new meal rule is valid")
+	check(Routine.meal_error([{"comparator": Routine.Comparator.GE, "threshold": Dragon.MAX_HUNGER + 1, "meal": Dragon.Meal.RICH}]
+		as Array[Dictionary], Dragon.Meal.NORMAL, 3) != "", "a threshold above the Fome range is refused")
 	return true
 
 

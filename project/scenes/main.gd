@@ -709,8 +709,8 @@ func add_routine_editor(dragon_id: int) -> void:
 		add_options(Routine.COMPARATOR_TEXTS, rule["comparator"], row).item_selected.connect(
 			func(index: int) -> void: rule["comparator"] = index)
 		var threshold := SpinBox.new()
-		threshold.min_value = Routine.MIN_HUNGER_THRESHOLD
-		threshold.max_value = Routine.MAX_HUNGER_THRESHOLD
+		threshold.min_value = Dragon.MIN_HUNGER
+		threshold.max_value = Dragon.MAX_HUNGER
 		threshold.value = rule["threshold"]
 		threshold.value_changed.connect(func(value: float) -> void: rule["threshold"] = int(value))
 		row.add_child(threshold)
