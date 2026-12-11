@@ -131,30 +131,32 @@ func show_week() -> void:
 			add_label("A semana %d passou." % last_week)
 		else:
 			add_label("As semanas %d a %d passaram." % [int(last_report["week"]), last_week])
-		for dragon_id: Variant in last_report["births"]:
+		for dragon_id: Variant in last_report.get("births", []):
 			add_birth_card(int(dragon_id))
-		add_report_actions(last_report["actions"])
-		for limit: Dictionary in last_report["limits"]:
+		add_report_actions(last_report.get("actions", []))
+		for limit: Dictionary in last_report.get("limits", []):
 			add_label("%s chegou a %s %d." % [dragon_name(int(limit["dragon"])), ATTRIBUTE_NAMES[int(limit["attribute"])],
 				int(limit["value"])]).add_theme_color_override("font_color", Color.ORANGE)
-		for limit: Dictionary in last_report["hunger_limits"]:
-			add_label("%s chegou a Fome %d. Com Fome 100, o dragão morre." % [dragon_name(int(limit["dragon"])),
-				int(limit["value"])]).add_theme_color_override("font_color", Color.ORANGE)
-		for dragon_id: Variant in last_report["refusals"]:
-			add_label("%s está com Motivação −100 e recusou a ação: descansou (uma partida da semana é derrota por W.O.)."
-				% dragon_name(int(dragon_id))).add_theme_color_override("font_color", Color.ORANGE)
-		for dragon_id: Variant in last_report["meal_falls"]:
+		for limit: Dictionary in last_report.get("hunger_limits", []):
+			add_label("%s chegou a Fome %d. Com Fome %d, o dragão morre." % [dragon_name(int(limit["dragon"])),
+				int(limit["value"]), game.rules.state_rules.starvation_hunger]) \
+				.add_theme_color_override("font_color", Color.ORANGE)
+		for dragon_id: Variant in last_report.get("refusals", []):
+			add_label("%s está com Motivação %d e recusou a ação: descansou (uma partida da semana é derrota por W.O.)."
+				% [dragon_name(int(dragon_id)), game.rules.state_rules.refusal_motivation]) \
+				.add_theme_color_override("font_color", Color.ORANGE)
+		for dragon_id: Variant in last_report.get("meal_falls", []):
 			add_label("Sem dinheiro para a refeição de %s: a refeição agora é Pobre." % dragon_name(int(dragon_id))) \
 				.add_theme_color_override("font_color", Color.ORANGE)
-		for match: Dictionary in last_report["championship_matches"]:
+		for match: Dictionary in last_report.get("championship_matches", []):
 			add_label("Campeonato: %s." % match_text(match))
-		for end: Dictionary in last_report["championship_end"]:
+		for end: Dictionary in last_report.get("championship_end", []):
 			add_season_end_card(end)
 		for match: Dictionary in last_report.get("imperial_matches", []):
 			add_label("Torneio Imperial (%s): %s." % [IMPERIAL_MATCH_NAMES[int(match["match"])], imperial_match_text(match)])
 		for end: Dictionary in last_report.get("imperial_end", []):
 			add_imperial_end_card(end)
-		for result: Dictionary in last_report["friendlies"]:
+		for result: Dictionary in last_report.get("friendlies", []):
 			add_label(friendly_result_text(result))
 		var prestige_change := int(last_report.get("prestige_change", 0))
 		if prestige_change != 0:
@@ -165,9 +167,9 @@ func show_week() -> void:
 		if ranch_eggs > 0:
 			add_label("%d ovo(s) do rancho foram para os ovos guardados." % ranch_eggs)
 		add_report_stop(last_report)
-		if last_report["shop_refreshed"]:
+		if last_report.get("shop_refreshed", false):
 			add_label("A loja trocou os ovos.")
-		if last_report["free_egg"]:
+		if last_report.get("free_egg", false):
 			add_label("Sem dragão, sem ovo e sem dinheiro: você recebeu um ovo grátis.")
 
 	add_label("Pendências", 22)
@@ -253,6 +255,11 @@ func add_report_actions(actions: Array) -> void:
 func dragon_name(dragon_id: int) -> String:
 	var dragon := game.dragon_of(dragon_id)
 	return dragon.name if dragon else "Dragão %d" % dragon_id
+
+
+## The name of the dragon and its Vitalidade, for the dragon pickers.
+func dragon_with_vitality(dragon: Dragon) -> String:
+	return "%s (Vitalidade %d)" % [dragon.name, roundi(dragon.vitality())]
 
 
 func action_name(action: int) -> String:
@@ -1074,7 +1081,7 @@ func add_championship_entry() -> void:
 		return
 	var names: Array[String] = []
 	for dragon in game.dragons:
-		names.append("%s (Vitalidade %d)" % [dragon.name, roundi(dragon.vitality())])
+		names.append(dragon_with_vitality(dragon))
 	var picker := add_options(names, 0, content)
 	var text := "Inscrever (taxa %d)" % game.championship_fee()
 	if not entry.is_empty():
@@ -1195,7 +1202,7 @@ func add_imperial_entry() -> void:
 		return
 	var names: Array[String] = []
 	for dragon in game.dragons:
-		names.append("%s (Vitalidade %d)" % [dragon.name, roundi(dragon.vitality())])
+		names.append(dragon_with_vitality(dragon))
 	var picker := add_options(names, 0, content)
 	add_button("Escolher substituto", func() -> void:
 		refusal = game.choose_imperial_substitute(game.dragons[picker.selected].id)
@@ -1263,7 +1270,7 @@ func show_friendly(dragon_id := 0) -> void:
 	add_label("Novo Amistoso", 22)
 	var names: Array[String] = []
 	for dragon: Dragon in free:
-		names.append("%s (Vitalidade %d)" % [dragon.name, roundi(dragon.vitality())])
+		names.append(dragon_with_vitality(dragon))
 	var index := maxi(free.find(game.dragon_of(dragon_id)), 0)
 	var dragon: Dragon = free[index]
 	var picker := add_options(names, index, content)
