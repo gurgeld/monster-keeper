@@ -148,6 +148,9 @@ func show_week() -> void:
 		for dragon_id: Variant in last_report.get("meal_falls", []):
 			add_label("Sem dinheiro para a refeição de %s: a refeição agora é Pobre." % dragon_name(int(dragon_id))) \
 				.add_theme_color_override("font_color", Color.ORANGE)
+		var admin_fee := int(last_report.get("admin_fee", 0))
+		if admin_fee > 0:
+			add_label("Gasto administrativo: %d." % admin_fee)
 		for match: Dictionary in last_report.get("championship_matches", []):
 			add_label("Campeonato: %s." % match_text(match))
 		for end: Dictionary in last_report.get("championship_end", []):

@@ -56,6 +56,8 @@ extends Resource
 ## Provisional prices (spec #65): cast a word on an egg, and study a word with no egg.
 @export var enchantment_cast_price: int = 200
 @export var enchantment_study_price: int = 100
+## The gasto administrativo, charged in the first week of each month (vault/llm/Economia.md).
+@export var admin_fee: int = 25
 
 @export_group("Age")
 ## The dragon dies in this week of life, after its action (vault/llm/Vida do dragão.md).

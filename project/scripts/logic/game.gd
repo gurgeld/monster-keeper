@@ -99,7 +99,7 @@ func new_entity_id() -> int:
 ## "hunger_limits": [{"dragon", "value"}], "ranch_eggs" (egg IDs), "championship_matches" (see
 ## _play_championship_week), "championship_end" (see _end_championship_season), "imperial_matches" (see
 ## _play_imperial_week), "imperial_end" (see _end_imperial_participation), "prestige_change", "shop_refreshed",
-## "free_egg"}.
+## "free_egg", "admin_fee" (money paid)}.
 ## "limits" has each Fadiga or Tensão (a Routine.Attribute) that got to its alert value this week.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
@@ -143,6 +143,7 @@ func advance_week() -> Dictionary:
 	report["births"] = _advance_incubations()
 	# 6. World: the meal and the account of the week, then the death by hunger.
 	report["meal_falls"] = _feed_dragons(report["actions"], motivation_changes)
+	report["admin_fee"] = _charge_admin_fee(week_of_year)
 	report["deaths"].append_array(_starve())
 	report["limits"] = _limits_reached(start)
 	report["hunger_limits"] = _hunger_limits_reached(start)
@@ -192,7 +193,7 @@ static func _add_to_report(total: Dictionary, report: Dictionary) -> void:
 			total[key].append_array(report[key])
 		elif report[key] is bool:
 			total[key] = total[key] or report[key]
-		elif key == "prestige_change":
+		elif key in ["prestige_change", "admin_fee"]:
 			total[key] += report[key]
 
 
@@ -1082,6 +1083,17 @@ func _feed_dragons(actions: Array, motivation_changes: Dictionary) -> Array[int]
 		dragon.motivation = state[StateRules.MOTIVATION]
 		dragon.hunger = state[StateRules.HUNGER]
 	return falls
+
+
+## In the first week of each month, after the meals, the game charges the gasto administrativo. With
+## too little money it charges what there is: the money never goes below 0 (vault/llm/Economia.md).
+## Returns the money paid.
+func _charge_admin_fee(week_of_year: int) -> int:
+	if (week_of_year - 1) % Calendar.WEEKS_PER_MONTH != 0:
+		return 0
+	var fee := mini(rules.admin_fee, money)
+	money -= fee
+	return fee
 
 
 ## A dragon with the Fome of starvation at the end of the week dies. Returns the IDs of the dead.
