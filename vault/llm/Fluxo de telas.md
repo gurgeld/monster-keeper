@@ -4,9 +4,21 @@ A ordem das telas no ciclo completo e o que cada tela mostra. Parte de [[Visão 
 
 Decidido no mapa de design (ticket "Fluxo de telas do ciclo completo"), com um protótipo de 3 variantes: painel com menu, linha do tempo e semana guiada. Protótipo na branch `prototype/screen-flow`.
 
+## Mudanças da v0.4
+
+Decidido na revisão das mudanças da v0.4 (`vault/human/changes-v0-4.md`). Estas regras valem sobre o resto da nota, que ainda tem partes do design antigo.
+
+- **Novo jogo** → tela do **ovo inicial** (obrigatória) → tela da Semana 1. Ver [[Ovo]], seção "Ovo inicial".
+- **Fonte e botões:** todos os tamanhos de fonte ficam **2×** maiores (16 → 32, e os títulos também). A altura mínima dos botões cresce na mesma proporção.
+- **Versão:** todas as telas mostram a versão do jogo ("v0.4") no canto inferior direito. O número fica nas configurações do projeto.
+- **Tela inicial (Semana):** o resumo de cada dragão mostra a **Vitalidade** da ficha (com o fator de idade, sem o efeito da Fadiga e da Tensão).
+- **Tela do Campeonato:** mostra as 3 resistências de cada Rival como redução de dano ("Res. Fogo: −29%"), como na ficha. Ver [[Genoma]].
+- **Ficha:** a escolha da refeição sai da ficha. As regras de refeição e a linha "senão" ficam na rotina. Ver [[Atributos de estado]].
+- **Amistoso:** o jogador pode marcar o próximo Amistoso em qualquer semana. Ver [[Amistoso]].
+
 ## Ordem
 
-1. **Novo jogo** → tela da **Semana 1**, com a pendência "Compre um ovo na loja". Não há tutorial nesta versão.
+1. **Novo jogo** → tela da **Semana 1**, com a pendência "Compre um ovo na loja". Não há tutorial nesta versão. *Substituído (v0.4):* ver "Mudanças da v0.4".
 2. A **Semana** é a tela principal. As pendências levam às outras telas.
 3. O jogador clica em **Passar 1 semana** ou **Avançar até um aviso**.
 4. O relatório aparece no topo da mesma tela da Semana.

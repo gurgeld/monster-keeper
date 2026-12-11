@@ -63,18 +63,23 @@ FatorGeral  = (1 − (0,4 × Fadiga + 0,5 × Tensão)) × (1 + Motivação / 3) 
 Decidido no mapa de design antigo (ticket "Rancho"). Mantido no redesign. Os limites são iniciais, para ajustar no balanceamento.
 
 - **Relógio único:** todos os dragões usam a mesma semana e envelhecem juntos.
-- **Cada dragão tem 1 ação por semana:** treinar, descansar, jogar uma partida de competição ([[Campeonato]], [[Torneio Imperial]] ou [[Amistoso]]) ou procriar. O descanso usa a semana inteira.
+- **Cada dragão tem 1 ação por semana:** treinar, descansar, trabalhar ou procriar. O descanso usa a semana inteira.
+- **A partida não é uma ação** (v0.4). Uma partida de competição ([[Campeonato]], [[Torneio Imperial]] ou [[Amistoso]]) acontece **antes** da ação da semana. O dragão pode jogar uma partida e treinar, descansar, trabalhar ou procriar na mesma semana. Ver "Ordem da semana (v0.4)".
 - **Cada clique passa 1 semana.** O jogo executa a rotina de todos os dragões.
 - Cada dragão tem uma **rotina** com 2 partes:
   - uma **lista** de até 8 passos, que se repete; cada passo é um treino ou um descanso;
-  - até 3 **regras**, na forma "se o atributo de estado X for N ou mais, fazer a ação Y". O jogador escolhe X, N e Y.
+  - até 3 **regras de ação**, na forma "se o atributo de estado X for (`<=`, `<`, `=`, `>=` ou `>`) N, fazer a ação Y". O jogador escolhe X, o comparador, N e Y;
+  - até 3 **regras de refeição** e uma linha **"senão"**. Ver [[Atributos de estado]], seção "Fome".
 - **Como o jogo escolhe a ação:**
-  1. O jogo lê os valores antes da ação da semana.
+  1. O jogo lê os valores antes da ação da semana, depois da partida (se houver).
   2. A primeira regra verdadeira, em ordem, decide a ação. Nesta semana, a lista não anda.
   3. Se nenhuma regra é verdadeira, o jogo usa o próximo passo da lista.
 - A lista recomeça do passo 1 só quando a **lista** muda. Se o jogador muda só as regras, a lista continua no mesmo passo. A lista precisa de pelo menos 1 passo.
-- Um dragão novo começa com a rotina "descansar".
-- As regras podem ler só a **Fadiga** e a **Tensão**, com N de 0 a 100. Ver [[Atributos de estado]], seção "Regras da rotina".
+- Um dragão novo começa com a rotina "descansar", sem regras e com "senão: Refeição normal".
+- As regras de ação podem ler só a **Fadiga** e a **Tensão**, com N de 0 a 100. Ver [[Atributos de estado]], seção "Regras da rotina".
+- Cada passo da lista e a ação de cada regra podem ser um treino, um descanso ou um trabalho.
+
+*Mudança (v0.4):* antes, a regra só aceitava "N ou mais" (`>=`). As regras antigas continuam válidas como `>=`.
 
 **Por quê rotina:** com 6 dragões durante muitas semanas, o jogador teria centenas de decisões.
 
@@ -82,12 +87,38 @@ Decidido no mapa de design antigo (ticket "Rancho"). Mantido no redesign. Os lim
 
 Decidido na revisão das mudanças de dezembro de 2026 (`vault/human/changes-v3.md`, seção 1.2).
 
-- O jogador pode **salvar a rotina** de um dragão como um **modelo** com nome. O modelo tem a lista e as regras.
-- **Aplicar** um modelo a um dragão **copia** a lista e as regras. Depois, editar o modelo não muda os dragões, e editar a rotina de um dragão não muda o modelo.
+- O jogador pode **salvar a rotina** de um dragão como um **modelo** com nome. O modelo tem a lista, as regras de ação, as regras de refeição e a linha "senão".
+- **Aplicar** um modelo a um dragão **copia** tudo isso. Depois, editar o modelo não muda os dragões, e editar a rotina de um dragão não muda o modelo.
 - Aplicar um modelo conta como mudar a lista: a lista recomeça do passo 1.
 - Não há limite de modelos. O jogador pode renomear e apagar um modelo.
 
 **Por quê cópia:** uma rotina ligada ao modelo mudaria vários dragões sem aviso.
+
+### Trabalho
+
+Decidido na revisão das mudanças da v0.4 (`vault/human/changes-v0-4.md`).
+
+- **Trabalhar** é uma ação da semana, ao lado de treinar e descansar.
+- O dragão recebe **+10** de dinheiro e não ganha stat. O valor é fixo e não depende dos stats.
+- Efeitos nos [[Atributos de estado]]: Fadiga +15, Tensão +5, Fome +5.
+- Um dragão com Motivação −100 recusa o trabalho, como toda ação: ele descansa e não recebe dinheiro.
+
+**Por quê tão pouco:** com refeição normal (−5), o trabalho rende cerca de +5 por semana. É uma renda pequena de propósito, para não ser melhor que competir. Números iniciais, para ajustar no balanceamento.
+
+### Ordem da semana (v0.4)
+
+Decidido na revisão das mudanças da v0.4 (`vault/human/changes-v0-4.md`). Para cada dragão:
+
+1. **Partida** (se houver), com os valores do início da semana.
+2. Os **efeitos da partida** entram nos atributos de estado (Fadiga, Tensão, Fome, Motivação).
+3. A **rotina decide** a ação e a refeição, com os valores depois da partida.
+4. A **ação** acontece. O ganho do treino usa os valores depois da partida.
+5. A **degradação natural** entra 1 vez, no fim da semana.
+
+- Um dragão com Motivação −100 ainda perde a partida por W.O. e descansa.
+- **Exemplo:** com refeição normal, partida e treino na mesma semana somam Fadiga +37 (30 + 26 − 19).
+
+*Mudança (v0.4), decisão do Daniel:* antes, a partida usava a ação da semana, e o dragão não treinava nessa semana. A partida vem antes da ação, então ela pesa no treino da mesma semana.
 
 **Por quê 1 ação por dragão:** uma quantidade pequena de ações para dividir castiga quem tem mais dragões, porque a idade continua a contar.
 

@@ -56,7 +56,16 @@ _Evitar_: nível (é do torneio), qualidade, tipo.
 
 **Loja**: lugar onde o jogador compra ovos. Mostra 5 ovos e troca os não comprados a cada 4 semanas. Ver [[Economia]].
 
+**Ovo inicial**: um dos 3 ovos que o jogador recebe no início do jogo. Ele escolhe 1, e os outros 2 somem. O genoma é fixo (`0b0g1d1g`, `0c0h1e1h` ou `0a0i1f1i`), o jogador vê o Bônus genético antes de escolher, o ovo não tem pais e é sempre fêmea. Ver [[Ovo]].
+_Evitar_: ovo gratuito (confunde com o Ovo grátis).
+
 **Ovo grátis**: ovo de qualidade baixa que o jogador recebe quando não tem monstro, não tem ovo e não pode comprar o ovo mais barato da loja. Ver [[Economia]].
+
+**Gasto administrativo**: valor fixo que o jogo cobra no início de cada mês. O dinheiro nunca fica negativo. Ver [[Economia]].
+_Evitar_: manutenção, taxa.
+
+**Trabalho**: ação da semana que dá um pouco de dinheiro e nenhum ganho de stat. Ver [[Treino semanal]].
+_Evitar_: emprego, serviço.
 
 **Taxa de inscrição**: dinheiro que o jogador paga a cada temporada para inscrever um dragão no Campeonato. O valor depende da divisão. Ver [[Economia]].
 _Evitar_: "taxa" sozinha (é a taxa de ganho).
@@ -120,7 +129,7 @@ _Evitar_: estresse, nervosismo.
 
 **Fome**: atributo de estado de −100% a +100%. Positiva = com fome (o ganho do treino cai até −33%); negativa = bem alimentado (o ganho sobe até +33%). Em +100, o dragão morre. A refeição baixa o valor. Ver [[Atributos de estado]].
 
-**Refeição**: configuração de cada dragão (pobre, normal ou rica) que baixa a Fome toda semana, com custo semanal. Não é uma ação da semana. Substitui a antiga dieta. Ver [[Atributos de estado]].
+**Refeição**: o que o dragão come na semana (pobre, normal ou rica). Baixa a Fome e tem custo semanal. As regras de refeição da rotina escolhem a refeição; sem regra verdadeira, vale a linha "senão". Não é uma ação da semana. Substitui a antiga dieta. Ver [[Atributos de estado]].
 _Evitar_: dieta, comida, ração, alimentação.
 
 **Treino**: uma das 7 opções de treino da semana (Golpe, Mordida, Fogo, Geral, Velocidade, Precisão, Inteligência; nomes provisórios). Dá pontos a 2 ou mais stats. Ver [[Treino semanal]].
@@ -132,7 +141,7 @@ _Evitar_: fração, bônus de treino.
 
 **Competição**: o Campeonato, o Torneio ou o Amistoso. Um dragão do jogador joga no máximo 1 competição por semana. Ver [[Batalha]].
 
-**Partida**: uma luta marcada no calendário de uma competição. A luta é o cálculo; a partida é o evento. Ver [[Batalha]].
+**Partida**: uma luta marcada no calendário de uma competição. A luta é o cálculo; a partida é o evento. A partida não usa a ação da semana: ela acontece antes da ação. Ver [[Batalha]].
 _Evitar_: jogo, confronto.
 
 **Temporada**: 1 ano de competições. Ver [[Batalha]].
@@ -209,10 +218,12 @@ _Evitar_: slot.
 
 **Rotina**: plano de ações de um monstro, com uma lista que se repete e regras. O jogo executa a rotina quando a semana passa. Ver [[Treino semanal]].
 
-**Regra (da rotina)**: condição da rotina, na forma "se o atributo de estado X for N ou mais, fazer a ação Y". Ver [[Treino semanal]].
+**Regra (da rotina)**: condição da rotina, na forma "se o atributo de estado X for (`<=`, `<`, `=`, `>=` ou `>`) N, fazer a ação Y". Ver [[Treino semanal]].
 
 **Fase (de idade)**: um dos 3 períodos da vida do dragão: filhote, auge e velhice. Não muda o ganho do treino. Ver [[Vida do dragão]].
 _Evitar_: estágio, era.
+
+**Regra de refeição**: condição da rotina, na forma "se a Fome for (`<=`, `<`, `=`, `>=` ou `>`) N, Refeição Y". No máximo 3. Lê a Fome depois da partida da semana. Ver [[Atributos de estado]].
 
 **Memorial**: tela com o registro dos monstros que morreram. Não tem efeito no jogo. Ver [[Treino semanal]].
 

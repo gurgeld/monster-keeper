@@ -6,19 +6,37 @@ Decidido no mapa de design (ticket "Economia") e revisto com as chances reais de
 
 ## Fontes e saídas
 
-- **Fontes:** prêmios do [[Campeonato]] e do [[Torneio Imperial]], apostas ganhas no [[Amistoso]] e vendas. Não existe renda semanal.
-- **Saídas:** ovos da loja, vagas, taxas de inscrição do Campeonato, apostas perdidas, refeições (ver [[Atributos de estado]]) e lançamento e estudo de palavras (ver [[Encantamento]]).
+- **Fontes:** prêmios do [[Campeonato]] e do [[Torneio Imperial]], apostas ganhas no [[Amistoso]], vendas e o **trabalho** (ver [[Treino semanal]]).
+- **Saídas:** ovos da loja, vagas, taxas de inscrição do Campeonato, apostas perdidas, refeições (ver [[Atributos de estado]]), lançamento e estudo de palavras (ver [[Encantamento]]) e o **gasto administrativo**.
+
+*Mudança (v0.4):* antes, não existia renda semanal. O trabalho é uma renda pequena e opcional.
 
 *Mudança (changes-v3):* os torneios Regional, Nacional e Mundial saíram. O Regional grátis não existe mais: a Divisão C também cobra taxa. *Decisão do Daniel.* Um jogador sem dinheiro e com dragões tem a venda como fonte; sem dragão e sem ovo, ele recebe o ovo grátis. O jogo não trava.
-- **Sem manutenção:** o rancho não custa dinheiro por semana.
-
 **Por quê só estas fontes:** todo dinheiro vem de uma decisão do jogador, e o calendário fixo limita a renda. O Regional grátis garante uma fonte para quem não tem dinheiro.
 
-**Por quê sem manutenção:** a vaga já limita o tamanho do rancho, e a idade já cria o prazo. A manutenção pode deixar o saldo negativo, e isso exige uma regra para dívida.
+## Gasto administrativo
+
+Decidido na revisão das mudanças da v0.4 (`vault/human/changes-v0-4.md`).
+
+- O jogo cobra **25** no início de cada mês (semanas do ano 1, 5, 9, …, 49), 13 vezes por ano, cerca de 325 por ano.
+- O valor é fixo por enquanto. Mais tarde, pode virar o custo do rancho, dos empregados etc. *Decisão do Daniel.*
+- **Ordem:** na semana em que o jogo cobra o gasto, ele cobra primeiro as refeições, dragão por dragão, e depois o gasto administrativo.
+- **Sem dívida:** se o dinheiro não paga o gasto, o jogo cobra o que der, e o dinheiro fica em 0.
+- O relatório da semana mostra o valor cobrado.
+
+**Por quê 25:** é um custo parecido com o de 1 dragão com refeição normal (cerca de 260 por ano). Número inicial, para ajustar no balanceamento.
+
+**Por quê refeições primeiro:** a falta de dinheiro não pode matar um dragão de fome por causa do gasto administrativo.
+
+*Mudança (v0.4), decisão do Daniel:* antes, o rancho não tinha manutenção. O motivo era que a manutenção podia deixar o saldo negativo e exigia uma regra para dívida. A regra "o dinheiro nunca fica negativo" resolve isso, como na refeição.
 
 ## Início do jogo
 
-- O jogo começa com **1000** de dinheiro. Em geral, o jogador compra 1 ovo, e o primeiro objetivo é conseguir o segundo.
+- O jogo começa com **2000** de dinheiro e com 1 [[Ovo|ovo inicial]] à escolha. Com este valor, o jogador pode comprar um 2º ovo na loja já no início.
+
+*Mudança (v0.4, `vault/human/changes-v0-4.md`), decisão do Daniel:* antes, o jogo começava com 1000 e sem ovo inicial. O texto abaixo explica o valor antigo e fica como histórico. O ovo inicial é sempre fêmea, então o 2º ovo da loja é o caminho para ter um par.
+
+**Valor antigo (1000):**
 
 **Por quê 1000:** com este valor, a escolha do preço pesa desde o início, porque um ovo barato deixa mais dinheiro para o segundo. A alternativa era 1500, que compra um par em quase toda loja que tem um. O custo de 1000 é um atraso: com as chances reais, o dinheiro chega a cerca de 370 na semana 60, e o segundo ovo vem entre as semanas 60 e 90. O segundo monstro chega ao auge perto da semana 110, quando o primeiro fica velho. Os dois ainda podem procriar, porque a procriação vale do auge até a morte (ver [[Procriação]]).
   *Mudança (ticket "Rever a economia"):* antes, o texto dizia que os dois se encontravam no auge. A alternativa de começar com 1500 traz o segundo ovo mais cedo, mas aumenta a sobra no fim (ver "Riscos a testar").
