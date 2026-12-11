@@ -199,6 +199,7 @@ func _initialize() -> void:
 		"test_death_before_the_friendly_gives_the_bet_back",
 		"test_friendly_mark_is_refused_with_a_match_in_the_week_of_the_friendly",
 		"test_save_keeps_the_mark_and_a_confirmed_friendly_of_version_6_stays",
+		"test_week_plan_shows_the_match_and_the_action_that_advance_week_plays",
 		"test_imperial_of_year_1_has_the_2_rivals_of_a_with_most_vitality",
 		"test_imperial_bracket_follows_the_weeks_and_the_matches_of_the_note",
 		"test_imperial_draw_goes_to_more_vitality_then_the_seed",
@@ -3931,6 +3932,30 @@ func test_friendly_mark_is_refused_with_a_match_in_the_week_of_the_friendly() ->
 	check(game.enter_championship(other.id) != "", "a dragon marked for the Amistoso of week 17 is no substitute")
 	check(game.cancel_friendly(other.id) == "" and game.enter_championship(other.id) == "",
 		"after the cancel, it is the substitute")
+	return true
+
+
+func test_week_plan_shows_the_match_and_the_action_that_advance_week_plays() -> bool:
+	var rest_at_45: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE,
+		"threshold": 45, "action": Routine.REST}]
+	var game := game_with_friendly_world(540, 500, [[["", 400]]], [])
+	var dragon: Dragon = game.dragons[0]
+	game.set_routine(dragon.id, [GOLPE_TRAINING], rest_at_45)
+	advance_to(game, 9)
+	dragon.fatigue = 20
+	check(game.week_plan(dragon.id) == {"match": 0, "action": GOLPE_TRAINING}, "with no mark, no match and the list decides")
+	check(game.enter_friendly(dragon.id, 10) == "", "the dragon marks the Amistoso of week 9")
+	check(game.week_plan(dragon.id) == {"match": Game.FRIENDLY, "action": Routine.REST},
+		"the Fadiga after the match (50) decides the rest (got %s)" % [game.week_plan(dragon.id)])
+	check(actions_of(game.advance_week()) == [Routine.REST], "advance_week plays the same action")
+	# A dragon that refuses only rests and loses by W.O.: no match.
+	game = game_with_friendly_world(541, 500, [[["", 400]]], [])
+	dragon = game.dragons[0]
+	advance_to(game, 9)
+	check(game.enter_friendly(dragon.id, 10) == "", "the dragon marks the Amistoso of week 9")
+	dragon.motivation = -100
+	check(game.week_plan(dragon.id) == {"match": 0, "action": Routine.REST},
+		"Motivação -100: no match, a rest (got %s)" % [game.week_plan(dragon.id)])
 	return true
 
 

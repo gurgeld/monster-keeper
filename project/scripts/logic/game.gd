@@ -128,16 +128,10 @@ func advance_week() -> Dictionary:
 	var states := {}
 	var decided: Array[int] = []
 	for dragon in dragons:
-		var state: Array[int] = [dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger]
-		if motivation_changes.has(dragon.id):
-			state = rules.state_rules.after_match(state, motivation_changes[dragon.id])
-		states[dragon.id] = state
-		if report["refusals"].has(dragon.id):
-			decided.append(Routine.REST)
-		elif not conception_of(dragon.id).is_empty():
-			decided.append(CONCEPTION)
-		else:
-			decided.append(dragon.routine.take_action(state[StateRules.FATIGUE], state[StateRules.TENSION]))
+		var decision := _decide_week(dragon, report["refusals"].has(dragon.id), motivation_changes.has(dragon.id),
+			motivation_changes.get(dragon.id, 0), true)
+		states[dragon.id] = decision["state"]
+		decided.append(decision["action"])
 	# 4. Run the actions. The gain uses the values after the match.
 	report["actions"] = _run_actions(decided, states)
 	_do_conceptions()
@@ -170,6 +164,41 @@ func advance_week() -> Dictionary:
 			_choose_friendly_opponent(friendly)
 	# 9. Report (the save comes with the save store).
 	return report
+
+
+## The match and the action of this dragon in the week to play, as advance_week decides them:
+## {"match": TOURNAMENT, FRIENDLY or 0 (no match), "action"}. A dragon that refuses has no match: it
+## rests and loses its match by W.O. The routine reads the Fadiga and the Tensão after the match, and
+## the change of the Motivação of the match does not change them.
+func week_plan(dragon_id: int) -> Dictionary:
+	var dragon := dragon_of(dragon_id)
+	var refused := rules.state_rules.refuses_action(dragon.motivation)
+	var competition := 0
+	if not refused and competes_this_week(dragon_id):
+		competition = TOURNAMENT
+	elif not refused and is_friendly_week() and not friendly_of(dragon_id).is_empty():
+		competition = FRIENDLY
+	return {"match": competition, "action": _decide_week(dragon, refused, competition != 0, 0, false)["action"]}
+
+
+## The values after the match and the action of the week of a dragon (vault/llm/Treino semanal.md, Ordem
+## da semana (v0.4)): the refusal, then a marked conception, then the routine. The conception does not
+## move the routine; move_list moves it when the list decides. Returns {"state" ([Fadiga, Tensão,
+## Motivação, Fome] after the match), "action"}.
+func _decide_week(dragon: Dragon, refused: bool, played_match: bool, motivation_change: int, move_list: bool) -> Dictionary:
+	var state: Array[int] = [dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger]
+	if played_match:
+		state = rules.state_rules.after_match(state, motivation_change)
+	var action: int
+	if refused:
+		action = Routine.REST
+	elif not conception_of(dragon.id).is_empty():
+		action = CONCEPTION
+	elif move_list:
+		action = dragon.routine.take_action(state[StateRules.FATIGUE], state[StateRules.TENSION])
+	else:
+		action = dragon.routine.action_for(state[StateRules.FATIGUE], state[StateRules.TENSION])
+	return {"state": state, "action": action}
 
 
 ## Plays weeks until an alert, the limit of weeks, or a ranch with no dragon and no egg in

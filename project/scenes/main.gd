@@ -227,22 +227,10 @@ func show_week() -> void:
 	for dragon in game.dragons:
 		var row := HBoxContainer.new()
 		content.add_child(row)
-		# The match comes before the action, and the routine reads the Fadiga and the Tensão after it.
-		var played := ""
-		var state: Array[int] = [dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger]
-		if game.competes_this_week(dragon.id):
-			played = action_name(Game.TOURNAMENT) + " + "
-		elif game.is_friendly_week() and not game.friendly_of(dragon.id).is_empty():
-			played = action_name(Game.FRIENDLY) + " + "
-		if played != "":
-			state = game.rules.state_rules.after_match(state, 0)
-		var action := dragon.routine.action_for(state[StateRules.FATIGUE], state[StateRules.TENSION])
-		if game.rules.state_rules.refuses_action(dragon.motivation):
-			action = Routine.REST
-		elif not game.conception_of(dragon.id).is_empty():
-			action = Game.CONCEPTION
+		var plan := game.week_plan(dragon.id)
+		var played: String = action_name(plan["match"]) + " + " if plan["match"] != 0 else ""
 		add_wrapping_label("%s (%s) — %s — Vitalidade %d — esta semana: %s%s" % [dragon.name, SEX_NAMES[dragon.sex],
-			power_text(dragon.genome), roundi(dragon.vitality()), played, action_name(action)], row)
+			power_text(dragon.genome), roundi(dragon.vitality()), played, action_name(plan["action"])], row)
 		add_button("Ficha", show_sheet.bind(dragon.id), row)
 
 	var buttons := HBoxContainer.new()
