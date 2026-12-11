@@ -204,6 +204,7 @@ func _initialize() -> void:
 		"test_rival_name_has_a_numbered_fallback_when_every_roll_is_taken",
 		"test_competition_week_refusals_name_any_competition",
 		"test_player_tie_break_uses_the_vitality_of_week_39",
+		"test_screens_show_the_version_of_the_project_settings",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -4030,4 +4031,10 @@ func test_player_tie_break_uses_the_vitality_of_week_39() -> bool:
 	check(game.championship.player_vitality > 0.0, "the player has the Vitalidade of the match of week 38")
 	game.advance_week()
 	check(game.championship.player_vitality == 0.0, "with no dragon in week 39, the tie break has Vitalidade 0")
+	return true
+
+
+func test_screens_show_the_version_of_the_project_settings() -> bool:
+	var main := load("res://scenes/main.gd")
+	check(main.version_text() == "v0.4", "the version text is v + application/config/version")
 	return true

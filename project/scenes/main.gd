@@ -29,6 +29,9 @@ const MEAL_NAMES: Array[String] = ["Pobre", "Normal", "Rica"]
 const SEX_NAMES := {Dragon.Sex.MALE: "Macho", Dragon.Sex.FEMALE: "Fêmea"}
 
 const EXPORT_FILE_NAME := "monster-keeper-save.json"
+## All font sizes are 2× the sizes of the prototype, and the button height too (vault/llm/Fluxo de telas.md, v0.4).
+const FONT_SCALE := 2
+const BUTTON_MIN_HEIGHT := 32 * FONT_SCALE
 
 var game: Game
 ## The last week report. It goes in the save, so it shows again when the player comes back.
@@ -54,6 +57,9 @@ var file_callback: JavaScriptObject
 
 
 func _ready() -> void:
+	theme = Theme.new()
+	theme.default_font_size = 16 * FONT_SCALE
+	add_version_label()
 	var result := store.read()
 	if not result["found"]:
 		start_new_game()
@@ -73,6 +79,22 @@ func _ready() -> void:
 	show_week()
 
 
+## "v0.4": the version in the project settings (application/config/version).
+static func version_text() -> String:
+	return "v%s" % ProjectSettings.get_setting("application/config/version")
+
+
+## The version in the bottom-right corner. It is not in the content, so it stays on every screen.
+func add_version_label() -> void:
+	var label := Label.new()
+	label.text = version_text()
+	label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
+	label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(label)
+
+
 func clear_content() -> void:
 	for child in content.get_children():
 		child.queue_free()
@@ -81,14 +103,26 @@ func clear_content() -> void:
 func add_label(text: String, font_size := 16, parent: Node = content) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", font_size * FONT_SCALE)
+	# With the 2× font, a long line wraps instead of going out of the screen.
+	if parent is VBoxContainer:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(label)
+	return label
+
+
+## A label in a row with a button: it takes the free width and wraps, so the button stays on the screen.
+func add_wrapping_label(text: String, row: HBoxContainer) -> Label:
+	var label := add_label(text, 16, row)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return label
 
 
 func add_button(text: String, on_pressed: Callable, parent: Node = content) -> Button:
 	var button := Button.new()
 	button.text = text
+	button.custom_minimum_size.y = BUTTON_MIN_HEIGHT
 	button.pressed.connect(on_pressed)
 	parent.add_child(button)
 	return button
@@ -176,7 +210,7 @@ func show_week() -> void:
 	for item: Dictionary in game.pending():
 		var row := HBoxContainer.new()
 		content.add_child(row)
-		var label := add_label(item["text"], 16, row)
+		var label := add_wrapping_label(item["text"], row)
 		if item.get("highlight", false):
 			label.add_theme_color_override("font_color", Color.GOLD)
 		add_button(item["button"], open_pending.bind(item), row)
@@ -195,8 +229,8 @@ func show_week() -> void:
 			action = Game.FRIENDLY
 		elif not game.conception_of(dragon.id).is_empty():
 			action = Game.CONCEPTION
-		add_label("%s (%s) — %s — esta semana: %s" % [dragon.name, SEX_NAMES[dragon.sex], power_text(dragon.genome),
-			action_name(action)], 16, row)
+		add_wrapping_label("%s (%s) — %s — Vitalidade %d — esta semana: %s" % [dragon.name, SEX_NAMES[dragon.sex],
+			power_text(dragon.genome), roundi(dragon.vitality()), action_name(action)], row)
 		add_button("Ficha", show_sheet.bind(dragon.id), row)
 
 	var buttons := HBoxContainer.new()
@@ -228,6 +262,7 @@ func add_report_actions(actions: Array) -> void:
 	lines.visible = false
 	var toggle := Button.new()
 	toggle.text = "Ações da semana (%d) ▸" % actions.size()
+	toggle.custom_minimum_size.y = BUTTON_MIN_HEIGHT
 	toggle.pressed.connect(func() -> void:
 		lines.visible = not lines.visible
 		toggle.text = "Ações da semana (%d) %s" % [actions.size(), "▾" if lines.visible else "▸"])
@@ -580,6 +615,7 @@ func draw_sheet(dragon_id: int) -> void:
 
 func add_options(names: Array[String], selected: int, parent: Node) -> OptionButton:
 	var options := OptionButton.new()
+	options.custom_minimum_size.y = BUTTON_MIN_HEIGHT
 	for option_name in names:
 		options.add_item(option_name)
 	options.select(selected)
@@ -753,6 +789,7 @@ func add_parent_choice(role: String, sex: Dragon.Sex, chosen_id: int) -> Dragon:
 		add_label("Nenhum dragão %s no rancho." % SEX_NAMES[sex].to_lower())
 		return null
 	var picker := OptionButton.new()
+	picker.custom_minimum_size.y = BUTTON_MIN_HEIGHT
 	content.add_child(picker)
 	var chosen: Dragon = options[0]
 	for i in options.size():
@@ -1029,6 +1066,7 @@ func show_championship(kingdom := championship_kingdom) -> void:
 				label.add_theme_color_override("font_color", Color.GOLD)
 			else:
 				add_label("    %s" % rival_stats_text(championship.rivals[row["rival"]]), 14)
+				add_label("    %s" % resistance_text(championship.rivals[row["rival"]].genome), 14)
 	add_label("Resultados", 22)
 	var any := false
 	for week in rules.match_weeks():
