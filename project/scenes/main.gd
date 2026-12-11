@@ -242,6 +242,8 @@ func add_report_actions(actions: Array) -> void:
 			text = "jogou a partida do Campeonato"
 		elif action == Game.FRIENDLY:
 			text = "lutou no Amistoso"
+		elif action == Routine.WORK:
+			text = "trabalhou: +%d de dinheiro" % int(entry["money"])
 		elif action != Routine.REST:
 			var gains := PackedStringArray()
 			for stat in STAT_NAMES.size():
@@ -269,6 +271,8 @@ func action_name(action: int) -> String:
 		return "Partida de competição"
 	if action == Game.FRIENDLY:
 		return "Amistoso"
+	if action == Routine.WORK:
+		return "Trabalhar"
 	return "Descansar" if action == Routine.REST else "Treino %s" % TRAINING_NAMES[action]
 
 
@@ -596,6 +600,7 @@ func add_routine_editor(dragon_id: int) -> void:
 	for training in TRAINING_NAMES.size():
 		action_names.append(action_name(training))
 	action_names.append(action_name(Routine.REST))
+	action_names.append(action_name(Routine.WORK))
 	for i in draft_steps.size():
 		var row := HBoxContainer.new()
 		content.add_child(row)
@@ -676,12 +681,16 @@ static func _training_names() -> Array[String]:
 	return names
 
 
-## Option index of an action: the 7 trainings first, then rest.
+## Option index of an action: the 7 trainings first, then rest, then work.
 func action_index(action: int) -> int:
+	if action == Routine.WORK:
+		return TRAINING_NAMES.size() + 1
 	return TRAINING_NAMES.size() if action == Routine.REST else action
 
 
 func index_action(index: int) -> int:
+	if index == TRAINING_NAMES.size() + 1:
+		return Routine.WORK
 	return Routine.REST if index == TRAINING_NAMES.size() else index
 
 
