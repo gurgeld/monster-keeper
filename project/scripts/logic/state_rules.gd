@@ -7,6 +7,8 @@ extends Resource
 enum Action { NONE, TRAINING, MATCH, WORK }
 ## Indexes of the 4 values of week_state.
 enum { FATIGUE, TENSION, MOTIVATION, HUNGER }
+## The meal of week_state of a dragon with no meal in the week: no change of the Fome.
+const NO_MEAL := -1
 
 @export_group("Actions")
 ## Effect on [Fadiga, Tensão, Fome], index = Action.
@@ -61,7 +63,7 @@ func week_state(state: Array, action: Action, meal: int, motivation_change := 0,
 	value[MOTIVATION] -= clampi(value[MOTIVATION], -motivation_decay, motivation_decay)
 	value[FATIGUE] += action_fatigue[action] - fatigue_decay
 	value[TENSION] += action_tension[action] - tension_decay
-	value[HUNGER] += action_hunger[action] + meal_hunger[meal] + hunger_rise
+	value[HUNGER] += action_hunger[action] + (meal_hunger[meal] if meal != NO_MEAL else 0) + hunger_rise
 	return _in_range(value)
 
 

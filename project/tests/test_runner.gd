@@ -85,7 +85,7 @@ func _initialize() -> void:
 		"test_new_routine_rule_is_rest_with_fatigue_80",
 		"test_meal_changes_the_hunger_every_week",
 		"test_meal_costs_money_every_week",
-		"test_meal_falls_to_poor_without_money",
+		"test_unpaid_meal_means_no_meal_for_the_week",
 		"test_first_true_meal_rule_chooses_the_meal",
 		"test_invalid_meal_routine_is_refused",
 		"test_admin_fee_is_charged_in_the_first_week_of_each_month",
@@ -825,6 +825,8 @@ func test_advance_until_alert_stops_when_the_ranch_is_empty() -> bool:
 
 func test_life_alerts_come_once_each_until_the_death() -> bool:
 	var game := game_with_dragon(78)
+	# Money for the meals of the whole life: with no meal, the dragon would starve first.
+	game.money += 100000
 	var dragon: Dragon = game.dragons[0]
 	var name := dragon.name
 	var stats := dragon.stats.duplicate()
@@ -1933,7 +1935,7 @@ func test_meal_costs_money_every_week() -> bool:
 	return true
 
 
-func test_meal_falls_to_poor_without_money() -> bool:
+func test_unpaid_meal_means_no_meal_for_the_week() -> bool:
 	var game := game_with_dragon(90)
 	game.money += 2000
 	game.buy_egg(0)
@@ -1946,15 +1948,18 @@ func test_meal_falls_to_poor_without_money() -> bool:
 	game.money = costs[Dragon.Meal.RICH] + costs[Dragon.Meal.POOR]
 	var hunger := first.hunger
 	var report := game.advance_week()
-	check(game.money == 0, "the first dragon pays rica; the second falls to pobre and pays it")
-	check(report["meal_falls"] == [second.id], "the report tells which meal fell")
-	check(first.hunger == hunger - 11 and second.hunger == -1, "the Fome of the week used the meal of the week")
+	check(game.money + report["admin_fee"] == costs[Dragon.Meal.POOR],
+		"the first dragon pays rica; the second has no meal and pays nothing")
+	check(report["meal_falls"] == [second.id], "the report tells which dragon had no meal")
+	check(first.hunger == hunger - 11 and second.hunger == 5,
+		"the meal of the week changes the Fome; no meal changes nothing (got %d, %d)" % [first.hunger, second.hunger])
+	game.money = 0
 	report = game.advance_week()
-	check(game.money == 0 and first.hunger == hunger - 11 - 1 and second.hunger == -2,
-		"with no money, every meal falls to pobre and the money never goes below 0")
+	check(game.money == 0 and first.hunger == hunger - 11 + 5 and second.hunger == 10,
+		"with no money, no dragon has a meal and the money never goes below 0")
 	check(first.routine.default_meal == Dragon.Meal.RICH and second.routine.default_meal == Dragon.Meal.RICH,
-		"the fall is only for the week: the routine does not change")
-	check(report["meal_falls"] == [first.id, second.id], "the report tells every unpaid meal")
+		"no meal is only for the week: the routine does not change")
+	check(report["meal_falls"] == [first.id, second.id], "the report tells every dragon with no meal")
 	return true
 
 

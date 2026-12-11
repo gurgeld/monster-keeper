@@ -184,7 +184,7 @@ func show_week() -> void:
 				% [dragon_name(int(dragon_id)), game.rules.state_rules.refusal_motivation]) \
 				.add_theme_color_override("font_color", Color.ORANGE)
 		for dragon_id: Variant in last_report.get("meal_falls", []):
-			add_label("Sem dinheiro para a refeição de %s: nesta semana a refeição foi Pobre." % dragon_name(int(dragon_id))) \
+			add_label("Sem dinheiro para a refeição de %s: ficou sem comida nesta semana." % dragon_name(int(dragon_id))) \
 				.add_theme_color_override("font_color", Color.ORANGE)
 		var admin_fee := int(last_report.get("admin_fee", 0))
 		if admin_fee > 0:

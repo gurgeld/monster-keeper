@@ -1147,8 +1147,8 @@ func _refuse_actions() -> Array[int]:
 ## Each dragon that had an action this week pays its meal, in the order of the actions, and then
 ## its state attributes follow the account of the week (vault/llm/Atributos de estado.md).
 ## The routine chooses the meal with the Fome after the match (states, by dragon ID, as in _run_actions).
-## Provisional rule (spec #65): a meal the money cannot pay falls to pobre in this week, which pays what it can;
-## the money never goes below 0. motivation_changes has the change of the matches of the week by dragon
+## A dragon whose meal the money cannot pay has no meal in this week: it pays nothing, and its Fome
+## has no meal (decision of Daniel, v0.4); the money never goes below 0. motivation_changes has the change of the matches of the week by dragon
 ## ID; a dragon with a key fought a match, and its account has the effect of the match. Returns the IDs of the dragons whose meal was not paid.
 func _feed_dragons(actions: Array, motivation_changes: Dictionary, states: Dictionary) -> Array[int]:
 	var state_rules := rules.state_rules
@@ -1161,8 +1161,8 @@ func _feed_dragons(actions: Array, motivation_changes: Dictionary, states: Dicti
 		var cost := state_rules.meal_costs[meal]
 		if money < cost:
 			falls.append(dragon.id)
-			meal = Dragon.Meal.POOR
-			cost = mini(state_rules.meal_costs[Dragon.Meal.POOR], money)
+			meal = StateRules.NO_MEAL
+			cost = 0
 		money -= cost
 		var action := StateRules.Action.NONE
 		if entry["action"] == Routine.WORK:
