@@ -12,7 +12,7 @@
 
 [resource]
 script = ExtResource("1")
-starting_money = 1000
+starting_money = 2000
 starting_slots = 3
 slot_prices = Array[int]([1000, 2000, 4000])
 shop_size = 5

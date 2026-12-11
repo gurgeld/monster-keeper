@@ -261,7 +261,7 @@ func game_with_dragon(game_seed: int) -> Game:
 func test_new_game_starts_at_week_1() -> bool:
 	var game := new_game(1)
 	check(game.week == 1, "new game starts at week 1")
-	check(game.money == 1000, "new game starts with 1000 money")
+	check(game.money == 2000, "new game starts with 2000 money")
 	check(game.slots == 3, "new game starts with 3 slots")
 	check(game.dragons.is_empty() and game.eggs.is_empty(), "new game has no dragon and no egg")
 	return true
@@ -379,7 +379,7 @@ func test_buy_egg() -> bool:
 	var egg: Egg = game.shop[2]
 	var price := egg.price
 	check(game.buy_egg(2) == "", "buying with enough money succeeds")
-	check(game.money == 1000 - price, "buying takes the price")
+	check(game.money == 2000 - price, "buying takes the price")
 	check(game.eggs == [egg], "the bought egg is stored")
 	check(egg.id > 0, "the bought egg gets an ID")
 	check(game.shop.size() == 4 and not egg in game.shop, "the bought egg leaves the shop")
