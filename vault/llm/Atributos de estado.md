@@ -31,7 +31,8 @@ novo valor = valor + efeito da ação + efeito da refeição (só a Fome) + degr
 
 - O jogo soma tudo e **só depois** prende o valor na faixa. Exemplo: um treino com Fadiga 0 dá 0 + 26 − 19 = 7.
 - **Descansar é não fazer nada:** o descanso não tem efeito próprio. Só a degradação natural muda os valores.
-- O ganho do treino e a luta usam os valores do **início da semana**.
+- A luta usa os valores do **início da semana**. O ganho do treino usa os valores **depois da partida** da semana (sem partida, são os mesmos). Ver [[Treino semanal]], "Ordem da semana (v0.4)".
+  *Mudança (v0.4):* antes, o treino também usava os valores do início da semana, porque a partida e o treino não aconteciam na mesma semana.
 - A concepção não muda nenhum atributo. Só a degradação natural e a refeição mudam os valores nessa semana.
 
 **Por quê:** *decisão do Daniel.* Assim o descanso fica simples e previsível.
@@ -47,8 +48,11 @@ novo valor = valor + efeito da ação + efeito da refeição (só a Fome) + degr
 | Ação | Fadiga | Tensão | Fome | Motivação |
 |---|---|---|---|---|
 | Treino | +26 | +10 | +5 | 0 |
+| Trabalho | +15 | +5 | +5 | 0 |
 | Partida de competição ([[Campeonato]], [[Torneio Imperial]], [[Amistoso]]) | +30 | +12 | +7 | ver "Motivação" |
 | Descanso ou concepção | 0 | 0 | 0 | 0 |
+
+A partida não é uma ação: os efeitos dela somam aos efeitos da ação da mesma semana (v0.4).
 
 **Consequência:** com refeição normal, um treino por semana sobe a Fadiga em 7 e a Tensão em 2. Um descanso baixa a Fadiga em 19 e a Tensão em 8.
 
@@ -82,7 +86,14 @@ Exemplo: Fadiga 75 → −10% em Precisão e Velocidade. Fadiga 100 → −20%. 
 
 Fome positiva = com fome (o ganho cai). Fome negativa = bem alimentado (o ganho sobe).
 
-- Cada dragão tem uma **refeição**, que é uma configuração na ficha do dragão, não uma ação da semana.
+- A **refeição** da semana não é uma ação. A **rotina** escolhe a refeição (v0.4, `vault/human/changes-v0-4.md`):
+  - até 3 **regras de refeição**, na forma "se a Fome for (`<=`, `<`, `=`, `>=` ou `>`) N, Refeição Y", com N de −100 a 100;
+  - a primeira regra verdadeira, em ordem, escolhe a refeição;
+  - sem regra verdadeira, vale a linha **"senão"**, que é obrigatória;
+  - as regras leem a Fome **depois da partida** da semana.
+- Exemplo: "se a Fome for <= −25, Refeição pobre; se a Fome for >= 30, Refeição rica; senão, Refeição normal".
+
+*Mudança (v0.4), decisão do Daniel:* antes, a refeição era uma configuração na ficha do dragão. Agora a ficha não tem a escolha da refeição. A refeição vem só da rotina.
 
 | Refeição | Fome por semana | Custo semanal |
 |---|---|---|
@@ -90,7 +101,7 @@ Fome positiva = com fome (o ganho cai). Fome negativa = bem alimentado (o ganho 
 | Normal | −11 | 5 |
 | Rica | −16 | 10 |
 
-- Um dragão novo começa com a refeição **normal**.
+- Um dragão novo começa com "senão: Refeição normal" e sem regras de refeição. Assim ele come como antes.
 - **Em +100**, o dragão **morre**. O jogo mostra um aviso quando a Fome chega a **80** (o aviso para o "Avançar até um aviso").
 - **Consequência:** com refeição pobre, um treino por semana sobe a Fome em 4 (5 + 5 − 6). Em cerca de 25 semanas, o dragão morre.
 - *Regra provisória a manter:* se o dinheiro não paga a refeição, ela cai para pobre, que paga o que der. O dinheiro nunca fica negativo.
@@ -99,6 +110,10 @@ Fome positiva = com fome (o ganho cai). Fome negativa = bem alimentado (o ganho 
 
 ## Regras da rotina
 
-As regras da rotina (ver [[Treino semanal]], seção "Semana e rotina") podem ler só a **Fadiga** e a **Tensão**, com N de 0 a 100.
+As **regras de ação** da rotina (ver [[Treino semanal]], seção "Semana e rotina") podem ler só a **Fadiga** e a **Tensão**, com N de 0 a 100.
 
-**Por quê:** a rotina não muda a Motivação nem a Fome de forma direta. Uma regra com elas faria o dragão repetir a mesma ação por muito tempo.
+**Por quê:** a rotina não muda a Motivação nem a Fome de forma direta. Uma regra de ação com elas faria o dragão repetir a mesma ação por muito tempo.
+
+As **regras de refeição** leem só a **Fome** (ver "Fome"). A refeição muda a Fome de forma direta, então o problema acima não acontece.
+
+*Mudança (v0.4):* antes, nenhuma regra lia a Fome. A nota do Daniel (`vault/human/changes-v0-4.md`) pede regras de refeição com a Fome.

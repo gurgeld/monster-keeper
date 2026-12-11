@@ -27,7 +27,7 @@ As semanas são do ano N+1.
 | 10 | Final: vencedor S1 × vencedor S2 |
 
 - **Empate:** vence o dragão com mais Vitalidade. Se ainda houver empate, decide a seed.
-- A partida usa a ação da semana do dragão, como no [[Campeonato]].
+- A partida não usa a ação da semana do dragão, como no [[Campeonato]] (v0.4).
 
 ## Prêmios
 

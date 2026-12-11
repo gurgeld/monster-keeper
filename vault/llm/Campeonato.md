@@ -77,7 +77,8 @@ O jogo fecha a temporada depois das partidas da semana 39, nesta ordem:
 
 ## A semana de partida
 
-- A partida usa a **ação da semana** do dragão, com prioridade sobre a rotina. A lista da rotina não anda nessa semana.
+- A partida **não usa a ação da semana**. Ela acontece antes da ação, e o dragão segue a rotina na mesma semana. Ver [[Treino semanal]], "Ordem da semana (v0.4)".
+  *Mudança (v0.4):* antes, a partida usava a ação da semana, e a lista da rotina não andava nessa semana.
 - Um dragão do jogador faz **no máximo 1 competição por semana** (Campeonato, [[Torneio Imperial]] ou [[Amistoso]]).
 - Um dragão com **Motivação −100** recusa a ação: a partida é uma derrota por W.O. (ver [[Atributos de estado]]).
 

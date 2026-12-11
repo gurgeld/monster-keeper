@@ -10,10 +10,30 @@ Decidido no mapa de design (ticket "Ovo: como o genoma inicial é sorteado").
 
 ## Origens do ovo
 
-- O jogador consegue ovos de 4 formas: compra na loja (no início do jogo, é a única forma), encontra em expedições, ganha em torneios e gera com a procriação no rancho.
-- **Todo ovo tem pai e mãe.** O genoma do ovo sempre vem da regra da [[Procriação]].
+- O jogador consegue ovos de 5 formas: escolhe o ovo inicial no começo do jogo, compra na loja, encontra em expedições, ganha em torneios e gera com a procriação no rancho.
+- **Todo ovo tem pai e mãe**, com uma exceção: o ovo inicial. O genoma dos outros ovos sempre vem da regra da [[Procriação]].
   - Ovo do rancho: os pais são 2 dragões do jogador.
   - Outros ovos (loja, expedição, torneio): os pais são **pais fictícios**.
+
+## Ovo inicial
+
+Decidido na revisão das mudanças da v0.4 (`vault/human/changes-v0-4.md`).
+
+- A primeira tela de um jogo novo mostra **3 ovos iniciais**. A escolha é obrigatória: antes dela, o jogador não chega à loja nem à semana.
+- O jogador escolhe **1** ovo. Os outros 2 somem. O ovo escolhido vai para os ovos guardados, como um ovo comprado, e não custa dinheiro.
+- O genoma é **fixo**, sem procriação e sem pais:
+
+  | Ovo | Genoma | Stats |
+  |---|---|---|
+  | A | `0b0g1d1g` | Golpe, Velocidade, Res. Mordida |
+  | B | `0c0h1e1h` | Mordida, Precisão, Res. Fogo |
+  | C | `0a0i1f1i` | Fogo, Inteligência, Res. Golpe |
+
+  Os 3 têm o mesmo Poder (6/63 ≈ 9,5%). Cada um tem 1 ataque, 1 stat de `esp` e 1 resistência.
+- O jogador vê o **Bônus genético de cada stat** antes de escolher. É uma exceção à regra do genoma oculto, porque sem esta informação não há escolha.
+- A tela mostra "—" no lugar dos pais.
+- Os 3 ovos são sempre **fêmeas**. *Decisão do Daniel.* **Consequência:** o primeiro macho vem da loja.
+- Os stats iniciais seguem a regra comum (10 a 30, pela seed do ovo).
 
 ## Pai fictício
 

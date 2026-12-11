@@ -89,7 +89,8 @@ O filho recebe 1 das 9 combinações:
 - A semana da concepção é a **semana 1 da gestação**. O ovo vai para os ovos guardados na etapa "Procriação" da 9ª semana. Exemplo: concepção na semana 10 do jogo, ovo no fim da semana 18.
 - A recuperação começa depois do ovo. A mãe fica bloqueada nas 3 semanas seguintes e pode conceber de novo na 4ª semana depois do ovo.
 - "Conceber nesta semana" vale só para a semana que o jogador vai passar. A marcação acaba quando a semana passa.
-- Um dragão tem só 1 concepção marcada por semana. Um dragão com concepção marcada não pode se inscrever em um torneio da mesma semana, e um dragão inscrito não pode conceber na mesma semana (1 ação por semana, ver [[Treino semanal]]).
+- Um dragão tem só 1 concepção marcada por semana. A concepção usa a ação da semana. A partida de competição não usa a ação, então um dragão pode jogar uma partida e conceber na mesma semana (v0.4, ver [[Treino semanal]]).
+  *Mudança (v0.4):* antes, a concepção e o torneio da mesma semana se excluíam.
 - A venda de um pai ou de uma mãe com concepção marcada tira a marcação. A venda da mãe grávida mostra o aviso na confirmação, e o ovo se perde. A venda do pai durante a gestação não muda o ovo.
 - O sexo do ovo é sorteado na concepção.
 
