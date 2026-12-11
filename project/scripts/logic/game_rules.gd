@@ -22,8 +22,12 @@ extends Resource
 @export var egg_max_price: int = 900
 ## A stored egg sells for this share of its shop price.
 @export var egg_sale_share: float = 0.2
-## In the Velhice, a dragon sells for this share of the price of its level (vault/llm/Economia.md, Venda).
-@export var old_dragon_sale_share: float = 0.5
+
+@export_group("Dragon sale")
+## Price = dragon_sale_power_weight × Poder + dragon_sale_vitality_weight × Vitalidade, rounded to
+## tens (vault/llm/Economia.md, Venda). The Vitalidade has the age factor, so an old dragon sells for less.
+@export var dragon_sale_power_weight: float = 2000.0
+@export var dragon_sale_vitality_weight: float = 0.5
 
 @export_group("Incubation and hatch")
 @export var incubation_weeks: int = 4
@@ -43,19 +47,8 @@ extends Resource
 @export var new_rule_fatigue: int = 80
 
 @export_group("State attributes")
-## Changes after the action of the week (vault/llm/Atributos de estado.md).
-@export var training_fatigue: int = 15
-## A training with this Fadiga or more before the action adds tension_from_high_fatigue.
-@export var high_fatigue: int = 61
-@export var tension_from_high_fatigue: int = 5
-## Removed by the 1st, 2nd, 3rd (and each later) rest in a row.
-@export var rest_fatigue: Array[int] = [10, 20, 30]
-@export var rest_tension: Array[int] = [0, 5, 10]
-## Index = Dragon.Diet: pouca, normal, farta. Each week the Fome walks hunger_step points to the target.
-@export var diet_hunger_targets: Array[int] = [50, 0, -50]
-@export var hunger_step: int = 10
-## Provisional weekly cost of each diet (spec #65): pouca < normal < farta.
-@export var diet_costs: Array[int] = [2, 5, 10]
+## The weekly account, the meal, the fight effect and the extremes (vault/llm/Atributos de estado.md).
+@export var state_rules: StateRules
 @export_group("Enchantment")
 @export var enchantment_rules: EnchantmentRules
 ## Provisional prices (spec #65): cast a word on an egg, and study a word with no egg.
@@ -92,19 +85,36 @@ extends Resource
 ## The most weeks of 1 click of "Avançar até um aviso".
 @export var advance_until_alert_weeks: int = 60
 
-@export_group("Tournament")
-## The Calendário shows the editions of this many weeks, from the week to play (vault/llm/Save.md).
-@export var calendar_weeks: int = 12
+@export_group("Fight")
 @export var fight_balance: FightBalance
-## The Motivação of a champion goes up, and of the last place goes down, by
-## ROUND(motivation_step × (1 + |Motivação| ÷ 100)) (vault/llm/Atributos de estado.md, Motivação).
-@export var motivation_step: int = 10
-## The opponents of the dragon of the player in a tournament of 6 (vault/llm/Batalha.md, Torneio).
-@export var opponent_count: int = 5
-## An opponent has the age factor 1, as any age in the Auge (vault/llm/Batalha.md, Oponentes).
-@export var opponent_age: int = 75
-## Index = level of a dragon: Regional, Nacional, Mundial (vault/llm/Progressão.md, Níveis).
-@export var tournament_levels: Array[TournamentLevel] = []
+
+@export_group("Championship")
+## The Campeonato Real and the Rivais (vault/llm/Campeonato.md, vault/llm/Rivais.md).
+@export var championship_rules: ChampionshipRules
+
+@export_group("Friendly")
+## The weeks of the year with an Amistoso (vault/llm/Amistoso.md).
+@export var friendly_weeks: Array[int] = []
+
+@export_group("Prestige")
+## The prestige of the player stays in 0..max_prestige (vault/llm/Prestígio.md).
+@export var max_prestige: int = 1000
+## Competition -> the prestige a win adds and a defeat takes: "friendly", "championship_" + the division
+## name in lower case, "imperial".
+@export var prestige_values: Dictionary[String, int] = {}
+## The shop rarity at max_prestige. At prestige 0 it is shop_rarity; in between, a straight line.
+@export var top_shop_rarity: EggRarity
+
+
+## The rarity of the shop eggs at this prestige: each mean and deviation in a straight line from
+## shop_rarity (prestige 0) to top_shop_rarity (max_prestige) (vault/llm/Prestígio.md, Ovos da loja).
+func shop_rarity_at(prestige: int) -> EggRarity:
+	var weight := float(prestige) / max_prestige
+	var rarity := EggRarity.new()
+	for grade in shop_rarity.means.size():
+		rarity.means[grade] = lerpf(shop_rarity.means[grade], top_shop_rarity.means[grade], weight)
+		rarity.deviations[grade] = lerpf(shop_rarity.deviations[grade], top_shop_rarity.deviations[grade], weight)
+	return rarity
 
 
 ## mean_power goes from 0 (no gene) to 1 (27 genes).
@@ -115,6 +125,11 @@ func egg_price(mean_power: float) -> int:
 
 func egg_sale_price(shop_price: int) -> int:
 	return roundi(shop_price * egg_sale_share)
+
+
+## power goes from 0 to 1 (Dragon.power()); vitality is Dragon.vitality().
+func dragon_sale_price(power: float, vitality: float) -> int:
+	return roundi((dragon_sale_power_weight * power + dragon_sale_vitality_weight * vitality) / 10.0) * 10
 
 
 ## The rule the routine editor adds with "+ Regra" (a new Dictionary each call).

@@ -94,3 +94,15 @@ Valores iniciais. O 1º lugar recebe também um ovo, com pais fictícios da rari
 As 3 raridades são as dos antigos ovos de prêmio do Regional, do Nacional e do Mundial.
 
 **Por quê estes prêmios:** só 1 dragão do jogador joga por ano, e o Campeonato é a fonte principal de renda. A refeição normal custa cerca de 260 por dragão por ano (ver [[Economia]]). Na [[Simulação do Campeonato]], um dragão da 1ª geração rende cerca de 4300 em prêmios nas 4 temporadas em que joga (C, C, B, A), menos 650 de taxas. A refeição de 3 dragões custa cerca de 780 por ano. A renda fica apertada, e isso é um risco a testar.
+
+## Decisões da implementação (ticket #84)
+
+Pontos que as notas não fixavam. *Decisões da LLM, a confirmar com o Daniel.* Os números ficam em `project/data/championship_rules.tres`.
+
+- **Entrada na C:** o jogo põe o jogador na tabela no clique que passa a semana 12. O jogador fica com o rótulo do Rival mais novo da C, e esse Rival sai do mundo. **Por quê:** a C tem sempre 8 competidores, e o Rival mais novo é um dos que entraram no fim da temporada anterior.
+- **Perda da posição:** também acontece no clique que passa a semana 12. A cadeia de vagas usa a colocação da temporada anterior: a vaga fica com o mais bem colocado da divisão de baixo que continua nela. A vaga que sobra na C fica com um Rival novo, que recebe também as 10 semanas de treino do início da temporada.
+- **W.O.:** sem luta, a Motivação não muda pelo resultado, e o histórico de encontros não muda. Só a degradação natural muda a Motivação.
+- **Substituto:** o jogador escolhe o substituto a qualquer momento depois da morte, também na janela, sem custo.
+- **Avisos** (param o "Avançar até um aviso"): a semana 12 sem inscrição, quando o jogador pode se inscrever; a semana com partida do jogador; o fim da temporada, com a colocação.
+- **Pendências:** a janela aberta sem inscrição; "Escolher substituto"; a partida desta semana.
+- **Memorial:** mostra as colocações de cada temporada do dragão. A colocação fica com o dragão inscrito no fim da temporada. As colocações do [[Torneio Imperial]] também entram (ver a nota dele).

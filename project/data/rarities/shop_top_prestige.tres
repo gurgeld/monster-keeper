@@ -4,5 +4,5 @@
 
 [resource]
 script = ExtResource("1")
-means = Array[float]([0.5, -0.5, -2.0])
+means = Array[float]([0.0, -1.0, -2.5])
 deviations = Array[float]([1.0, 1.0, 1.0])

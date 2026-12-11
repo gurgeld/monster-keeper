@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="StateRules" format=3]
+
+[ext_resource type="Script" path="res://scripts/logic/state_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+action_fatigue = Array[int]([0, 26, 30])
+action_tension = Array[int]([0, 10, 12])
+action_hunger = Array[int]([0, 5, 7])
+fatigue_decay = 19
+tension_decay = 8
+hunger_rise = 5
+motivation_decay = 4
+meal_hunger = Array[int]([-6, -11, -16])
+meal_costs = Array[int]([2, 5, 10])
+starvation_hunger = 100
+alert_hunger = 80
+refusal_motivation = -100
+fight_threshold = 50
+fatigue_max_loss = 0.2
+tension_max_loss = 0.3
+win_motivation = 6
+loss_motivation = -6
+first_win_motivation = 3
+revenge_motivation = 6
+upset_motivation = -6

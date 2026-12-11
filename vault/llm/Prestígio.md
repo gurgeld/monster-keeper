@@ -37,3 +37,11 @@ Decidido na revisão das mudanças de dezembro de 2026 (`vault/human/changes-v3.
 
 - A média do grau 2 sai de −20, então genes de grau 2 só aparecem na loja com prestígio alto (perto de 850 ou mais).
 - O ovo grátis não muda com o prestígio (ver [[Economia]]).
+
+## Decisões da implementação (ticket #87)
+
+Pontos que a nota não fixava. Os valores ficam em `project/data/rules.tres`, e a raridade do prestígio 1000 em `project/data/rarities/shop_top_prestige.tres` (um arquivo próprio, para ajustar sem mudar o ovo do 1º da Divisão B).
+
+- **Divisão da partida:** o Campeonato usa a divisão em que o jogador joga na temporada da partida.
+- **Ordem na semana:** o prestígio muda logo depois de cada partida. A troca da loja vem no fim da semana, então ela já usa o prestígio com as partidas daquela semana.
+- **Relatório:** mostra a soma das mudanças da semana (ou das semanas de "Avançar até um aviso"), depois do limite de 0 e 1000.
