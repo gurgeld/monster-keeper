@@ -617,13 +617,14 @@ func add_routine_editor(dragon_id: int) -> void:
 		add_label("Se", 16, row)
 		add_options(ATTRIBUTE_NAMES, rule["attribute"], row).item_selected.connect(
 			func(index: int) -> void: rule["attribute"] = index)
-		add_label("for", 16, row)
+		add_options(Routine.COMPARATOR_TEXTS, rule["comparator"], row).item_selected.connect(
+			func(index: int) -> void: rule["comparator"] = index)
 		var threshold := SpinBox.new()
 		threshold.max_value = Routine.MAX_THRESHOLD
 		threshold.value = rule["threshold"]
 		threshold.value_changed.connect(func(value: float) -> void: rule["threshold"] = int(value))
 		row.add_child(threshold)
-		add_label("ou mais:", 16, row)
+		add_label(":", 16, row)
 		add_options(action_names, action_index(rule["action"]), row).item_selected.connect(
 			func(index: int) -> void: rule["action"] = index_action(index))
 		add_button("Tirar", func() -> void:
