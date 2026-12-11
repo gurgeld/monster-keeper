@@ -184,7 +184,7 @@ func show_week() -> void:
 				% [dragon_name(int(dragon_id)), game.rules.state_rules.refusal_motivation]) \
 				.add_theme_color_override("font_color", Color.ORANGE)
 		for dragon_id: Variant in last_report.get("meal_falls", []):
-			add_label("Sem dinheiro para a refeição de %s: nesta semana a refeição foi Pobre." % dragon_name(int(dragon_id))) \
+			add_label("Sem dinheiro para a refeição de %s: ficou sem comida nesta semana." % dragon_name(int(dragon_id))) \
 				.add_theme_color_override("font_color", Color.ORANGE)
 		var admin_fee := int(last_report.get("admin_fee", 0))
 		if admin_fee > 0:
@@ -227,22 +227,10 @@ func show_week() -> void:
 	for dragon in game.dragons:
 		var row := HBoxContainer.new()
 		content.add_child(row)
-		# The match comes before the action, and the routine reads the Fadiga and the Tensão after it.
-		var played := ""
-		var state: Array[int] = [dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger]
-		if game.competes_this_week(dragon.id):
-			played = action_name(Game.TOURNAMENT) + " + "
-		elif game.is_friendly_week() and not game.friendly_of(dragon.id).is_empty():
-			played = action_name(Game.FRIENDLY) + " + "
-		if played != "":
-			state = game.rules.state_rules.after_match(state, 0)
-		var action := dragon.routine.action_for(state[StateRules.FATIGUE], state[StateRules.TENSION])
-		if game.rules.state_rules.refuses_action(dragon.motivation):
-			action = Routine.REST
-		elif not game.conception_of(dragon.id).is_empty():
-			action = Game.CONCEPTION
+		var plan := game.week_plan(dragon.id)
+		var played: String = action_name(plan["match"]) + " + " if plan["match"] != 0 else ""
 		add_wrapping_label("%s (%s) — %s — Vitalidade %d — esta semana: %s%s" % [dragon.name, SEX_NAMES[dragon.sex],
-			power_text(dragon.genome), roundi(dragon.vitality()), played, action_name(action)], row)
+			power_text(dragon.genome), roundi(dragon.vitality()), played, action_name(plan["action"])], row)
 		add_button("Ficha", show_sheet.bind(dragon.id), row)
 
 	var buttons := HBoxContainer.new()
@@ -721,8 +709,8 @@ func add_routine_editor(dragon_id: int) -> void:
 		add_options(Routine.COMPARATOR_TEXTS, rule["comparator"], row).item_selected.connect(
 			func(index: int) -> void: rule["comparator"] = index)
 		var threshold := SpinBox.new()
-		threshold.min_value = Routine.MIN_HUNGER_THRESHOLD
-		threshold.max_value = Routine.MAX_HUNGER_THRESHOLD
+		threshold.min_value = Dragon.MIN_HUNGER
+		threshold.max_value = Dragon.MAX_HUNGER
 		threshold.value = rule["threshold"]
 		threshold.value_changed.connect(func(value: float) -> void: rule["threshold"] = int(value))
 		row.add_child(threshold)
@@ -1366,6 +1354,10 @@ func show_friendly(dragon_id := 0) -> void:
 	add_label("Dinheiro: %d" % game.money)
 	show_refusal()
 	var in_week := game.is_friendly_week()
+	if game.next_friendly_week() == 0:
+		add_label("Não há semana de Amistoso no calendário.")
+		add_button("Voltar", show_week).grab_focus()
+		return
 	add_label("Próximo Amistoso: %s%s." % [Calendar.text(game.next_friendly_week()), " (esta semana)" if in_week else ""])
 	add_label("Vitória: recebe o dobro da aposta. Empate: recebe a aposta de volta. Derrota: perde a aposta.")
 	if not in_week:
@@ -1373,8 +1365,12 @@ func show_friendly(dragon_id := 0) -> void:
 	for friendly: Dictionary in game.friendlies:
 		var row := HBoxContainer.new()
 		content.add_child(row)
-		var opponent: String = game.championship.rivals[friendly["rival"]].name if friendly.has("rival") \
-			else "oponente provável " + game.friendly_opponent(friendly["dragon"]).name
+		var rival: Rival = game.championship.rivals[friendly["rival"]] if friendly.has("rival") \
+			else game.friendly_opponent(friendly["dragon"])
+		var opponent := "nenhum Rival no Reino do Leste"
+		if rival != null:
+			opponent = ("" if friendly.has("rival") else "oponente provável ") + "%s (Vitalidade %d)" % [rival.name,
+				roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age)))]
 		add_wrapping_label("%s contra %s — aposta %d" % [dragon_name(friendly["dragon"]), opponent, friendly["bet"]], row)
 		if not in_week:
 			add_button("Cancelar", func() -> void:
@@ -1382,6 +1378,9 @@ func show_friendly(dragon_id := 0) -> void:
 				if refusal == "":
 					save_now()
 				show_friendly(dragon_id), row)
+		if rival != null:
+			add_label("    %s" % rival_stats_text(rival), 14)
+			add_label("    %s" % resistance_text(rival.genome), 14)
 	var free := game.dragons.filter(func(dragon: Dragon) -> bool: return game.friendly_of(dragon.id).is_empty())
 	if free.is_empty():
 		add_label("Nenhum dragão livre para o Amistoso.")

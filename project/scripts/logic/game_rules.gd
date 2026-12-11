@@ -50,6 +50,9 @@ extends Resource
 @export var work_money: int = 10
 ## A new rule of the routine editor: "Fadiga new_rule_fatigue ou mais: descansar".
 @export var new_rule_fatigue: int = 80
+## A new meal rule of the routine editor: "Fome new_meal_rule_hunger ou mais: new_meal_rule_meal".
+@export var new_meal_rule_hunger: int = 0
+@export var new_meal_rule_meal: Dragon.Meal = Dragon.Meal.RICH
 
 @export_group("State attributes")
 ## The weekly account, the meal, the fight effect and the extremes (vault/llm/Atributos de estado.md).
@@ -146,7 +149,7 @@ func new_routine_rule() -> Dictionary:
 
 ## The meal rule the routine editor adds with "+ Regra de refeição" (a new Dictionary each call).
 func new_meal_rule() -> Dictionary:
-	return {"comparator": Routine.Comparator.GE, "threshold": 0, "meal": Dragon.Meal.RICH}
+	return {"comparator": Routine.Comparator.GE, "threshold": new_meal_rule_hunger, "meal": new_meal_rule_meal}
 
 
 ## Phase index for a week of life: 0 Filhote, 1 Auge, 2 Velhice.

@@ -83,9 +83,10 @@ func _initialize() -> void:
 		"test_version_3_routine_rules_migrate_to_at_least",
 		"test_version_5_meal_becomes_the_else_of_the_routine",
 		"test_new_routine_rule_is_rest_with_fatigue_80",
+		"test_new_meal_rule_comes_from_the_rules_data",
 		"test_meal_changes_the_hunger_every_week",
 		"test_meal_costs_money_every_week",
-		"test_meal_falls_to_poor_without_money",
+		"test_unpaid_meal_means_no_meal_for_the_week",
 		"test_first_true_meal_rule_chooses_the_meal",
 		"test_invalid_meal_routine_is_refused",
 		"test_admin_fee_is_charged_in_the_first_week_of_each_month",
@@ -199,6 +200,9 @@ func _initialize() -> void:
 		"test_death_before_the_friendly_gives_the_bet_back",
 		"test_friendly_mark_is_refused_with_a_match_in_the_week_of_the_friendly",
 		"test_save_keeps_the_mark_and_a_confirmed_friendly_of_version_6_stays",
+		"test_week_plan_shows_the_match_and_the_action_that_advance_week_plays",
+		"test_no_valid_friendly_week_means_no_next_friendly",
+		"test_no_opponent_in_the_week_of_the_friendly_cancels_the_mark",
 		"test_imperial_of_year_1_has_the_2_rivals_of_a_with_most_vitality",
 		"test_imperial_bracket_follows_the_weeks_and_the_matches_of_the_note",
 		"test_imperial_draw_goes_to_more_vitality_then_the_seed",
@@ -208,6 +212,7 @@ func _initialize() -> void:
 		"test_imperial_3rd_place_gets_2500",
 		"test_imperial_substitute_after_a_death_and_walkover_with_no_dragon",
 		"test_imperial_dragon_has_1_competition_per_week",
+		"test_mark_in_weeks_51_and_52_reads_the_matches_of_week_1_of_next_year",
 		"test_save_keeps_the_imperial",
 		"test_imperial_match_changes_the_prestige_by_80",
 		"test_prestige_starts_at_0_and_a_match_adds_or_takes_the_value_of_the_competition",
@@ -823,6 +828,8 @@ func test_advance_until_alert_stops_when_the_ranch_is_empty() -> bool:
 
 func test_life_alerts_come_once_each_until_the_death() -> bool:
 	var game := game_with_dragon(78)
+	# Money for the meals of the whole life: with no meal, the dragon would starve first.
+	game.money += 100000
 	var dragon: Dragon = game.dragons[0]
 	var name := dragon.name
 	var stats := dragon.stats.duplicate()
@@ -1610,6 +1617,20 @@ func test_rest_has_only_the_natural_decay() -> bool:
 	return true
 
 
+func test_new_meal_rule_comes_from_the_rules_data() -> bool:
+	var rules := (load(RULES_PATH) as GameRules).duplicate()
+	check(rules.new_meal_rule() == {"comparator": Routine.Comparator.GE, "threshold": 0, "meal": Dragon.Meal.RICH},
+		"a new meal rule is \"Fome 0 ou mais: rica\" (got %s)" % rules.new_meal_rule())
+	rules.new_meal_rule_hunger = 40
+	rules.new_meal_rule_meal = Dragon.Meal.NORMAL
+	check(rules.new_meal_rule() == {"comparator": Routine.Comparator.GE, "threshold": 40, "meal": Dragon.Meal.NORMAL},
+		"the threshold and the meal come from the rules data")
+	check(Routine.meal_error([rules.new_meal_rule()] as Array[Dictionary], Dragon.Meal.NORMAL, 3) == "", "the new meal rule is valid")
+	check(Routine.meal_error([{"comparator": Routine.Comparator.GE, "threshold": Dragon.MAX_HUNGER + 1, "meal": Dragon.Meal.RICH}]
+		as Array[Dictionary], Dragon.Meal.NORMAL, 3) != "", "a threshold above the Fome range is refused")
+	return true
+
+
 func test_new_routine_rule_is_rest_with_fatigue_80() -> bool:
 	var rules := load(RULES_PATH) as GameRules
 	var rule := rules.new_routine_rule()
@@ -1931,7 +1952,7 @@ func test_meal_costs_money_every_week() -> bool:
 	return true
 
 
-func test_meal_falls_to_poor_without_money() -> bool:
+func test_unpaid_meal_means_no_meal_for_the_week() -> bool:
 	var game := game_with_dragon(90)
 	game.money += 2000
 	game.buy_egg(0)
@@ -1944,15 +1965,18 @@ func test_meal_falls_to_poor_without_money() -> bool:
 	game.money = costs[Dragon.Meal.RICH] + costs[Dragon.Meal.POOR]
 	var hunger := first.hunger
 	var report := game.advance_week()
-	check(game.money == 0, "the first dragon pays rica; the second falls to pobre and pays it")
-	check(report["meal_falls"] == [second.id], "the report tells which meal fell")
-	check(first.hunger == hunger - 11 and second.hunger == -1, "the Fome of the week used the meal of the week")
+	check(game.money + report["admin_fee"] == costs[Dragon.Meal.POOR],
+		"the first dragon pays rica; the second has no meal and pays nothing")
+	check(report["meal_falls"] == [second.id], "the report tells which dragon had no meal")
+	check(first.hunger == hunger - 11 and second.hunger == 5,
+		"the meal of the week changes the Fome; no meal changes nothing (got %d, %d)" % [first.hunger, second.hunger])
+	game.money = 0
 	report = game.advance_week()
-	check(game.money == 0 and first.hunger == hunger - 11 - 1 and second.hunger == -2,
-		"with no money, every meal falls to pobre and the money never goes below 0")
+	check(game.money == 0 and first.hunger == hunger - 11 + 5 and second.hunger == 10,
+		"with no money, no dragon has a meal and the money never goes below 0")
 	check(first.routine.default_meal == Dragon.Meal.RICH and second.routine.default_meal == Dragon.Meal.RICH,
-		"the fall is only for the week: the routine does not change")
-	check(report["meal_falls"] == [first.id, second.id], "the report tells every unpaid meal")
+		"no meal is only for the week: the routine does not change")
+	check(report["meal_falls"] == [first.id, second.id], "the report tells every dragon with no meal")
 	return true
 
 
@@ -3934,6 +3958,53 @@ func test_friendly_mark_is_refused_with_a_match_in_the_week_of_the_friendly() ->
 	return true
 
 
+func test_week_plan_shows_the_match_and_the_action_that_advance_week_plays() -> bool:
+	var rest_at_45: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE,
+		"threshold": 45, "action": Routine.REST}]
+	var game := game_with_friendly_world(540, 500, [[["", 400]]], [])
+	var dragon: Dragon = game.dragons[0]
+	game.set_routine(dragon.id, [GOLPE_TRAINING], rest_at_45)
+	advance_to(game, 9)
+	dragon.fatigue = 20
+	check(game.week_plan(dragon.id) == {"match": 0, "action": GOLPE_TRAINING}, "with no mark, no match and the list decides")
+	check(game.enter_friendly(dragon.id, 10) == "", "the dragon marks the Amistoso of week 9")
+	check(game.week_plan(dragon.id) == {"match": Game.FRIENDLY, "action": Routine.REST},
+		"the Fadiga after the match (50) decides the rest (got %s)" % [game.week_plan(dragon.id)])
+	check(actions_of(game.advance_week()) == [Routine.REST], "advance_week plays the same action")
+	# A dragon that refuses only rests and loses by W.O.: no match.
+	game = game_with_friendly_world(541, 500, [[["", 400]]], [])
+	dragon = game.dragons[0]
+	advance_to(game, 9)
+	check(game.enter_friendly(dragon.id, 10) == "", "the dragon marks the Amistoso of week 9")
+	dragon.motivation = -100
+	check(game.week_plan(dragon.id) == {"match": 0, "action": Routine.REST},
+		"Motivação -100: no match, a rest (got %s)" % [game.week_plan(dragon.id)])
+	return true
+
+
+func test_no_valid_friendly_week_means_no_next_friendly() -> bool:
+	for weeks: Array[int] in [[] as Array[int], [0, 53] as Array[int]]:
+		var game := game_with_friendly_world(542, 500, [[["", 400]]], [])
+		game.rules = game.rules.duplicate()
+		game.rules.friendly_weeks = weeks
+		check(game.next_friendly_week() == 0, "friendly weeks %s: no next Amistoso" % [weeks])
+		check(game.enter_friendly(game.dragons[0].id, 10) != "", "friendly weeks %s: no mark" % [weeks])
+	return true
+
+
+func test_no_opponent_in_the_week_of_the_friendly_cancels_the_mark() -> bool:
+	var marked := game_with_friendly_world(543, 500, [[["", 400]]], [])
+	var unmarked := game_with_friendly_world(543, 500, [[["", 400]]], [])
+	check(marked.enter_friendly(marked.dragons[0].id, 100) == "", "week 5 marks the Amistoso of week 9")
+	for game: Game in [marked, unmarked]:
+		advance_to(game, 8)
+		game.championship.divisions[game.championship.rules.player_kingdom] = [[], [], []]
+		game.advance_week()
+	check(marked.week == 9 and marked.friendlies.is_empty(), "with no Rival in the Leste, the mark ends")
+	check(marked.money == unmarked.money, "the bet comes back (got %d, not %d)" % [marked.money, unmarked.money])
+	return true
+
+
 func test_save_keeps_the_mark_and_a_confirmed_friendly_of_version_6_stays() -> bool:
 	check(SaveFormat.CURRENT_VERSION >= 7, "the mark before the Amistoso changes the save version")
 	var game := game_with_friendly_world(537, 500, [[["", 400], ["", 700]]], [])
@@ -4225,6 +4296,22 @@ func test_imperial_dragon_has_1_competition_per_week() -> bool:
 	check(game.enter_friendly(mate.id, 10) == "", "another dragon plays the Amistoso")
 	var report := game.advance_week()
 	check(report["imperial_matches"].size() == 1 and report["friendlies"].size() == 1, "the match and the Amistoso are played")
+	return true
+
+
+func test_mark_in_weeks_51_and_52_reads_the_matches_of_week_1_of_next_year() -> bool:
+	for mark_week in [51, 52]:
+		var game := game_in_imperial(611, all_stats(999))
+		var dragon: Dragon = game.dragons[0]
+		var other := add_twin(game)
+		game.money = 10000
+		check(game.enter_championship(other.id) == "", "the other dragon enters the Campeonato of year 2")
+		advance_to(game, mark_week)
+		check(game.next_friendly_week() == 53, "in week %d the next Amistoso is week 1 of year 2" % mark_week)
+		check("partida de competição" in game.enter_friendly(dragon.id, 10),
+			"week %d: the dragon of the Imperial has a match in week 1 of year 2" % mark_week)
+		check(game.enter_friendly(other.id, 10) == "",
+			"week %d: the Campeonato has no match in week 1, so the entered dragon marks the Amistoso" % mark_week)
 	return true
 
 
