@@ -44,3 +44,16 @@ Valores iniciais. O 1º recebe também um ovo.
 O jogador não pode vender o dragão classificado, desde a classificação (semana 39 do ano N) até o fim da participação dele no Imperial.
 
 *Leitura:* o Daniel disse "semanas 1 a 10". Estendi o bloqueio às semanas 40 a 52, quando o dragão já está classificado. Sem isso, o jogador poderia vender o dragão e mudar o participante sem que ele morresse.
+
+## Decisões da implementação (ticket #85)
+
+Pontos que as notas não fixavam. *Decisões da LLM, a confirmar com o Daniel.* Os números ficam em `project/data/championship_rules.tres`.
+
+- **Classificação:** o jogo monta o Imperial do ano seguinte depois das partidas da semana 39, antes da subida e da queda. A classificação usa a tabela da Divisão A, com o mesmo desempate do [[Campeonato]].
+- **Ano 1:** o desempate da Vitalidade é a seed.
+- **Rival aposentado:** um Rival classificado que se aposenta no fim da temporada fica no mundo até o Imperial acabar. Ele não treina na semana 1, porque saiu do Campeonato.
+- **Empate na partida:** o resultado da luta continua empate. A Motivação muda pelo empate, mas o vencedor da chave sai da Vitalidade e depois da seed.
+- **Fim da participação:** acontece na semana da última partida do jogador: a derrota nas quartas, ou a semana 10 (final ou disputa do 3º). Nessa semana, o jogo paga o prêmio, dá o ovo e grava a colocação do dragão. A venda volta a ser possível.
+- **Colocação:** 1º a 4º, ou "eliminado nas quartas". A colocação fica com o dragão que joga a última partida do jogador. O memorial mostra as colocações do Imperial.
+- **Substituto e W.O.:** como no Campeonato. O jogador escolhe o substituto a qualquer momento depois da morte, sem custo. Sem dragão no clique da semana da partida, a partida é derrota por W.O. Uma recusa por Motivação também é derrota por W.O.
+- **Avisos:** a semana com partida do jogador e o fim da participação. **Pendências:** "Escolher substituto" e a partida desta semana.

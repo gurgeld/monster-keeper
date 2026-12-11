@@ -105,4 +105,4 @@ Pontos que as notas não fixavam. *Decisões da LLM, a confirmar com o Daniel.* 
 - **Substituto:** o jogador escolhe o substituto a qualquer momento depois da morte, também na janela, sem custo.
 - **Avisos** (param o "Avançar até um aviso"): a semana 12 sem inscrição, quando o jogador pode se inscrever; a semana com partida do jogador; o fim da temporada, com a colocação.
 - **Pendências:** a janela aberta sem inscrição; "Escolher substituto"; a partida desta semana.
-- **Memorial:** mostra as colocações de cada temporada do dragão. A colocação fica com o dragão inscrito no fim da temporada. As colocações do [[Torneio Imperial]] entram quando o Imperial existir no jogo.
+- **Memorial:** mostra as colocações de cada temporada do dragão. A colocação fica com o dragão inscrito no fim da temporada. As colocações do [[Torneio Imperial]] também entram (ver a nota dele).
