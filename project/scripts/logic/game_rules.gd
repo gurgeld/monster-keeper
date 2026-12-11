@@ -43,6 +43,8 @@ extends Resource
 ## Limits of a routine (vault/llm/Treino semanal.md, Semana e rotina).
 @export var routine_max_steps: int = 8
 @export var routine_max_rules: int = 3
+## The money of 1 week of work (vault/llm/Treino semanal.md, Trabalho).
+@export var work_money: int = 10
 ## A new rule of the routine editor: "Fadiga new_rule_fatigue ou mais: descansar".
 @export var new_rule_fatigue: int = 80
 
