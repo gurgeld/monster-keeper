@@ -59,6 +59,8 @@ var friendlies: Array[Dictionary] = []
 var templates: Array[Dictionary] = []
 ## The prestige of the player, 0 to rules.max_prestige (vault/llm/Prestígio.md).
 var prestige := 0
+## A new game starts with the choice of 1 of the starting eggs (vault/llm/Ovo.md, Ovo inicial).
+var starting_egg_chosen := false
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -99,7 +101,7 @@ func new_entity_id() -> int:
 ## "hunger_limits": [{"dragon", "value"}], "ranch_eggs" (egg IDs), "championship_matches" (see
 ## _play_championship_week), "championship_end" (see _end_championship_season), "imperial_matches" (see
 ## _play_imperial_week), "imperial_end" (see _end_imperial_participation), "prestige_change", "shop_refreshed",
-## "free_egg"}.
+## "free_egg", "admin_fee" (money paid)}.
 ## "limits" has each Fadiga or Tensão (a Routine.Attribute) that got to its alert value this week.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
@@ -139,14 +141,15 @@ func advance_week() -> Dictionary:
 	# 4. Run the actions. The gain uses the values after the match.
 	report["actions"] = _run_actions(decided, states)
 	_do_conceptions()
-	# 3. Age:
+	# 5. Age:
 	_advance_ages(report)
-	# 4. Breeding:
+	# 6. Breeding:
 	report["ranch_eggs"] = _advance_gestations()
-	# 5. Incubation:
+	# 7. Incubation:
 	report["births"] = _advance_incubations()
-	# 6. World: the meal and the account of the week (with the natural decay, 1 time), then the death by hunger.
+	# 8. World: the meal and the account of the week (with the natural decay, 1 time), then the death by hunger.
 	report["meal_falls"] = _feed_dragons(report["actions"], motivation_changes)
+	report["admin_fee"] = _charge_admin_fee(week_of_year)
 	report["deaths"].append_array(_starve())
 	report["limits"] = _limits_reached(start)
 	report["hunger_limits"] = _hunger_limits_reached(start)
@@ -162,7 +165,7 @@ func advance_week() -> Dictionary:
 	report["free_egg"] = _free_egg_is_due()
 	if report["free_egg"]:
 		_give_free_egg()
-	# 7. Report (the save comes with the save store).
+	# 9. Report (the save comes with the save store).
 	return report
 
 
@@ -196,7 +199,7 @@ static func _add_to_report(total: Dictionary, report: Dictionary) -> void:
 			total[key].append_array(report[key])
 		elif report[key] is bool:
 			total[key] = total[key] or report[key]
-		elif key == "prestige_change":
+		elif key in ["prestige_change", "admin_fee"]:
 			total[key] += report[key]
 
 
@@ -291,6 +294,32 @@ func _has_ready_pair() -> bool:
 			if breeding_block(father.id, mother.id) == "":
 				return true
 	return false
+
+
+## The starting eggs the player can choose, or none after the choice. Each one has its own seed.
+func starting_eggs() -> Array[Egg]:
+	var offered: Array[Egg] = []
+	if starting_egg_chosen:
+		return offered
+	for i in rules.starting_egg_genomes.size():
+		offered.append(Egg.from_fixed_genome(Genome.parse(rules.starting_egg_genomes[i]),
+			event_seed(game_seed, 0, i, "starting_egg")))
+	return offered
+
+
+## Stores the starting egg at this position, with no cost. The other ones are gone.
+## Returns "" on success, or the reason for the refusal.
+func choose_starting_egg(index: int) -> String:
+	if starting_egg_chosen:
+		return "O ovo inicial já foi escolhido."
+	var offered := starting_eggs()
+	if index < 0 or index >= offered.size():
+		return "Este ovo inicial não existe."
+	var egg := offered[index]
+	egg.id = new_entity_id()
+	eggs.append(egg)
+	starting_egg_chosen = true
+	return ""
 
 
 ## Buys the egg at this position in the shop. The egg gets its ID and its genome now.
@@ -450,8 +479,8 @@ func rename(dragon_id: int, new_name: String) -> String:
 	return ""
 
 
-## Replaces the routine of a dragon. steps are TrainingRules.Training values or Routine.REST; each rule
-## is {"attribute": Routine.Attribute, "threshold": int, "action": int}. A new list starts again at
+## Replaces the routine of a dragon. steps are TrainingRules.Training values, Routine.REST or Routine.WORK; each rule
+## is {"attribute": Routine.Attribute, "comparator": Routine.Comparator, "threshold": int, "action": int}. A new list starts again at
 ## step 1; new rules alone keep the step. Returns "" on success, or the reason for the refusal.
 func set_routine(dragon_id: int, steps: Array[int], routine_rules: Array[Dictionary]) -> String:
 	var dragon := dragon_of(dragon_id)
@@ -980,7 +1009,7 @@ static func _mean(values: Array[float]) -> float:
 
 ## Runs the decided action of each dragon (in the order of dragons). The gain uses states: the
 ## [Fadiga, Tensão, Motivação, Fome] after the match, by dragon ID. Returns one entry per dragon:
-## {"dragon", "action", "gains"}; a rest has 6 zero gains.
+## {"dragon", "action", "gains"}; a rest has 6 zero gains. A work has 6 zero gains and "money", the money it gave.
 func _run_actions(decided: Array[int], states: Dictionary) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
 	for i in dragons.size():
@@ -991,6 +1020,9 @@ func _run_actions(decided: Array[int], states: Dictionary) -> Array[Dictionary]:
 		for stat in gains.size():
 			dragon.stats[stat] += gains[stat]
 		entries.append({"dragon": dragon.id, "action": decided[i], "gains": gains})
+		if decided[i] == Routine.WORK:
+			money += rules.work_money
+			entries[-1]["money"] = rules.work_money
 	return entries
 
 
@@ -1060,7 +1092,11 @@ func _feed_dragons(actions: Array, motivation_changes: Dictionary) -> Array[int]
 			dragon.meal = Dragon.Meal.POOR
 			cost = mini(state_rules.meal_costs[Dragon.Meal.POOR], money)
 		money -= cost
-		var action := StateRules.Action.TRAINING if entry["action"] >= 0 else StateRules.Action.NONE
+		var action := StateRules.Action.NONE
+		if entry["action"] == Routine.WORK:
+			action = StateRules.Action.WORK
+		elif entry["action"] >= 0:
+			action = StateRules.Action.TRAINING
 		var state := state_rules.week_state([dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger],
 			action, dragon.meal, motivation_changes.get(dragon.id, 0), motivation_changes.has(dragon.id))
 		dragon.fatigue = state[StateRules.FATIGUE]
@@ -1068,6 +1104,17 @@ func _feed_dragons(actions: Array, motivation_changes: Dictionary) -> Array[int]
 		dragon.motivation = state[StateRules.MOTIVATION]
 		dragon.hunger = state[StateRules.HUNGER]
 	return falls
+
+
+## In the first week of each month, after the meals, the game charges the gasto administrativo. With
+## too little money it charges what there is: the money never goes below 0 (vault/llm/Economia.md).
+## Returns the money paid.
+func _charge_admin_fee(week_of_year: int) -> int:
+	if (week_of_year - 1) % Calendar.WEEKS_PER_MONTH != 0:
+		return 0
+	var fee := mini(rules.admin_fee, money)
+	money -= fee
+	return fee
 
 
 ## A dragon with the Fome of starvation at the end of the week dies. Returns the IDs of the dead.
@@ -1229,6 +1276,7 @@ func to_dict() -> Dictionary:
 		"imperial_entry": imperial_entry.duplicate(),
 		"templates": templates.duplicate(true),
 		"prestige": prestige,
+		"starting_egg_chosen": starting_egg_chosen,
 	}
 
 
@@ -1274,6 +1322,9 @@ static func dict_error(data: Dictionary) -> String:
 	# A game dict with no "prestige" (as the old saves of the migration tests) has prestige 0.
 	if not _is_whole_number(data.get("prestige", 0)):
 		return "O prestígio não é um número inteiro."
+	# A game dict with no "starting_egg_chosen" (as the old saves of the migration tests) has the choice made.
+	if not data.get("starting_egg_chosen", true) is bool:
+		return "O campo \"starting_egg_chosen\" não é verdadeiro ou falso."
 	# A game dict with no "championship" (as the old saves of the migration tests) reads as an empty one.
 	if data.has("championship"):
 		var error := Championship.dict_error(data["championship"])
@@ -1300,6 +1351,9 @@ static func _is_egg(egg: Variant) -> bool:
 		return false
 	if not (egg.get("enchantment_word", "") is String and egg.get("enchantment_base", "") is String):
 		return false
+	# A starting egg has no parents, only a genome.
+	if egg.get("father") == null and egg.get("mother") == null:
+		return Genome.is_valid_text(egg.get("genome"))
 	return Genome.is_valid_text(egg.get("father")) and Genome.is_valid_text(egg.get("mother")) \
 		and (egg.get("genome") == null or Genome.is_valid_text(egg.get("genome")))
 
@@ -1432,6 +1486,7 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 		var routine := Routine.from_dict({"steps": template["steps"], "rules": template["rules"], "next_step": 0})
 		game.templates.append({"name": template["name"], "steps": routine.steps, "rules": routine.rules})
 	game.prestige = int(data.get("prestige", 0))
+	game.starting_egg_chosen = data.get("starting_egg_chosen", true)
 	if data.has("championship"):
 		game.championship = Championship.from_dict(data["championship"], game_rules, game.game_seed)
 	game.imperial = Imperial.new(game.championship)

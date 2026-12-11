@@ -12,8 +12,9 @@
 
 [resource]
 script = ExtResource("1")
-starting_money = 1000
+starting_money = 2000
 starting_slots = 3
+starting_egg_genomes = Array[String](["0b0g1d1g", "0c0h1e1h", "0a0i1f1i"])
 slot_prices = Array[int]([1000, 2000, 4000])
 shop_size = 5
 shop_refresh_weeks = 4
@@ -30,10 +31,12 @@ initial_stat_max = 30
 enchantment_rules = ExtResource("enchantment_rules")
 enchantment_cast_price = 200
 enchantment_study_price = 100
+admin_fee = 25
 dragon_names = Array[String](["Bolota", "Faísca", "Trovão", "Pipoca", "Brasa", "Nuvem", "Tufão", "Pedrinha", "Chispa", "Garoa", "Rabisco", "Tição", "Cometa", "Fubá", "Jabuti", "Mandioca", "Pitoco", "Quindim", "Ventania", "Zabumba", "Cacau", "Granizo", "Farofa", "Biscoito", "Relâmpago", "Sereno", "Tapioca", "Coral", "Pimenta", "Orvalho"])
 training_rules = ExtResource("training_rules")
 routine_max_steps = 8
 routine_max_rules = 3
+work_money = 10
 new_rule_fatigue = 80
 state_rules = ExtResource("state_rules")
 pending_fatigue = 80

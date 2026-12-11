@@ -4,15 +4,15 @@ class_name StateRules
 extends Resource
 
 ## The effect of the action of the week. A rest and a conception have no effect of their own.
-enum Action { NONE, TRAINING, MATCH }
+enum Action { NONE, TRAINING, MATCH, WORK }
 ## Indexes of the 4 values of week_state.
 enum { FATIGUE, TENSION, MOTIVATION, HUNGER }
 
 @export_group("Actions")
 ## Effect on [Fadiga, Tensão, Fome], index = Action.
-@export var action_fatigue: Array[int] = [0, 26, 30]
-@export var action_tension: Array[int] = [0, 10, 12]
-@export var action_hunger: Array[int] = [0, 5, 7]
+@export var action_fatigue: Array[int] = [0, 26, 30, 15]
+@export var action_tension: Array[int] = [0, 10, 12, 5]
+@export var action_hunger: Array[int] = [0, 5, 7, 5]
 
 @export_group("Natural decay")
 ## Each week: Fadiga −fatigue_decay, Tensão −tension_decay, Fome +hunger_rise, and the Motivação

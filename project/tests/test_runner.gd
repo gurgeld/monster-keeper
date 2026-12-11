@@ -72,16 +72,20 @@ func _initialize() -> void:
 		"test_training_week_follows_the_account",
 		"test_rest_has_only_the_natural_decay",
 		"test_routine_rule_on_fatigue_decides_the_week",
+		"test_routine_rule_comparators_at_the_limit",
 		"test_routine_list_starts_again_only_when_the_list_changes",
 		"test_invalid_routine_is_refused",
 		"test_routine_template_copies_list_and_rules_and_starts_at_step_1",
 		"test_routine_template_and_dragons_do_not_change_each_other",
 		"test_routine_templates_are_renamed_and_deleted_with_no_limit",
 		"test_save_keeps_the_routine_templates",
+		"test_version_3_routine_rules_migrate_to_at_least",
 		"test_new_routine_rule_is_rest_with_fatigue_80",
 		"test_meal_changes_the_hunger_every_week",
 		"test_meal_costs_money_every_week",
 		"test_meal_falls_to_poor_without_money",
+		"test_admin_fee_is_charged_in_the_first_week_of_each_month",
+		"test_admin_fee_comes_after_the_meals_and_never_makes_debt",
 		"test_alerts_fatigue_80_and_tension_70_only_in_the_week_they_get_there",
 		"test_pending_routine_items",
 		"test_state_attributes_meal_encounters_and_routine_survive_the_save",
@@ -206,6 +210,16 @@ func _initialize() -> void:
 		"test_rival_name_has_a_numbered_fallback_when_every_roll_is_taken",
 		"test_competition_week_refusals_name_any_competition",
 		"test_player_tie_break_uses_the_vitality_of_week_39",
+		"test_starting_eggs_are_3_fixed_females_with_no_parents",
+		"test_starting_egg_choice_is_free_and_only_once",
+		"test_starting_egg_hatches_with_initial_stats_from_its_seed",
+		"test_save_keeps_the_starting_egg_choice",
+		"test_old_save_does_not_show_the_starting_eggs",
+		"test_work_from_the_list_gives_money_and_no_stat",
+		"test_work_from_a_rule_decides_the_week",
+		"test_motivation_minus_100_refuses_the_work",
+		"test_saved_routine_and_template_accept_the_work",
+		"test_screens_show_the_version_of_the_project_settings",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -263,7 +277,7 @@ func game_with_dragon(game_seed: int) -> Game:
 func test_new_game_starts_at_week_1() -> bool:
 	var game := new_game(1)
 	check(game.week == 1, "new game starts at week 1")
-	check(game.money == 1000, "new game starts with 1000 money")
+	check(game.money == 2000, "new game starts with 2000 money")
 	check(game.slots == 3, "new game starts with 3 slots")
 	check(game.dragons.is_empty() and game.eggs.is_empty(), "new game has no dragon and no egg")
 	return true
@@ -381,7 +395,7 @@ func test_buy_egg() -> bool:
 	var egg: Egg = game.shop[2]
 	var price := egg.price
 	check(game.buy_egg(2) == "", "buying with enough money succeeds")
-	check(game.money == 1000 - price, "buying takes the price")
+	check(game.money == 2000 - price, "buying takes the price")
 	check(game.eggs == [egg], "the bought egg is stored")
 	check(egg.id > 0, "the bought egg gets an ID")
 	check(game.shop.size() == 4 and not egg in game.shop, "the bought egg leaves the shop")
@@ -487,14 +501,14 @@ func test_free_egg_only_in_design_condition() -> bool:
 	check(free_egg.id > 0 and free_egg.genome != null, "the free egg gets an ID and a genome")
 	check(poor.advance_week()["free_egg"] == false and poor.eggs.size() == 1, "with the free egg, no second free egg")
 
-	# Money equal to the cheapest egg: no free egg.
+	# Money equal to the cheapest egg after the gasto administrativo of week 1: no free egg.
 	var exact := new_game(6)
-	exact.money = cheapest_price(exact)
+	exact.money = cheapest_price(exact) + rules.admin_fee
 	check(exact.advance_week()["free_egg"] == false and exact.eggs.is_empty(), "money for the cheapest egg: no free egg")
 
 	# Money just below the cheapest egg: free egg.
 	var almost := new_game(6)
-	almost.money = cheapest_price(almost) - 1
+	almost.money = cheapest_price(almost) + rules.admin_fee - 1
 	check(almost.advance_week()["free_egg"] and almost.eggs.size() == 1, "1 less than the cheapest egg: free egg")
 
 	# A stored egg and no money: no free egg.
@@ -509,7 +523,7 @@ func test_free_egg_only_in_design_condition() -> bool:
 	# An empty shop: the free egg follows the lowest price an egg can have.
 	var empty_shop := new_game(6)
 	empty_shop.shop.clear()
-	empty_shop.money = rules.egg_min_price
+	empty_shop.money = rules.egg_min_price + rules.admin_fee
 	check(empty_shop.advance_week()["free_egg"] == false and empty_shop.eggs.is_empty(),
 		"empty shop and money for the lowest egg price: no free egg")
 	empty_shop.money = rules.egg_min_price - 1
@@ -1588,7 +1602,7 @@ func test_rest_has_only_the_natural_decay() -> bool:
 func test_new_routine_rule_is_rest_with_fatigue_80() -> bool:
 	var rules := load(RULES_PATH) as GameRules
 	var rule := rules.new_routine_rule()
-	check(rule == {"attribute": Routine.Attribute.FATIGUE, "threshold": 80, "action": Routine.REST},
+	check(rule == {"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 80, "action": Routine.REST},
 		"a new rule is \"Fadiga 80 ou mais: descansar\" (got %s)" % rule)
 	check(Routine.error([Routine.REST] as Array[int], [rule] as Array[Dictionary], 8, 3) == "", "the new rule is valid")
 	rule["threshold"] = 50
@@ -1603,7 +1617,7 @@ func actions_of(report: Dictionary) -> Array:
 func test_routine_rule_on_fatigue_decides_the_week() -> bool:
 	var game := game_with_dragon(85)
 	var dragon: Dragon = game.dragons[0]
-	var rest_at_45: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 45, "action": Routine.REST}]
+	var rest_at_45: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 45, "action": Routine.REST}]
 	game.set_routine(dragon.id, [GOLPE_TRAINING, TrainingRules.Training.FOGO], rest_at_45)
 	dragon.fatigue = 31
 	var seen: Array = []
@@ -1613,10 +1627,31 @@ func test_routine_rule_on_fatigue_decides_the_week() -> bool:
 	# Fadiga at the start: 31, 38, 45 (rule), 26, 33, 40.
 	check(seen == [GOLPE_TRAINING, fogo, Routine.REST, GOLPE_TRAINING, fogo, GOLPE_TRAINING],
 		"a true rule decides the week and the list does not move (got %s)" % [seen])
-	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 10, "action": fogo}]
+	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "comparator": Routine.Comparator.GE, "threshold": 10, "action": fogo}]
 	game.set_routine(dragon.id, [Routine.REST], tension_rule)
 	dragon.tension = 10
 	check(actions_of(game.advance_week()) == [fogo], "a rule can read the Tensão")
+	return true
+
+
+func test_routine_rule_comparators_at_the_limit() -> bool:
+	var routine := Routine.new()
+	routine.steps = [GOLPE_TRAINING] as Array[int]
+	var fogo := TrainingRules.Training.FOGO
+	# Expected rule result for the value N - 1, N and N + 1, with N = 50.
+	var expected := {
+		Routine.Comparator.LE: [true, true, false],
+		Routine.Comparator.LT: [true, false, false],
+		Routine.Comparator.EQ: [false, true, false],
+		Routine.Comparator.GE: [false, true, true],
+		Routine.Comparator.GT: [false, false, true],
+	}
+	for comparator: int in expected:
+		routine.rules = [{"attribute": Routine.Attribute.TENSION, "comparator": comparator, "threshold": 50,
+			"action": fogo}] as Array[Dictionary]
+		var got: Array = [49, 50, 51].map(func(tension: int) -> bool: return routine.action_for(0, tension) == fogo)
+		check(got == expected[comparator], "comparator %s at 49, 50, 51 (got %s)" % [
+			Routine.COMPARATOR_TEXTS[comparator], got])
 	return true
 
 
@@ -1627,7 +1662,7 @@ func test_routine_list_starts_again_only_when_the_list_changes() -> bool:
 	var steps: Array[int] = [GOLPE_TRAINING, mordida, Routine.REST]
 	game.set_routine(dragon.id, steps, [])
 	game.advance_week()
-	var new_rules: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 100, "action": Routine.REST}]
+	var new_rules: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 100, "action": Routine.REST}]
 	game.set_routine(dragon.id, steps, new_rules)
 	check(actions_of(game.advance_week()) == [mordida], "new rules alone keep the step of the list")
 	game.set_routine(dragon.id, [GOLPE_TRAINING, mordida], new_rules)
@@ -1642,7 +1677,7 @@ func test_routine_template_copies_list_and_rules_and_starts_at_step_1() -> bool:
 	var target: Dragon = game.dragons[0]
 	var mordida := TrainingRules.Training.MORDIDA
 	var steps: Array[int] = [GOLPE_TRAINING, mordida, Routine.REST]
-	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 70, "action": Routine.REST}]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 70, "action": Routine.REST}]
 	game.set_routine(source.id, steps, fatigue_rule)
 	check(game.save_template(source.id, "  Golpe e Mordida ") == "", "the player saves the routine of a dragon as a template")
 	check(game.templates.size() == 1 and game.templates[0]["name"] == "Golpe e Mordida", "the template has the name")
@@ -1672,10 +1707,10 @@ func test_routine_template_and_dragons_do_not_change_each_other() -> bool:
 	var source: Dragon = hatch_first_egg(game)
 	var target: Dragon = game.dragons[0]
 	var steps: Array[int] = [GOLPE_TRAINING, Routine.REST]
-	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 70, "action": Routine.REST}]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 70, "action": Routine.REST}]
 	game.set_routine(source.id, steps, fatigue_rule)
 	game.save_template(source.id, "Base")
-	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 50, "action": Routine.REST}]
+	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "comparator": Routine.Comparator.GE, "threshold": 50, "action": Routine.REST}]
 	game.set_routine(source.id, [Routine.REST], tension_rule)
 	source.routine.rules[0]["threshold"] = 10
 	check(game.templates[0]["steps"] == [GOLPE_TRAINING, Routine.REST] and game.templates[0]["rules"] == fatigue_rule,
@@ -1709,7 +1744,7 @@ func test_save_keeps_the_routine_templates() -> bool:
 	var game := game_with_dragon(91)
 	var dragon: Dragon = game.dragons[0]
 	var steps: Array[int] = [GOLPE_TRAINING, Routine.REST]
-	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 70, "action": Routine.REST}]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.LT, "threshold": 70, "action": Routine.REST}]
 	game.set_routine(dragon.id, steps, fatigue_rule)
 	game.save_template(dragon.id, "Golpe")
 	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
@@ -1734,21 +1769,45 @@ func test_save_keeps_the_routine_templates() -> bool:
 	return true
 
 
+func test_version_3_routine_rules_migrate_to_at_least() -> bool:
+	var game := game_with_dragon(92)
+	var dragon: Dragon = game.dragons[0]
+	var rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "comparator": Routine.Comparator.GE,
+		"threshold": 60, "action": Routine.REST}]
+	game.set_routine(dragon.id, [GOLPE_TRAINING] as Array[int], rule)
+	game.save_template(dragon.id, "Tensão")
+	var data: Dictionary = JSON.parse_string(JSON.stringify(SaveFormat.make(game, {})))
+	data["save_version"] = 3
+	data["game"]["dragons"][0]["routine"]["rules"][0].erase("comparator")
+	data["game"]["templates"][0]["rules"][0].erase("comparator")
+	var parsed := SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a version 3 save with old rules opens (got %s)" % parsed["error"])
+	if parsed["status"] != SaveFormat.Status.OK:
+		return true
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.dragons[0].routine.rules == rule, "an old rule of a dragon becomes >= (got %s)" % [loaded.dragons[0].routine.rules])
+	check(loaded.templates[0]["rules"] == rule, "an old rule of a template becomes >= (got %s)" % [loaded.templates[0]["rules"]])
+	return true
+
+
 func test_invalid_routine_is_refused() -> bool:
 	var game := game_with_dragon(87)
 	var dragon: Dragon = game.dragons[0]
 	var none: Array[Dictionary] = []
 	var nine: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
 	var eight: Array[int] = [0, 1, 2, 3, 4, 5, 6, Routine.REST]
-	var rule := {"attribute": Routine.Attribute.FATIGUE, "threshold": 50, "action": Routine.REST}
+	var rule := {"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 50, "action": Routine.REST}
 	var four_rules: Array[Dictionary] = [rule, rule, rule, rule]
 	var three_rules: Array[Dictionary] = [rule, rule, rule]
-	var motivation_rule: Array[Dictionary] = [{"attribute": 2, "threshold": 50, "action": Routine.REST}]
-	var high_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 101, "action": Routine.REST}]
+	var motivation_rule: Array[Dictionary] = [{"attribute": 2, "comparator": Routine.Comparator.GE, "threshold": 50, "action": Routine.REST}]
+	var high_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "comparator": Routine.Comparator.GE, "threshold": 101, "action": Routine.REST}]
+	var unknown_comparator: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "comparator": 5, "threshold": 50, "action": Routine.REST}]
+	var no_comparator: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 50, "action": Routine.REST}]
 	var empty: Array[int] = []
 	var bad_step: Array[int] = [7]
 	check(game.set_routine(dragon.id, eight, three_rules) == "", "8 steps (the 7 trainings and rest) and 3 rules are valid")
-	for label: String in ["empty list", "9 steps", "4 rules", "rule on another attribute", "N above 100", "unknown training"]:
+	for label: String in ["empty list", "9 steps", "4 rules", "rule on another attribute", "N above 100", "unknown training",
+			"unknown comparator", "rule with no comparator"]:
 		var result: String = {
 			"empty list": func() -> String: return game.set_routine(dragon.id, empty, none),
 			"9 steps": func() -> String: return game.set_routine(dragon.id, nine, none),
@@ -1756,6 +1815,8 @@ func test_invalid_routine_is_refused() -> bool:
 			"rule on another attribute": func() -> String: return game.set_routine(dragon.id, eight, motivation_rule),
 			"N above 100": func() -> String: return game.set_routine(dragon.id, eight, high_rule),
 			"unknown training": func() -> String: return game.set_routine(dragon.id, bad_step, none),
+			"unknown comparator": func() -> String: return game.set_routine(dragon.id, eight, unknown_comparator),
+			"rule with no comparator": func() -> String: return game.set_routine(dragon.id, eight, no_comparator),
 		}[label].call()
 		check(result != "", "invalid routine is refused: %s" % label)
 	check(dragon.routine.steps == eight and dragon.routine.rules.size() == 3, "a refused routine changes nothing")
@@ -1795,7 +1856,8 @@ func test_meal_costs_money_every_week() -> bool:
 		game.set_meal(dragon.id, meal)
 		var money := game.money
 		var report := game.advance_week()
-		check(game.money == money - costs[meal] and report["meal_falls"].is_empty(), "meal %d costs %d a week" % [meal, costs[meal]])
+		check(game.money == money - costs[meal] - report["admin_fee"] and report["meal_falls"].is_empty(),
+			"meal %d costs %d a week" % [meal, costs[meal]])
 	return true
 
 
@@ -1820,6 +1882,44 @@ func test_meal_falls_to_poor_without_money() -> bool:
 	check(game.money == 0 and first.meal == Dragon.Meal.POOR and second.meal == Dragon.Meal.POOR,
 		"with no money, every meal falls to pobre and the money never goes below 0")
 	check(report["meal_falls"] == [first.id, second.id], "the report tells every unpaid meal")
+	return true
+
+
+func test_admin_fee_is_charged_in_the_first_week_of_each_month() -> bool:
+	var game := new_game(92)
+	check(game.rules.admin_fee == 25, "the gasto administrativo is 25")
+	var charged: Array[int] = []
+	for i in 53:
+		var money := game.money
+		var report := game.advance_week()
+		check(game.money == money - report["admin_fee"], "the money goes down by the fee of the report")
+		if report["admin_fee"] > 0:
+			check(report["admin_fee"] == 25, "the fee is 25 in week %d" % report["week"])
+			charged.append(report["week"])
+	check(charged == [1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53],
+		"weeks of the year 1, 5, 9, …, 49, and week 1 of year 2 (got %s)" % [charged])
+	return true
+
+
+func test_admin_fee_comes_after_the_meals_and_never_makes_debt() -> bool:
+	var game := game_with_dragon(93)
+	var dragon: Dragon = game.dragons[0]
+	check(game.week == 5, "the dragon hatches before week 5, the first week of month 2")
+	game.set_meal(dragon.id, Dragon.Meal.RICH)
+	game.money = 15
+	var report := game.advance_week()
+	check(report["meal_falls"].is_empty() and dragon.meal == Dragon.Meal.RICH, "the meal is paid first: rica, 10")
+	check(report["admin_fee"] == 5 and game.money == 0, "the fee takes the 5 left, not 25, and the money stays 0")
+	advance_to(game, 9)
+	game.money = 0
+	report = game.advance_week()
+	check(report["admin_fee"] == 0 and game.money == 0, "with no money the fee is 0 and the money never goes below 0")
+	var totals := game_with_dragon(93)
+	totals.money = 1000
+	var total := totals.advance_until_alert()
+	check(total["week"] == 5 and total["last_week"] == 55 and total["admin_fee"] == 13 * 25,
+		"advancing weeks 5 to 55 adds 13 fees: weeks 5, 9, …, 49 and 53 (got %d in weeks %d to %d)"
+		% [total["admin_fee"], total["week"], total["last_week"]])
 	return true
 
 
@@ -1859,10 +1959,10 @@ func test_pending_routine_items() -> bool:
 	items = pending_with(game, "Rotina")
 	check(items.size() == 1 and items[0]["text"].contains("Fadiga 80") and items[0]["dragon"] == dragon.id,
 		"Fadiga 80 with no rule on the Fadiga is a pending item")
-	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 50, "action": Routine.REST}]
+	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "comparator": Routine.Comparator.GE, "threshold": 50, "action": Routine.REST}]
 	game.set_routine(dragon.id, [GOLPE_TRAINING], tension_rule)
 	check(pending_with(game, "Rotina").size() == 1, "a rule on the Tensão does not remove it")
-	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 90, "action": Routine.REST}]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 90, "action": Routine.REST}]
 	game.set_routine(dragon.id, [GOLPE_TRAINING], fatigue_rule)
 	check(pending_with(game, "Rotina").is_empty(), "a rule on the Fadiga removes it")
 	return true
@@ -1872,7 +1972,7 @@ func test_state_attributes_meal_encounters_and_routine_survive_the_save() -> boo
 	var game := game_with_dragon(93)
 	var dragon: Dragon = game.dragons[0]
 	var steps: Array[int] = [GOLPE_TRAINING, Routine.REST, Routine.REST]
-	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 70, "action": Routine.REST}]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 70, "action": Routine.REST}]
 	game.set_routine(dragon.id, steps, fatigue_rule)
 	game.set_meal(dragon.id, Dragon.Meal.RICH)
 	dragon.motivation = -18
@@ -2839,7 +2939,7 @@ func test_save_keeps_the_rivals_divisions_and_results() -> bool:
 	var broken: Dictionary = parsed["data"]["game"].duplicate(true)
 	broken["championship"]["results"][0]["a"] = 999999
 	check(Game.dict_error(broken) != "", "a result of an unknown Rival is detected")
-	check(SaveFormat.CURRENT_VERSION == 3, "the Campeonato changes the save version")
+	check(SaveFormat.CURRENT_VERSION >= 3, "the Campeonato changes the save version")
 	var old := SaveFormat.parse(JSON.stringify({"save_version": 2, "game": {}, "report": {}}))
 	check(old["status"] == SaveFormat.Status.CANNOT_MIGRATE, "a save of version 2 does not open")
 	return true
@@ -3339,7 +3439,7 @@ func test_save_from_before_the_changes_of_december_cannot_migrate() -> bool:
 	var data := SaveFormat.make(game_with_dragon(334), {})
 	data["save_version"] = 2
 	var result := SaveFormat.parse(JSON.stringify(data))
-	check(SaveFormat.CURRENT_VERSION == 3, "the changes of December bump the save version")
+	check(SaveFormat.CURRENT_VERSION >= 3, "the changes of December bump the save version")
 	check(result["status"] == SaveFormat.Status.CANNOT_MIGRATE and result["error"].contains("dezembro"),
 		"a version 2 save cannot migrate: the game starts a new game")
 	return true
@@ -3453,7 +3553,8 @@ func test_friendly_win_pays_double_and_counts_as_a_match() -> bool:
 	check(actions_of(report) == [Routine.REST], "the Amistoso is not the action of the week")
 	check(report["friendlies"] == [{"dragon": dragon.id, "rival": rival, "bet": 100, "result": FightRules.X_WINS,
 		"payout": 200, "walkover": false}], "the report has the win (got %s)" % [report["friendlies"]])
-	check(game.money == played[2] - 100 + 200 - game.rules.state_rules.meal_costs[dragon.meal], "the win pays double")
+	check(game.money == played[2] - 100 + 200 - game.rules.state_rules.meal_costs[dragon.meal] - report["admin_fee"],
+		"the win pays double")
 	# A match: Fadiga 0 + 30 − 19, Tensão 0 + 12 − 8; Motivação 6 + 3 (first win) − 4.
 	check([dragon.fatigue, dragon.tension, dragon.motivation] == [11, 4, 5],
 		"the account of the week has the match and the win (got %s)" % [[dragon.fatigue, dragon.tension, dragon.motivation]])
@@ -3465,7 +3566,7 @@ func test_friendly_win_pays_double_and_counts_as_a_match() -> bool:
 func test_friendly_draw_gives_the_bet_back_and_defeat_loses_it() -> bool:
 	var played := play_friendly(521, 500, 500, 100)
 	var game: Game = played[0]
-	var meal: int = game.rules.state_rules.meal_costs[game.dragons[0].meal]
+	var meal: int = game.rules.state_rules.meal_costs[game.dragons[0].meal] + played[1]["admin_fee"]
 	check(played[1]["friendlies"][0]["result"] == FightRules.DRAW and played[1]["friendlies"][0]["payout"] == 100,
 		"a draw gives the bet back")
 	check(game.money == played[2] - meal and game.dragons[0].motivation == 0, "a draw costs nothing and keeps the Motivação")
@@ -3473,7 +3574,7 @@ func test_friendly_draw_gives_the_bet_back_and_defeat_loses_it() -> bool:
 	game = played[0]
 	check(played[1]["friendlies"][0]["result"] == FightRules.Y_WINS and played[1]["friendlies"][0]["payout"] == 0,
 		"a defeat pays nothing")
-	check(game.money == played[2] - 100 - meal, "a defeat loses the bet")
+	check(game.money == played[2] - 100 - meal, "a defeat loses the bet (meal and gasto administrativo as in the draw)")
 	check(game.dragons[0].motivation == -2, "a defeat gives −6, then the decay +4 (got %d)" % game.dragons[0].motivation)
 	return true
 
@@ -3516,7 +3617,7 @@ func test_refusal_turns_a_friendly_into_a_defeat_by_walkover() -> bool:
 	check(report["refusals"] == [dragon.id] and actions_of(report) == [Routine.REST], "the dragon rests by force")
 	check(report["friendlies"] == [{"dragon": dragon.id, "rival": east_rival(game, 0, 0), "bet": 100,
 		"result": FightRules.Y_WINS, "payout": 0, "walkover": true}], "a defeat by W.O. (got %s)" % [report["friendlies"]])
-	check(game.money == money - 100 - game.rules.state_rules.meal_costs[dragon.meal], "the bet is lost")
+	check(game.money == money - 100 - game.rules.state_rules.meal_costs[dragon.meal] - report["admin_fee"], "the bet is lost")
 	check(dragon.encounters.is_empty(), "there is no fight")
 	check(game.friendlies.is_empty(), "the Amistoso goes away")
 	return true
@@ -4092,4 +4193,151 @@ func test_player_tie_break_uses_the_vitality_of_week_39() -> bool:
 	check(game.championship.player_vitality > 0.0, "the player has the Vitalidade of the match of week 38")
 	game.advance_week()
 	check(game.championship.player_vitality == 0.0, "with no dragon in week 39, the tie break has Vitalidade 0")
+	return true
+
+
+# --- Ovo inicial (vault/llm/Ovo.md, Ovo inicial) ---
+
+
+func test_starting_eggs_are_3_fixed_females_with_no_parents() -> bool:
+	var eggs := new_game(5).starting_eggs()
+	check(eggs.map(func(egg: Egg) -> String: return egg.genome.to_text()) == ["0b0g1d1g", "0c0h1e1h", "0a0i1f1i"],
+		"the 3 starting eggs have the fixed genomes")
+	check(eggs.all(func(egg: Egg) -> bool: return egg.sex == Dragon.Sex.FEMALE), "the 3 starting eggs are females")
+	check(eggs.all(func(egg: Egg) -> bool: return egg.father == null and egg.mother == null),
+		"the starting eggs have no parents")
+	var other := new_game(6).starting_eggs()
+	check(other.map(func(egg: Egg) -> String: return egg.genome.to_text())
+		== eggs.map(func(egg: Egg) -> String: return egg.genome.to_text()), "another seed gives the same genomes")
+	return true
+
+
+func test_starting_egg_choice_is_free_and_only_once() -> bool:
+	var game := new_game(5)
+	check(not game.starting_egg_chosen, "a new game has no starting egg chosen")
+	check(game.choose_starting_egg(3) != "" and game.eggs.is_empty(), "an egg that is not offered is refused")
+	check(game.choose_starting_egg(1) == "", "the player chooses the 2nd starting egg")
+	check(game.starting_egg_chosen, "the choice is made")
+	check(game.eggs.size() == 1 and game.eggs[0].genome.to_text() == "0c0h1e1h", "the chosen egg is stored")
+	check(game.eggs[0].id > 0, "the chosen egg gets an ID")
+	check(game.money == 2000, "the starting egg costs nothing")
+	check(game.starting_eggs().is_empty(), "the other 2 eggs are gone")
+	check(game.choose_starting_egg(0) != "" and game.eggs.size() == 1, "a 2nd choice is refused")
+	return true
+
+
+func test_starting_egg_hatches_with_initial_stats_from_its_seed() -> bool:
+	var game := new_game(5)
+	game.choose_starting_egg(0)
+	var dragon := hatch_first_egg(game)
+	check(dragon != null and dragon.genome.to_text() == "0b0g1d1g", "the starting egg hatches with its genome")
+	check(dragon.sex == Dragon.Sex.FEMALE, "the dragon of the starting egg is a female")
+	check(dragon.stats.all(func(value: int) -> bool: return value >= 10 and value <= 30),
+		"the initial stats are from 10 to 30")
+	var again := new_game(5)
+	again.choose_starting_egg(0)
+	check(hatch_first_egg(again).stats == dragon.stats, "the same seed gives the same initial stats")
+	var stats_of_seeds := {}
+	for game_seed in 5:
+		var other := new_game(100 + game_seed)
+		other.choose_starting_egg(0)
+		stats_of_seeds[hatch_first_egg(other).stats] = true
+	check(stats_of_seeds.size() > 1, "the initial stats come from the seed of the egg")
+	return true
+
+
+func test_save_keeps_the_starting_egg_choice() -> bool:
+	var game := new_game(5)
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
+	check(parsed["status"] == SaveFormat.Status.OK, "a save before the choice opens")
+	check(not Game.from_dict(parsed["data"]["game"], load_rules()).starting_egg_chosen,
+		"a save before the choice still shows the starting eggs")
+	game.choose_starting_egg(2)
+	parsed = SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
+	check(parsed["status"] == SaveFormat.Status.OK, "a save with the starting egg opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.starting_egg_chosen, "the save keeps the choice")
+	check(loaded.to_dict() == game.to_dict(), "the starting egg with no parents survives the save")
+	return true
+
+
+func test_old_save_does_not_show_the_starting_eggs() -> bool:
+	var data := SaveFormat.make(game_with_dragon(334), {})
+	data["save_version"] = 3
+	data["game"].erase("starting_egg_chosen")
+	var parsed := SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a version 3 save opens")
+	check(Game.from_dict(parsed["data"]["game"], load_rules()).starting_egg_chosen,
+		"a version 3 save does not show the starting eggs")
+	return true
+
+
+# --- Trabalho (vault/llm/Treino semanal.md, Trabalho) ---
+
+func work_entry(report: Dictionary) -> Dictionary:
+	return report["actions"][0]
+
+
+func test_work_from_the_list_gives_money_and_no_stat() -> bool:
+	var game := game_with_dragon(301)
+	var dragon: Dragon = game.dragons[0]
+	check(game.set_routine(dragon.id, [Routine.WORK] as Array[int], []) == "", "the list accepts the work")
+	dragon.fatigue = 50
+	dragon.tension = 20
+	var stats := dragon.stats.duplicate()
+	var money := game.money
+	var report := game.advance_week()
+	check(work_entry(report)["action"] == Routine.WORK and work_entry(report)["money"] == 10,
+		"the report tells the work and its money (got %s)" % [work_entry(report)])
+	check(game.money == money + 10 - 5 - report["admin_fee"], "+10 of the work, −5 of the normal meal, − the gasto administrativo (got %d)" % (game.money - money))
+	check(dragon.stats == stats and work_entry(report)["gains"] == [0, 0, 0, 0, 0, 0], "the work gives no stat")
+	check([dragon.fatigue, dragon.tension, dragon.hunger] == [46, 17, -1],
+		"Fadiga 50 + 15 − 19, Tensão 20 + 5 − 8, Fome 0 + 5 − 11 + 5 (got %s)" % [[dragon.fatigue, dragon.tension, dragon.hunger]])
+	check(Game.report_error(report) == "", "the Week screen can show a report with the work")
+	return true
+
+
+func test_work_from_a_rule_decides_the_week() -> bool:
+	var game := game_with_dragon(302)
+	var dragon: Dragon = game.dragons[0]
+	var work_at_40: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "comparator": Routine.Comparator.GE, "threshold": 40, "action": Routine.WORK}]
+	check(game.set_routine(dragon.id, [GOLPE_TRAINING] as Array[int], work_at_40) == "", "a rule accepts the work")
+	dragon.tension = 40
+	var money := game.money
+	var report := game.advance_week()
+	check(actions_of(report) == [Routine.WORK], "the true rule makes the dragon work")
+	check(game.money == money + 5 - report["admin_fee"], "the work by rule also pays 10")
+	return true
+
+
+func test_motivation_minus_100_refuses_the_work() -> bool:
+	var game := game_with_dragon(303)
+	var dragon: Dragon = game.dragons[0]
+	game.set_routine(dragon.id, [Routine.WORK] as Array[int], [])
+	dragon.motivation = -100
+	var money := game.money
+	var report := game.advance_week()
+	check(report["refusals"] == [dragon.id] and actions_of(report) == [Routine.REST], "the dragon refuses and rests")
+	check(game.money == money - 5 - report["admin_fee"], "no money of the work: only the meal and the gasto administrativo are paid")
+	return true
+
+
+func test_saved_routine_and_template_accept_the_work() -> bool:
+	var game := game_with_dragon(304)
+	var dragon: Dragon = game.dragons[0]
+	var steps: Array[int] = [Routine.WORK, Routine.REST]
+	var work_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 10, "action": Routine.WORK}]
+	check(game.set_routine(dragon.id, steps, work_rule) == "", "the routine with work is valid")
+	check(game.save_template(dragon.id, "Trabalho") == "", "a template keeps the work")
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with the work opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.dragons[0].routine.steps == steps and loaded.templates[0]["rules"] == work_rule,
+		"the loaded routine and template keep the work")
+	return true
+
+
+func test_screens_show_the_version_of_the_project_settings() -> bool:
+	var main := load("res://scenes/main.gd")
+	check(main.version_text() == "v0.4", "the version text is v + application/config/version")
 	return true
