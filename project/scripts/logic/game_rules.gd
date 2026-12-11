@@ -45,6 +45,7 @@ extends Resource
 ## Limits of a routine (vault/llm/Treino semanal.md, Semana e rotina).
 @export var routine_max_steps: int = 8
 @export var routine_max_rules: int = 3
+@export var routine_max_meal_rules: int = 3
 ## The money of 1 week of work (vault/llm/Treino semanal.md, Trabalho).
 @export var work_money: int = 10
 ## A new rule of the routine editor: "Fadiga new_rule_fatigue ou mais: descansar".
@@ -141,6 +142,11 @@ func dragon_sale_price(power: float, vitality: float) -> int:
 ## The rule the routine editor adds with "+ Regra" (a new Dictionary each call).
 func new_routine_rule() -> Dictionary:
 	return {"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": new_rule_fatigue, "action": Routine.REST}
+
+
+## The meal rule the routine editor adds with "+ Regra de refeição" (a new Dictionary each call).
+func new_meal_rule() -> Dictionary:
+	return {"comparator": Routine.Comparator.GE, "threshold": 0, "meal": Dragon.Meal.RICH}
 
 
 ## Phase index for a week of life: 0 Filhote, 1 Auge, 2 Velhice.

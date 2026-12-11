@@ -4,7 +4,7 @@ class_name Dragon
 extends RefCounted
 
 enum Sex { MALE, FEMALE }
-## A setting of the sheet, not an action (vault/llm/Atributos de estado.md, Fome).
+## The meal of the week: the routine chooses it (vault/llm/Atributos de estado.md, Fome).
 enum Meal { POOR, NORMAL, RICH }
 ## Ranges of the state attributes (vault/llm/Atributos de estado.md).
 const MAX_FATIGUE := 100
@@ -32,7 +32,6 @@ var tension := 0
 var motivation := 0
 ## Positive = hungry, negative = well fed.
 var hunger := 0
-var meal := Meal.NORMAL
 ## The history of the matches: opponent ID -> {"won": a win ever, "last": FightRules result of the
 ## last match, seen from this dragon} (vault/llm/Atributos de estado.md, Motivação).
 var encounters := {}
@@ -99,7 +98,6 @@ func to_dict() -> Dictionary:
 		"tension": tension,
 		"motivation": motivation,
 		"hunger": hunger,
-		"meal": meal,
 		"encounters": encounters.keys().map(func(opponent: int) -> Dictionary:
 			return {"opponent": opponent, "won": encounters[opponent]["won"], "last": encounters[opponent]["last"]}),
 		"routine": routine.to_dict(),
@@ -123,7 +121,6 @@ static func from_dict(data: Dictionary) -> Dragon:
 	dragon.tension = int(data["tension"])
 	dragon.motivation = int(data["motivation"])
 	dragon.hunger = int(data["hunger"])
-	dragon.meal = int(data["meal"]) as Meal
 	for encounter: Dictionary in data["encounters"]:
 		dragon.encounters[int(encounter["opponent"])] = {"won": encounter["won"], "last": int(encounter["last"])}
 	dragon.routine = Routine.from_dict(data["routine"])
