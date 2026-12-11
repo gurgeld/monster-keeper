@@ -57,27 +57,34 @@ enum { FATIGUE, TENSION, MOTIVATION, HUNGER }
 ## state = [Fadiga, Tensão, Motivação, Fome]; motivation_change is the change of the results of the
 ## matches of the week.
 func week_state(state: Array, action: Action, meal: int, motivation_change := 0, played_match := false) -> Array[int]:
-	var motivation: int = state[MOTIVATION] + motivation_change
-	motivation -= clampi(motivation, -motivation_decay, motivation_decay)
-	var match_effect := Action.MATCH if played_match else Action.NONE
-	return [
-		clampi(state[FATIGUE] + action_fatigue[match_effect] + action_fatigue[action] - fatigue_decay, 0, Dragon.MAX_FATIGUE),
-		clampi(state[TENSION] + action_tension[match_effect] + action_tension[action] - tension_decay, 0, Dragon.MAX_TENSION),
-		clampi(motivation, Dragon.MIN_MOTIVATION, Dragon.MAX_MOTIVATION),
-		clampi(state[HUNGER] + action_hunger[match_effect] + action_hunger[action] + meal_hunger[meal] + hunger_rise,
-			Dragon.MIN_HUNGER, Dragon.MAX_HUNGER),
-	]
+	var value := _with_match(state, motivation_change, played_match)
+	value[MOTIVATION] -= clampi(value[MOTIVATION], -motivation_decay, motivation_decay)
+	value[FATIGUE] += action_fatigue[action] - fatigue_decay
+	value[TENSION] += action_tension[action] - tension_decay
+	value[HUNGER] += action_hunger[action] + meal_hunger[meal] + hunger_rise
+	return _in_range(value)
 
 
 ## The values after the match of the week, in the range: the routine decides the action with them, and
 ## the gain of the training uses them (vault/llm/Treino semanal.md, Ordem da semana (v0.4)).
 ## state = [Fadiga, Tensão, Motivação, Fome].
 func after_match(state: Array, motivation_change: int) -> Array[int]:
+	return _in_range(_with_match(state, motivation_change, true))
+
+
+## The values + the change of the Motivação + the effect of the match (when played_match), not in the range.
+func _with_match(state: Array, motivation_change: int, played_match: bool) -> Array[int]:
+	var effect := Action.MATCH if played_match else Action.NONE
+	return [state[FATIGUE] + action_fatigue[effect], state[TENSION] + action_tension[effect],
+		state[MOTIVATION] + motivation_change, state[HUNGER] + action_hunger[effect]]
+
+
+static func _in_range(value: Array[int]) -> Array[int]:
 	return [
-		clampi(state[FATIGUE] + action_fatigue[Action.MATCH], 0, Dragon.MAX_FATIGUE),
-		clampi(state[TENSION] + action_tension[Action.MATCH], 0, Dragon.MAX_TENSION),
-		clampi(state[MOTIVATION] + motivation_change, Dragon.MIN_MOTIVATION, Dragon.MAX_MOTIVATION),
-		clampi(state[HUNGER] + action_hunger[Action.MATCH], Dragon.MIN_HUNGER, Dragon.MAX_HUNGER),
+		clampi(value[FATIGUE], 0, Dragon.MAX_FATIGUE),
+		clampi(value[TENSION], 0, Dragon.MAX_TENSION),
+		clampi(value[MOTIVATION], Dragon.MIN_MOTIVATION, Dragon.MAX_MOTIVATION),
+		clampi(value[HUNGER], Dragon.MIN_HUNGER, Dragon.MAX_HUNGER),
 	]
 
 
