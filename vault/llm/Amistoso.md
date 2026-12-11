@@ -39,6 +39,12 @@ Pontos que a nota não fixava. As semanas ficam em `project/data/rules.tres`.
 
 *Mudança (v0.4, `vault/human/changes-v0-4.md`), decisão do Daniel:* antes, o jogador escolhia o dragão só na semana do Amistoso, e o oponente ficava fixo na confirmação. Com a marcação antes, a Vitalidade do dragão pode mudar até a semana do Amistoso. Por isso, o oponente é escolhido nessa semana, e o jogador pode cancelar.
 
+## Decisões da implementação (ticket #100)
+
+- **Marcação na semana do Amistoso:** o jogo escolhe o oponente logo na marcação. O jogador não pode cancelar essa marcação, porque o prazo já passou.
+- **Oponente provável:** é a mesma conta do oponente, com os valores de agora e a seed da semana do Amistoso. Se nada mudar até essa semana, o oponente provável é o oponente.
+- **Substituto no Campeonato ou no Torneio Imperial:** o jogo recusa como substituto um dragão marcado para um Amistoso numa semana em que o substituto tem partida. O jogador cancela a marcação primeiro.
+
 ## Risco a testar
 
 A luta não tem sorteio: o resultado vem só dos stats, das resistências, da idade e dos atributos de estado. O jogador vê todos os stats do oponente, então pode saber o resultado antes de apostar e apostar tudo só quando vai ganhar. Com 19 semanas de Amistoso por ano e vários dragões, isso pode virar uma fonte de dinheiro e de prestígio sem risco.
