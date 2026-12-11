@@ -476,7 +476,7 @@ func rename(dragon_id: int, new_name: String) -> String:
 
 
 ## Replaces the routine of a dragon. steps are TrainingRules.Training values, Routine.REST or Routine.WORK; each rule
-## is {"attribute": Routine.Attribute, "threshold": int, "action": int}. A new list starts again at
+## is {"attribute": Routine.Attribute, "comparator": Routine.Comparator, "threshold": int, "action": int}. A new list starts again at
 ## step 1; new rules alone keep the step. Returns "" on success, or the reason for the refusal.
 func set_routine(dragon_id: int, steps: Array[int], routine_rules: Array[Dictionary]) -> String:
 	var dragon := dragon_of(dragon_id)

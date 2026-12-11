@@ -7,13 +7,17 @@ extends RefCounted
 const REST := -1
 const WORK := -5
 enum Attribute { FATIGUE, TENSION }
+## How a rule compares the attribute with its value.
+enum Comparator { LE, LT, EQ, GE, GT }
+## In the order of Comparator.
+const COMPARATOR_TEXTS: Array[String] = ["<=", "<", "=", ">=", ">"]
 ## The top value of a rule: Fadiga and Tensão go from 0 to 100.
 const MAX_THRESHOLD := 100
 
 ## A new dragon only rests, so nothing happens without a decision of the player.
 var steps: Array[int] = [REST]
-## Each rule: {"attribute": Attribute, "threshold": int, "action": int}.
-## "If the attribute is threshold or more, do the action."
+## Each rule: {"attribute": Attribute, "comparator": Comparator, "threshold": int, "action": int}.
+## "If the attribute is (comparator) threshold, do the action."
 var rules: Array[Dictionary] = []
 ## Index of the next step of the list.
 var next_step := 0
@@ -47,9 +51,23 @@ func plan(weeks: int) -> Array[int]:
 func _true_rule(fatigue: int, tension: int) -> Dictionary:
 	for rule in rules:
 		var value := fatigue if rule["attribute"] == Attribute.FATIGUE else tension
-		if value >= rule["threshold"]:
+		if _compare(value, rule["comparator"], rule["threshold"]):
 			return rule
 	return {}
+
+
+static func _compare(value: int, comparator: int, threshold: int) -> bool:
+	match comparator:
+		Comparator.LE:
+			return value <= threshold
+		Comparator.LT:
+			return value < threshold
+		Comparator.EQ:
+			return value == threshold
+		Comparator.GE:
+			return value >= threshold
+		_:
+			return value > threshold
 
 
 ## Returns "" if the list and the rules make a valid routine, or the reason for the refusal.
@@ -65,6 +83,8 @@ static func error(new_steps: Array[int], new_rules: Array[Dictionary], max_steps
 	for rule in new_rules:
 		if not (rule.get("attribute") is int and rule["attribute"] in Attribute.values()):
 			return "Uma regra precisa ler a Fadiga ou a Tensão."
+		if not (rule.get("comparator") is int and rule["comparator"] in Comparator.values()):
+			return "Uma regra precisa de um comparador: <=, <, =, >= ou >."
 		if not (rule.get("threshold") is int and rule["threshold"] >= 0 and rule["threshold"] <= MAX_THRESHOLD):
 			return "O valor de uma regra precisa ir de 0 a %d." % MAX_THRESHOLD
 		if not _is_action(rule.get("action")):
@@ -84,6 +104,6 @@ static func from_dict(data: Dictionary) -> Routine:
 	var routine := Routine.new()
 	routine.steps.assign(data["steps"].map(func(step: Variant) -> int: return int(step)))
 	routine.rules.assign(data["rules"].map(func(rule: Dictionary) -> Dictionary:
-		return {"attribute": int(rule["attribute"]), "threshold": int(rule["threshold"]), "action": int(rule["action"])}))
+		return {"attribute": int(rule["attribute"]), "comparator": int(rule["comparator"]), "threshold": int(rule["threshold"]), "action": int(rule["action"])}))
 	routine.next_step = int(data["next_step"])
 	return routine
