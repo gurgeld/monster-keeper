@@ -5,6 +5,8 @@ extends Resource
 
 @export var starting_money: int = 1000
 @export var starting_slots: int = 3
+## The fixed genomes of the 3 starting eggs, always females with no parents (vault/llm/Ovo.md, Ovo inicial).
+@export var starting_egg_genomes: Array[String] = []
 ## The price of each slot after the starting ones, in order. The last one is the maximum
 ## (vault/llm/Economia.md, Vagas).
 @export var slot_prices: Array[int] = []
