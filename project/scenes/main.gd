@@ -1365,8 +1365,12 @@ func show_friendly(dragon_id := 0) -> void:
 	for friendly: Dictionary in game.friendlies:
 		var row := HBoxContainer.new()
 		content.add_child(row)
-		var opponent: String = game.championship.rivals[friendly["rival"]].name if friendly.has("rival") \
-			else "oponente provável " + game.friendly_opponent(friendly["dragon"]).name
+		var rival: Rival = game.championship.rivals[friendly["rival"]] if friendly.has("rival") \
+			else game.friendly_opponent(friendly["dragon"])
+		var opponent := "nenhum Rival no Reino do Leste"
+		if rival != null:
+			opponent = ("" if friendly.has("rival") else "oponente provável ") + "%s (Vitalidade %d)" % [rival.name,
+				roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age)))]
 		add_wrapping_label("%s contra %s — aposta %d" % [dragon_name(friendly["dragon"]), opponent, friendly["bet"]], row)
 		if not in_week:
 			add_button("Cancelar", func() -> void:
@@ -1374,6 +1378,9 @@ func show_friendly(dragon_id := 0) -> void:
 				if refusal == "":
 					save_now()
 				show_friendly(dragon_id), row)
+		if rival != null:
+			add_label("    %s" % rival_stats_text(rival), 14)
+			add_label("    %s" % resistance_text(rival.genome), 14)
 	var free := game.dragons.filter(func(dragon: Dragon) -> bool: return game.friendly_of(dragon.id).is_empty())
 	if free.is_empty():
 		add_label("Nenhum dragão livre para o Amistoso.")
