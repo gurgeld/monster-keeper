@@ -210,6 +210,7 @@ func _initialize() -> void:
 		"test_imperial_3rd_place_gets_2500",
 		"test_imperial_substitute_after_a_death_and_walkover_with_no_dragon",
 		"test_imperial_dragon_has_1_competition_per_week",
+		"test_mark_in_weeks_51_and_52_reads_the_matches_of_week_1_of_next_year",
 		"test_save_keeps_the_imperial",
 		"test_imperial_match_changes_the_prestige_by_80",
 		"test_prestige_starts_at_0_and_a_match_adds_or_takes_the_value_of_the_competition",
@@ -4266,6 +4267,22 @@ func test_imperial_dragon_has_1_competition_per_week() -> bool:
 	check(game.enter_friendly(mate.id, 10) == "", "another dragon plays the Amistoso")
 	var report := game.advance_week()
 	check(report["imperial_matches"].size() == 1 and report["friendlies"].size() == 1, "the match and the Amistoso are played")
+	return true
+
+
+func test_mark_in_weeks_51_and_52_reads_the_matches_of_week_1_of_next_year() -> bool:
+	for mark_week in [51, 52]:
+		var game := game_in_imperial(611, all_stats(999))
+		var dragon: Dragon = game.dragons[0]
+		var other := add_twin(game)
+		game.money = 10000
+		check(game.enter_championship(other.id) == "", "the other dragon enters the Campeonato of year 2")
+		advance_to(game, mark_week)
+		check(game.next_friendly_week() == 53, "in week %d the next Amistoso is week 1 of year 2" % mark_week)
+		check("partida de competição" in game.enter_friendly(dragon.id, 10),
+			"week %d: the dragon of the Imperial has a match in week 1 of year 2" % mark_week)
+		check(game.enter_friendly(other.id, 10) == "",
+			"week %d: the Campeonato has no match in week 1, so the entered dragon marks the Amistoso" % mark_week)
 	return true
 
 
