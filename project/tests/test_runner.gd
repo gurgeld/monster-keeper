@@ -188,6 +188,12 @@ func _initialize() -> void:
 		"test_rival_plays_the_friendly_and_the_championship_in_the_same_week",
 		"test_sale_gives_the_bet_of_the_friendly_back",
 		"test_save_keeps_the_friendlies_and_the_friendly_report",
+		"test_friendly_is_marked_early_and_the_opponent_is_chosen_in_its_week",
+		"test_refusal_before_the_week_of_the_friendly_is_no_walkover",
+		"test_friendly_cancel_until_the_week_before_gives_the_bet_back",
+		"test_death_before_the_friendly_gives_the_bet_back",
+		"test_friendly_mark_is_refused_with_a_match_in_the_week_of_the_friendly",
+		"test_save_keeps_the_mark_and_a_confirmed_friendly_of_version_5_stays",
 		"test_imperial_of_year_1_has_the_2_rivals_of_a_with_most_vitality",
 		"test_imperial_bracket_follows_the_weeks_and_the_matches_of_the_note",
 		"test_imperial_draw_goes_to_more_vitality_then_the_seed",
@@ -3592,7 +3598,6 @@ func test_friendly_fight_uses_the_fatigue_of_the_start_of_the_week() -> bool:
 func test_friendly_entry_refusals() -> bool:
 	var game := game_with_friendly_world(524, 500, [[["", 400]]], [])
 	var dragon: Dragon = game.dragons[0]
-	check(game.enter_friendly(dragon.id, 10) != "", "week 5 has no Amistoso")
 	advance_to(game, 9)
 	var money := game.money
 	check(game.enter_friendly(dragon.id, 0) != "", "the bet is at least 1")
@@ -3693,6 +3698,131 @@ func test_save_keeps_the_friendlies_and_the_friendly_report() -> bool:
 	var broken_report: Dictionary = parsed["data"]["report"].duplicate(true)
 	broken_report["friendlies"][0].erase("payout")
 	check(Game.report_error(broken_report) != "", "an Amistoso result with no payout is detected")
+	return true
+
+
+func test_friendly_is_marked_early_and_the_opponent_is_chosen_in_its_week() -> bool:
+	# The dragon: Vitalidade 500. Rivais 400 (distance 0.2) and 700 (0.4): the probable opponent is 400.
+	var game := game_with_friendly_world(531, 500, [[["", 400], ["", 700]]], [])
+	var dragon: Dragon = game.dragons[0]
+	var money := game.money
+	check(not game.is_friendly_week() and game.next_friendly_week() == 9, "in week 5 the next Amistoso is week 9")
+	check(game.enter_friendly(dragon.id, 100) == "", "week 5 marks the Amistoso of week 9")
+	check(game.money == money - 100, "the bet is paid at the mark")
+	check(not game.friendly_of(dragon.id).has("rival"), "the opponent is not chosen before the week of the Amistoso")
+	check(game.friendly_opponent(dragon.id).id == east_rival(game, 0, 0), "the probable opponent is the closest now")
+	var report := game.advance_week()
+	check(report["friendlies"].is_empty() and game.friendly_of(dragon.id)["bet"] == 100,
+		"the mark waits for its week")
+	advance_to(game, 8)
+	dragon.stats.assign(all_stats(650))
+	advance_to(game, 9)
+	check(game.friendly_of(dragon.id).get("rival") == east_rival(game, 0, 1),
+		"the opponent is chosen at the start of week 9, with the values of that week")
+	dragon.stats.assign(all_stats(500))
+	check(game.friendly_opponent(dragon.id).id == east_rival(game, 0, 0), "the probable opponent changes")
+	report = game.advance_week()
+	check(report["friendlies"].size() == 1 and report["friendlies"][0]["rival"] == east_rival(game, 0, 1),
+		"the Amistoso is played against the opponent chosen at the start of the week")
+	return true
+
+
+func test_refusal_before_the_week_of_the_friendly_is_no_walkover() -> bool:
+	var game := game_with_friendly_world(532, 999, [[["", 100]]], [])
+	var dragon: Dragon = game.dragons[0]
+	advance_to(game, 8)
+	check(game.enter_friendly(dragon.id, 10) == "", "week 8 marks the Amistoso of week 9")
+	dragon.motivation = -100
+	check(game.advance_week()["refusals"] == [dragon.id], "the dragon refuses in week 8")
+	var report := game.advance_week()
+	check(report["friendlies"].size() == 1 and not report["friendlies"][0]["walkover"],
+		"a refusal in week 8 is not a W.O. in the Amistoso of week 9")
+	return true
+
+
+func test_friendly_cancel_until_the_week_before_gives_the_bet_back() -> bool:
+	var game := game_with_friendly_world(533, 500, [[["", 400]]], [])
+	var dragon: Dragon = game.dragons[0]
+	var money := game.money
+	check(game.cancel_friendly(dragon.id) != "", "a dragon with no mark has nothing to cancel")
+	check(game.enter_friendly(dragon.id, 100) == "" and game.cancel_friendly(dragon.id) == "",
+		"week 5 cancels the mark")
+	check(game.money == money and game.friendly_of(dragon.id).is_empty(), "the bet comes back")
+	advance_to(game, 8)
+	money = game.money
+	check(game.enter_friendly(dragon.id, 100) == "" and game.cancel_friendly(dragon.id) == "",
+		"week 8, the week before the Amistoso, cancels the mark")
+	check(game.money == money, "the bet comes back in week 8")
+	check(game.enter_friendly(dragon.id, 100) == "", "a new mark in week 8")
+	game.advance_week()
+	money = game.money
+	check(game.cancel_friendly(dragon.id) != "", "the week of the Amistoso cannot cancel")
+	check(game.money == money and not game.friendly_of(dragon.id).is_empty(), "the mark and the bet stay")
+	return true
+
+
+func test_death_before_the_friendly_gives_the_bet_back() -> bool:
+	var marked := game_with_friendly_world(534, 500, [[["", 400]]], [])
+	var unmarked := game_with_friendly_world(534, 500, [[["", 400]]], [])
+	check(marked.enter_friendly(marked.dragons[0].id, 100) == "", "week 5 marks the Amistoso of week 9")
+	for game: Game in [marked, unmarked]:
+		advance_to(game, 7)
+		game.dragons[0].age = game.rules.life_weeks - 1
+		game.advance_week()
+	check(marked.dragons.is_empty() and marked.friendlies.is_empty(), "the death cancels the mark")
+	check(marked.money == unmarked.money, "the bet comes back (got %d, not %d)" % [marked.money, unmarked.money])
+	return true
+
+
+func test_friendly_mark_is_refused_with_a_match_in_the_week_of_the_friendly() -> bool:
+	var game := game_in_championship(535, all_stats(100))
+	var dragon: Dragon = game.dragons[0]
+	var other := add_twin(game)
+	game.enter_championship(dragon.id)
+	advance_to(game, 16)
+	check(game.championship_match().is_empty() and game.next_friendly_week() == 17,
+		"week 16 has no match, and the next Amistoso is week 17, a week with a match")
+	check("partida de competição" in game.enter_friendly(dragon.id, 10),
+		"the entered dragon cannot mark the Amistoso of week 17")
+	check(game.enter_friendly(other.id, 10) == "", "another dragon marks it")
+	# The substitute of a dead entered dragon cannot be a dragon marked for a week with a match.
+	game = game_in_championship(536, all_stats(100))
+	dragon = game.dragons[0]
+	other = add_twin(game)
+	game.enter_championship(dragon.id)
+	advance_to(game, 15)
+	dragon.age = game.rules.life_weeks - 1
+	game.advance_week()
+	check(game.championship_entry["dragon"] == 0, "the entered dragon died in week 15")
+	check(game.enter_friendly(other.id, 10) == "", "in week 16 the other dragon marks the Amistoso of week 17")
+	check(game.enter_championship(other.id) != "", "a dragon marked for the Amistoso of week 17 is no substitute")
+	check(game.cancel_friendly(other.id) == "" and game.enter_championship(other.id) == "",
+		"after the cancel, it is the substitute")
+	return true
+
+
+func test_save_keeps_the_mark_and_a_confirmed_friendly_of_version_5_stays() -> bool:
+	check(SaveFormat.CURRENT_VERSION >= 6, "the mark before the Amistoso changes the save version")
+	var game := game_with_friendly_world(537, 500, [[["", 400], ["", 700]]], [])
+	game.enter_friendly(game.dragons[0].id, 100)
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
+	check(parsed["status"] == SaveFormat.Status.OK, "a save with a mark and no opponent yet opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.to_dict() == game.to_dict() and loaded.friendlies == game.friendlies, "the mark survives the save")
+	advance_to(game, 9)
+	advance_to(loaded, 9)
+	check(loaded.advance_week()["friendlies"] == game.advance_week()["friendlies"], "the loaded game plays the same Amistoso")
+	# A version 5 save in week 9 with an Amistoso confirmed with its opponent.
+	game = game_with_friendly_world(538, 500, [[["", 400], ["", 700]]], [])
+	advance_to(game, 9)
+	game.enter_friendly(game.dragons[0].id, 100)
+	var data := SaveFormat.make(game, {})
+	data["save_version"] = 5
+	parsed = SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a version 5 save with a confirmed Amistoso opens")
+	loaded = Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.friendlies == [{"dragon": game.dragons[0].id, "rival": east_rival(game, 0, 0), "bet": 100}],
+		"the confirmed Amistoso keeps its opponent and its bet (got %s)" % [loaded.friendlies])
 	return true
 
 

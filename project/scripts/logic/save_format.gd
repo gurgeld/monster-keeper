@@ -7,7 +7,7 @@ extends RefCounted
 ## INVALID is a broken file: the store tries the backup.
 enum Status { OK, NEWER, INVALID, CANNOT_MIGRATE }
 
-const CURRENT_VERSION := 5
+const CURRENT_VERSION := 6
 ## Version 1 is the old design (monsters with breeds). It cannot become a dragon save
 ## (vault/llm/Save.md, Migração impossível).
 const OLD_DESIGN_TEXT := "Este save é do design antigo e não abre nesta versão do jogo."
@@ -22,7 +22,8 @@ static func migrations() -> Array[Callable]:
 	return [func(_data: Dictionary) -> Variant: return OLD_DESIGN_TEXT,
 		func(_data: Dictionary) -> Variant: return BEFORE_DECEMBER_TEXT,
 		_add_starting_egg_choice,
-		_rules_at_least]
+		_rules_at_least,
+		_friendly_marks]
 
 
 ## 3 -> 4: a save from before the starting egg does not show the choice (vault/llm/Ovo.md, Ovo inicial).
@@ -47,6 +48,12 @@ static func _rules_at_least(data: Dictionary) -> Variant:
 			for rule: Variant in routine["rules"]:
 				if rule is Dictionary and not rule.has("comparator"):
 					rule["comparator"] = Routine.Comparator.GE
+	return data
+
+
+## 5 -> 6: a mark for the Amistoso can come before its week, with no "rival" yet (v0.4, issue #100).
+## A version 5 Amistoso is confirmed in its week with its opponent: it stays as it is.
+static func _friendly_marks(data: Dictionary) -> Variant:
 	return data
 
 
