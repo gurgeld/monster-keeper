@@ -6,8 +6,8 @@ extends RefCounted
 ## The action of a dragon with a marked conception: no gain and no change of Fadiga or Tensão
 ## (vault/llm/Procriação.md). The other actions are Routine actions.
 const CONCEPTION := -2
-## The action of a dragon with a match of the Campeonato or of the Torneio Imperial this week (Routine.REST and TrainingRules.Training
-## are the others).
+## The action of a dragon with a match of the Campeonato or of the Torneio Imperial this week (Routine.REST, Routine.WORK and
+## TrainingRules.Training are the others).
 const TOURNAMENT := -3
 ## The action of a dragon with an Amistoso this week (vault/llm/Amistoso.md).
 const FRIENDLY := -4
@@ -99,7 +99,7 @@ func new_entity_id() -> int:
 ## "hunger_limits": [{"dragon", "value"}], "ranch_eggs" (egg IDs), "championship_matches" (see
 ## _play_championship_week), "championship_end" (see _end_championship_season), "imperial_matches" (see
 ## _play_imperial_week), "imperial_end" (see _end_imperial_participation), "prestige_change", "shop_refreshed",
-## "free_egg"}.
+## "free_egg", "admin_fee" (money paid)}.
 ## "limits" has each Fadiga or Tensão (a Routine.Attribute) that got to its alert value this week.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
@@ -143,6 +143,7 @@ func advance_week() -> Dictionary:
 	report["births"] = _advance_incubations()
 	# 6. World: the meal and the account of the week, then the death by hunger.
 	report["meal_falls"] = _feed_dragons(report["actions"], motivation_changes)
+	report["admin_fee"] = _charge_admin_fee(week_of_year)
 	report["deaths"].append_array(_starve())
 	report["limits"] = _limits_reached(start)
 	report["hunger_limits"] = _hunger_limits_reached(start)
@@ -192,7 +193,7 @@ static func _add_to_report(total: Dictionary, report: Dictionary) -> void:
 			total[key].append_array(report[key])
 		elif report[key] is bool:
 			total[key] = total[key] or report[key]
-		elif key == "prestige_change":
+		elif key in ["prestige_change", "admin_fee"]:
 			total[key] += report[key]
 
 
@@ -446,7 +447,7 @@ func rename(dragon_id: int, new_name: String) -> String:
 	return ""
 
 
-## Replaces the routine of a dragon. steps are TrainingRules.Training values or Routine.REST; each rule
+## Replaces the routine of a dragon. steps are TrainingRules.Training values, Routine.REST or Routine.WORK; each rule
 ## is {"attribute": Routine.Attribute, "comparator": Routine.Comparator, "threshold": int, "action": int}. A new list starts again at
 ## step 1; new rules alone keep the step. Returns "" on success, or the reason for the refusal.
 func set_routine(dragon_id: int, steps: Array[int], routine_rules: Array[Dictionary]) -> String:
@@ -986,7 +987,7 @@ static func _mean(values: Array[float]) -> float:
 
 ## Runs the decided action of each dragon (in the order of dragons). The gain uses the values of
 ## the start of the week. Returns one entry per dragon: {"dragon", "action", "gains"}; a rest
-## has 6 zero gains.
+## has 6 zero gains. A work has 6 zero gains and "money", the money it gave.
 func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
 	for i in dragons.size():
@@ -997,6 +998,9 @@ func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 		for stat in gains.size():
 			dragon.stats[stat] += gains[stat]
 		entries.append({"dragon": dragon.id, "action": decided[i], "gains": gains})
+		if decided[i] == Routine.WORK:
+			money += rules.work_money
+			entries[-1]["money"] = rules.work_money
 	return entries
 
 
@@ -1068,6 +1072,8 @@ func _feed_dragons(actions: Array, motivation_changes: Dictionary) -> Array[int]
 		var action := StateRules.Action.NONE
 		if entry["action"] in [TOURNAMENT, FRIENDLY]:
 			action = StateRules.Action.MATCH
+		elif entry["action"] == Routine.WORK:
+			action = StateRules.Action.WORK
 		elif entry["action"] >= 0:
 			action = StateRules.Action.TRAINING
 		var state := state_rules.week_state([dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger],
@@ -1077,6 +1083,17 @@ func _feed_dragons(actions: Array, motivation_changes: Dictionary) -> Array[int]
 		dragon.motivation = state[StateRules.MOTIVATION]
 		dragon.hunger = state[StateRules.HUNGER]
 	return falls
+
+
+## In the first week of each month, after the meals, the game charges the gasto administrativo. With
+## too little money it charges what there is: the money never goes below 0 (vault/llm/Economia.md).
+## Returns the money paid.
+func _charge_admin_fee(week_of_year: int) -> int:
+	if (week_of_year - 1) % Calendar.WEEKS_PER_MONTH != 0:
+		return 0
+	var fee := mini(rules.admin_fee, money)
+	money -= fee
+	return fee
 
 
 ## A dragon with the Fome of starvation at the end of the week dies. Returns the IDs of the dead.

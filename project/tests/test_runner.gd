@@ -84,6 +84,8 @@ func _initialize() -> void:
 		"test_meal_changes_the_hunger_every_week",
 		"test_meal_costs_money_every_week",
 		"test_meal_falls_to_poor_without_money",
+		"test_admin_fee_is_charged_in_the_first_week_of_each_month",
+		"test_admin_fee_comes_after_the_meals_and_never_makes_debt",
 		"test_alerts_fatigue_80_and_tension_70_only_in_the_week_they_get_there",
 		"test_pending_routine_items",
 		"test_state_attributes_meal_encounters_and_routine_survive_the_save",
@@ -206,6 +208,10 @@ func _initialize() -> void:
 		"test_rival_name_has_a_numbered_fallback_when_every_roll_is_taken",
 		"test_competition_week_refusals_name_any_competition",
 		"test_player_tie_break_uses_the_vitality_of_week_39",
+		"test_work_from_the_list_gives_money_and_no_stat",
+		"test_work_from_a_rule_decides_the_week",
+		"test_motivation_minus_100_refuses_the_work",
+		"test_saved_routine_and_template_accept_the_work",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -487,14 +493,14 @@ func test_free_egg_only_in_design_condition() -> bool:
 	check(free_egg.id > 0 and free_egg.genome != null, "the free egg gets an ID and a genome")
 	check(poor.advance_week()["free_egg"] == false and poor.eggs.size() == 1, "with the free egg, no second free egg")
 
-	# Money equal to the cheapest egg: no free egg.
+	# Money equal to the cheapest egg after the gasto administrativo of week 1: no free egg.
 	var exact := new_game(6)
-	exact.money = cheapest_price(exact)
+	exact.money = cheapest_price(exact) + rules.admin_fee
 	check(exact.advance_week()["free_egg"] == false and exact.eggs.is_empty(), "money for the cheapest egg: no free egg")
 
 	# Money just below the cheapest egg: free egg.
 	var almost := new_game(6)
-	almost.money = cheapest_price(almost) - 1
+	almost.money = cheapest_price(almost) + rules.admin_fee - 1
 	check(almost.advance_week()["free_egg"] and almost.eggs.size() == 1, "1 less than the cheapest egg: free egg")
 
 	# A stored egg and no money: no free egg.
@@ -509,7 +515,7 @@ func test_free_egg_only_in_design_condition() -> bool:
 	# An empty shop: the free egg follows the lowest price an egg can have.
 	var empty_shop := new_game(6)
 	empty_shop.shop.clear()
-	empty_shop.money = rules.egg_min_price
+	empty_shop.money = rules.egg_min_price + rules.admin_fee
 	check(empty_shop.advance_week()["free_egg"] == false and empty_shop.eggs.is_empty(),
 		"empty shop and money for the lowest egg price: no free egg")
 	empty_shop.money = rules.egg_min_price - 1
@@ -1842,7 +1848,8 @@ func test_meal_costs_money_every_week() -> bool:
 		game.set_meal(dragon.id, meal)
 		var money := game.money
 		var report := game.advance_week()
-		check(game.money == money - costs[meal] and report["meal_falls"].is_empty(), "meal %d costs %d a week" % [meal, costs[meal]])
+		check(game.money == money - costs[meal] - report["admin_fee"] and report["meal_falls"].is_empty(),
+			"meal %d costs %d a week" % [meal, costs[meal]])
 	return true
 
 
@@ -1867,6 +1874,44 @@ func test_meal_falls_to_poor_without_money() -> bool:
 	check(game.money == 0 and first.meal == Dragon.Meal.POOR and second.meal == Dragon.Meal.POOR,
 		"with no money, every meal falls to pobre and the money never goes below 0")
 	check(report["meal_falls"] == [first.id, second.id], "the report tells every unpaid meal")
+	return true
+
+
+func test_admin_fee_is_charged_in_the_first_week_of_each_month() -> bool:
+	var game := new_game(92)
+	check(game.rules.admin_fee == 25, "the gasto administrativo is 25")
+	var charged: Array[int] = []
+	for i in 53:
+		var money := game.money
+		var report := game.advance_week()
+		check(game.money == money - report["admin_fee"], "the money goes down by the fee of the report")
+		if report["admin_fee"] > 0:
+			check(report["admin_fee"] == 25, "the fee is 25 in week %d" % report["week"])
+			charged.append(report["week"])
+	check(charged == [1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53],
+		"weeks of the year 1, 5, 9, …, 49, and week 1 of year 2 (got %s)" % [charged])
+	return true
+
+
+func test_admin_fee_comes_after_the_meals_and_never_makes_debt() -> bool:
+	var game := game_with_dragon(93)
+	var dragon: Dragon = game.dragons[0]
+	check(game.week == 5, "the dragon hatches before week 5, the first week of month 2")
+	game.set_meal(dragon.id, Dragon.Meal.RICH)
+	game.money = 15
+	var report := game.advance_week()
+	check(report["meal_falls"].is_empty() and dragon.meal == Dragon.Meal.RICH, "the meal is paid first: rica, 10")
+	check(report["admin_fee"] == 5 and game.money == 0, "the fee takes the 5 left, not 25, and the money stays 0")
+	advance_to(game, 9)
+	game.money = 0
+	report = game.advance_week()
+	check(report["admin_fee"] == 0 and game.money == 0, "with no money the fee is 0 and the money never goes below 0")
+	var totals := game_with_dragon(93)
+	totals.money = 1000
+	var total := totals.advance_until_alert()
+	check(total["week"] == 5 and total["last_week"] == 55 and total["admin_fee"] == 13 * 25,
+		"advancing weeks 5 to 55 adds 13 fees: weeks 5, 9, …, 49 and 53 (got %d in weeks %d to %d)"
+		% [total["admin_fee"], total["week"], total["last_week"]])
 	return true
 
 
@@ -3438,7 +3483,8 @@ func test_friendly_win_pays_double_and_counts_as_a_match() -> bool:
 	check(actions_of(report) == [Game.FRIENDLY], "the Amistoso is the action of the week")
 	check(report["friendlies"] == [{"dragon": dragon.id, "rival": rival, "bet": 100, "result": FightRules.X_WINS,
 		"payout": 200, "walkover": false}], "the report has the win (got %s)" % [report["friendlies"]])
-	check(game.money == played[2] - 100 + 200 - game.rules.state_rules.meal_costs[dragon.meal], "the win pays double")
+	check(game.money == played[2] - 100 + 200 - game.rules.state_rules.meal_costs[dragon.meal] - report["admin_fee"],
+		"the win pays double")
 	# A match: Fadiga 0 + 30 − 19, Tensão 0 + 12 − 8; Motivação 6 + 3 (first win) − 4.
 	check([dragon.fatigue, dragon.tension, dragon.motivation] == [11, 4, 5],
 		"the account of the week has the match and the win (got %s)" % [[dragon.fatigue, dragon.tension, dragon.motivation]])
@@ -3450,7 +3496,7 @@ func test_friendly_win_pays_double_and_counts_as_a_match() -> bool:
 func test_friendly_draw_gives_the_bet_back_and_defeat_loses_it() -> bool:
 	var played := play_friendly(521, 500, 500, 100)
 	var game: Game = played[0]
-	var meal: int = game.rules.state_rules.meal_costs[game.dragons[0].meal]
+	var meal: int = game.rules.state_rules.meal_costs[game.dragons[0].meal] + played[1]["admin_fee"]
 	check(played[1]["friendlies"][0]["result"] == FightRules.DRAW and played[1]["friendlies"][0]["payout"] == 100,
 		"a draw gives the bet back")
 	check(game.money == played[2] - meal and game.dragons[0].motivation == 0, "a draw costs nothing and keeps the Motivação")
@@ -3458,7 +3504,7 @@ func test_friendly_draw_gives_the_bet_back_and_defeat_loses_it() -> bool:
 	game = played[0]
 	check(played[1]["friendlies"][0]["result"] == FightRules.Y_WINS and played[1]["friendlies"][0]["payout"] == 0,
 		"a defeat pays nothing")
-	check(game.money == played[2] - 100 - meal, "a defeat loses the bet")
+	check(game.money == played[2] - 100 - meal, "a defeat loses the bet (meal and gasto administrativo as in the draw)")
 	check(game.dragons[0].motivation == -2, "a defeat gives −6, then the decay +4 (got %d)" % game.dragons[0].motivation)
 	return true
 
@@ -3501,7 +3547,7 @@ func test_refusal_turns_a_friendly_into_a_defeat_by_walkover() -> bool:
 	check(report["refusals"] == [dragon.id] and actions_of(report) == [Routine.REST], "the dragon rests by force")
 	check(report["friendlies"] == [{"dragon": dragon.id, "rival": east_rival(game, 0, 0), "bet": 100,
 		"result": FightRules.Y_WINS, "payout": 0, "walkover": true}], "a defeat by W.O. (got %s)" % [report["friendlies"]])
-	check(game.money == money - 100 - game.rules.state_rules.meal_costs[dragon.meal], "the bet is lost")
+	check(game.money == money - 100 - game.rules.state_rules.meal_costs[dragon.meal] - report["admin_fee"], "the bet is lost")
 	check(dragon.encounters.is_empty(), "there is no fight")
 	check(game.friendlies.is_empty(), "the Amistoso goes away")
 	return true
@@ -4079,4 +4125,68 @@ func test_player_tie_break_uses_the_vitality_of_week_39() -> bool:
 	check(game.championship.player_vitality > 0.0, "the player has the Vitalidade of the match of week 38")
 	game.advance_week()
 	check(game.championship.player_vitality == 0.0, "with no dragon in week 39, the tie break has Vitalidade 0")
+	return true
+
+
+# --- Trabalho (vault/llm/Treino semanal.md, Trabalho) ---
+
+func work_entry(report: Dictionary) -> Dictionary:
+	return report["actions"][0]
+
+
+func test_work_from_the_list_gives_money_and_no_stat() -> bool:
+	var game := game_with_dragon(301)
+	var dragon: Dragon = game.dragons[0]
+	check(game.set_routine(dragon.id, [Routine.WORK] as Array[int], []) == "", "the list accepts the work")
+	dragon.fatigue = 50
+	dragon.tension = 20
+	var stats := dragon.stats.duplicate()
+	var money := game.money
+	var report := game.advance_week()
+	check(work_entry(report)["action"] == Routine.WORK and work_entry(report)["money"] == 10,
+		"the report tells the work and its money (got %s)" % [work_entry(report)])
+	check(game.money == money + 10 - 5, "+10 of the work, −5 of the normal meal (got %d)" % (game.money - money))
+	check(dragon.stats == stats and work_entry(report)["gains"] == [0, 0, 0, 0, 0, 0], "the work gives no stat")
+	check([dragon.fatigue, dragon.tension, dragon.hunger] == [46, 17, -1],
+		"Fadiga 50 + 15 − 19, Tensão 20 + 5 − 8, Fome 0 + 5 − 11 + 5 (got %s)" % [[dragon.fatigue, dragon.tension, dragon.hunger]])
+	check(Game.report_error(report) == "", "the Week screen can show a report with the work")
+	return true
+
+
+func test_work_from_a_rule_decides_the_week() -> bool:
+	var game := game_with_dragon(302)
+	var dragon: Dragon = game.dragons[0]
+	var work_at_40: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "comparator": Routine.Comparator.GE, "threshold": 40, "action": Routine.WORK}]
+	check(game.set_routine(dragon.id, [GOLPE_TRAINING] as Array[int], work_at_40) == "", "a rule accepts the work")
+	dragon.tension = 40
+	var money := game.money
+	check(actions_of(game.advance_week()) == [Routine.WORK], "the true rule makes the dragon work")
+	check(game.money == money + 5, "the work by rule also pays 10")
+	return true
+
+
+func test_motivation_minus_100_refuses_the_work() -> bool:
+	var game := game_with_dragon(303)
+	var dragon: Dragon = game.dragons[0]
+	game.set_routine(dragon.id, [Routine.WORK] as Array[int], [])
+	dragon.motivation = -100
+	var money := game.money
+	var report := game.advance_week()
+	check(report["refusals"] == [dragon.id] and actions_of(report) == [Routine.REST], "the dragon refuses and rests")
+	check(game.money == money - 5, "no money of the work: only the meal is paid")
+	return true
+
+
+func test_saved_routine_and_template_accept_the_work() -> bool:
+	var game := game_with_dragon(304)
+	var dragon: Dragon = game.dragons[0]
+	var steps: Array[int] = [Routine.WORK, Routine.REST]
+	var work_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 10, "action": Routine.WORK}]
+	check(game.set_routine(dragon.id, steps, work_rule) == "", "the routine with work is valid")
+	check(game.save_template(dragon.id, "Trabalho") == "", "a template keeps the work")
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with the work opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.dragons[0].routine.steps == steps and loaded.templates[0]["rules"] == work_rule,
+		"the loaded routine and template keep the work")
 	return true

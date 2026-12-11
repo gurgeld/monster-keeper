@@ -43,6 +43,8 @@ extends Resource
 ## Limits of a routine (vault/llm/Treino semanal.md, Semana e rotina).
 @export var routine_max_steps: int = 8
 @export var routine_max_rules: int = 3
+## The money of 1 week of work (vault/llm/Treino semanal.md, Trabalho).
+@export var work_money: int = 10
 ## A new rule of the routine editor: "Fadiga new_rule_fatigue ou mais: descansar".
 @export var new_rule_fatigue: int = 80
 
@@ -54,6 +56,8 @@ extends Resource
 ## Provisional prices (spec #65): cast a word on an egg, and study a word with no egg.
 @export var enchantment_cast_price: int = 200
 @export var enchantment_study_price: int = 100
+## The gasto administrativo, charged in the first week of each month (vault/llm/Economia.md).
+@export var admin_fee: int = 25
 
 @export_group("Age")
 ## The dragon dies in this week of life, after its action (vault/llm/Vida do dragão.md).

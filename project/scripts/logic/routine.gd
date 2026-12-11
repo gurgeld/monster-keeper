@@ -3,8 +3,9 @@
 class_name Routine
 extends RefCounted
 
-## An action is a TrainingRules.Training, or REST.
+## An action is a TrainingRules.Training, REST or WORK. WORK is −5: Game uses −2 to −4.
 const REST := -1
+const WORK := -5
 enum Attribute { FATIGUE, TENSION }
 ## How a rule compares the attribute with its value.
 enum Comparator { LE, LT, EQ, GE, GT }
@@ -78,7 +79,7 @@ static func error(new_steps: Array[int], new_rules: Array[Dictionary], max_steps
 	if new_rules.size() > max_rules:
 		return "A rotina pode ter no máximo %d regras." % max_rules
 	if not new_steps.all(_is_action):
-		return "Um passo da lista não é um treino nem um descanso."
+		return "Um passo da lista não é um treino, um descanso nem um trabalho."
 	for rule in new_rules:
 		if not (rule.get("attribute") is int and rule["attribute"] in Attribute.values()):
 			return "Uma regra precisa ler a Fadiga ou a Tensão."
@@ -87,12 +88,12 @@ static func error(new_steps: Array[int], new_rules: Array[Dictionary], max_steps
 		if not (rule.get("threshold") is int and rule["threshold"] >= 0 and rule["threshold"] <= MAX_THRESHOLD):
 			return "O valor de uma regra precisa ir de 0 a %d." % MAX_THRESHOLD
 		if not _is_action(rule.get("action")):
-			return "A ação de uma regra não é um treino nem um descanso."
+			return "A ação de uma regra não é um treino, um descanso nem um trabalho."
 	return ""
 
 
 static func _is_action(action: Variant) -> bool:
-	return action is int and (action == REST or (action >= 0 and action < TrainingRules.Training.size()))
+	return action is int and (action == REST or action == WORK or (action >= 0 and action < TrainingRules.Training.size()))
 
 
 func to_dict() -> Dictionary:

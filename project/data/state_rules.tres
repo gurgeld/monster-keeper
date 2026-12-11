@@ -4,9 +4,9 @@
 
 [resource]
 script = ExtResource("1")
-action_fatigue = Array[int]([0, 26, 30])
-action_tension = Array[int]([0, 10, 12])
-action_hunger = Array[int]([0, 5, 7])
+action_fatigue = Array[int]([0, 26, 30, 15])
+action_tension = Array[int]([0, 10, 12, 5])
+action_hunger = Array[int]([0, 5, 7, 5])
 fatigue_decay = 19
 tension_decay = 8
 hunger_rise = 5
