@@ -210,6 +210,7 @@ func _initialize() -> void:
 		"test_work_from_a_rule_decides_the_week",
 		"test_motivation_minus_100_refuses_the_work",
 		"test_saved_routine_and_template_accept_the_work",
+		"test_screens_show_the_version_of_the_project_settings",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -4141,4 +4142,10 @@ func test_saved_routine_and_template_accept_the_work() -> bool:
 	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
 	check(loaded.dragons[0].routine.steps == steps and loaded.templates[0]["rules"] == work_rule,
 		"the loaded routine and template keep the work")
+	return true
+
+
+func test_screens_show_the_version_of_the_project_settings() -> bool:
+	var main := load("res://scenes/main.gd")
+	check(main.version_text() == "v0.4", "the version text is v + application/config/version")
 	return true
