@@ -54,7 +54,7 @@ var imperial_entry := {}
 ## The marks for the next Amistoso: {"dragon": ID, "bet": money paid, "rival": Rival ID}. "rival" comes
 ## at the start of the week of the Amistoso. They run when that week passes (vault/llm/Amistoso.md).
 var friendlies: Array[Dictionary] = []
-## Saved routines: {"name", "steps", "rules"} each. A template is a copy: it is not linked to
+## Saved routines: {"name", "steps", "rules", "meal_rules", "default_meal"} each. A template is a copy: it is not linked to
 ## any dragon (vault/llm/Treino semanal.md, Rotina salva). No limit.
 var templates: Array[Dictionary] = []
 ## The prestige of the player, 0 to rules.max_prestige (vault/llm/Prestígio.md).
@@ -148,7 +148,7 @@ func advance_week() -> Dictionary:
 	# 7. Incubation:
 	report["births"] = _advance_incubations()
 	# 8. World: the meal and the account of the week (with the natural decay, 1 time), then the death by hunger.
-	report["meal_falls"] = _feed_dragons(report["actions"], motivation_changes)
+	report["meal_falls"] = _feed_dragons(report["actions"], motivation_changes, states)
 	report["admin_fee"] = _charge_admin_fee(week_of_year)
 	report["deaths"].append_array(_starve())
 	report["limits"] = _limits_reached(start)
@@ -500,7 +500,21 @@ func set_routine(dragon_id: int, steps: Array[int], routine_rules: Array[Diction
 	return ""
 
 
-## Saves the list and the rules of a dragon as a new template. Returns "" on success, or the
+## Replaces the meal rules and the "senão" of the routine of a dragon (each rule is {"comparator":
+## Routine.Comparator, "threshold": int, "meal": Dragon.Meal}). Returns "" on success, or the reason for the refusal.
+func set_meal_routine(dragon_id: int, meal_rules: Array[Dictionary], default_meal: int) -> String:
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	var error := Routine.meal_error(meal_rules, default_meal, rules.routine_max_meal_rules)
+	if error != "":
+		return error
+	dragon.routine.meal_rules = meal_rules.duplicate(true)
+	dragon.routine.default_meal = default_meal
+	return ""
+
+
+## Saves the list, the rules, the meal rules and the "senão" of a dragon as a new template. Returns "" on success, or the
 ## reason for the refusal.
 func save_template(dragon_id: int, template_name: String) -> String:
 	var dragon := dragon_of(dragon_id)
@@ -509,11 +523,12 @@ func save_template(dragon_id: int, template_name: String) -> String:
 	if template_name.strip_edges() == "":
 		return "O nome não pode ficar vazio."
 	templates.append({"name": template_name.strip_edges(), "steps": dragon.routine.steps.duplicate(),
-		"rules": dragon.routine.rules.duplicate(true)})
+		"rules": dragon.routine.rules.duplicate(true), "meal_rules": dragon.routine.meal_rules.duplicate(true),
+		"default_meal": dragon.routine.default_meal})
 	return ""
 
 
-## Copies the list and the rules of a template to a dragon. The list always starts again at step 1.
+## Copies the list, the rules, the meal rules and the "senão" of a template to a dragon. The list always starts again at step 1.
 ## Returns "" on success, or the reason for the refusal.
 func apply_template(index: int, dragon_id: int) -> String:
 	if index < 0 or index >= templates.size():
@@ -523,6 +538,8 @@ func apply_template(index: int, dragon_id: int) -> String:
 		return "Este dragão não está no rancho."
 	dragon.routine.steps = templates[index]["steps"].duplicate()
 	dragon.routine.rules = templates[index]["rules"].duplicate(true)
+	dragon.routine.meal_rules = templates[index]["meal_rules"].duplicate(true)
+	dragon.routine.default_meal = templates[index]["default_meal"]
 	dragon.routine.next_step = 0
 	return ""
 
@@ -542,18 +559,6 @@ func delete_template(index: int) -> String:
 	if index < 0 or index >= templates.size():
 		return "Este modelo não existe."
 	templates.remove_at(index)
-	return ""
-
-
-## Changes the meal of a dragon (a Dragon.Meal). It costs no action. Returns "" on success, or the
-## reason for the refusal.
-func set_meal(dragon_id: int, meal: int) -> String:
-	var dragon := dragon_of(dragon_id)
-	if dragon == null:
-		return "Este dragão não está no rancho."
-	if not meal in Dragon.Meal.values():
-		return "Esta refeição não existe."
-	dragon.meal = meal as Dragon.Meal
 	return ""
 
 
@@ -1109,20 +1114,22 @@ func _refuse_actions() -> Array[int]:
 
 ## Each dragon that had an action this week pays its meal, in the order of the actions, and then
 ## its state attributes follow the account of the week (vault/llm/Atributos de estado.md).
-## Provisional rule (spec #65): a meal the money cannot pay falls to pobre, which pays what it can;
+## The routine chooses the meal with the Fome after the match (states, by dragon ID, as in _run_actions).
+## Provisional rule (spec #65): a meal the money cannot pay falls to pobre in this week, which pays what it can;
 ## the money never goes below 0. motivation_changes has the change of the matches of the week by dragon
 ## ID; a dragon with a key fought a match, and its account has the effect of the match. Returns the IDs of the dragons whose meal was not paid.
-func _feed_dragons(actions: Array, motivation_changes: Dictionary) -> Array[int]:
+func _feed_dragons(actions: Array, motivation_changes: Dictionary, states: Dictionary) -> Array[int]:
 	var state_rules := rules.state_rules
 	var falls: Array[int] = []
 	for entry: Dictionary in actions:
 		var dragon := dragon_of(entry["dragon"])
 		if dragon == null:
 			continue
-		var cost := state_rules.meal_costs[dragon.meal]
+		var meal := dragon.routine.meal_for(states[dragon.id][StateRules.HUNGER])
+		var cost := state_rules.meal_costs[meal]
 		if money < cost:
 			falls.append(dragon.id)
-			dragon.meal = Dragon.Meal.POOR
+			meal = Dragon.Meal.POOR
 			cost = mini(state_rules.meal_costs[Dragon.Meal.POOR], money)
 		money -= cost
 		var action := StateRules.Action.NONE
@@ -1131,7 +1138,7 @@ func _feed_dragons(actions: Array, motivation_changes: Dictionary) -> Array[int]
 		elif entry["action"] >= 0:
 			action = StateRules.Action.TRAINING
 		var state := state_rules.week_state([dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger],
-			action, dragon.meal, motivation_changes.get(dragon.id, 0), motivation_changes.has(dragon.id))
+			action, meal, motivation_changes.get(dragon.id, 0), motivation_changes.has(dragon.id))
 		dragon.fatigue = state[StateRules.FATIGUE]
 		dragon.tension = state[StateRules.TENSION]
 		dragon.motivation = state[StateRules.MOTIVATION]
@@ -1400,8 +1407,7 @@ static func _is_egg(egg: Variant) -> bool:
 
 static func _is_dragon(dragon: Variant) -> bool:
 	if not (_has_whole_numbers(dragon, ["id", "sex", "age", "wins", "fatigue", "tension",
-			"motivation", "hunger", "meal"]) and dragon.get("name") is String
-			and int(dragon["meal"]) in Dragon.Meal.values()
+			"motivation", "hunger"]) and dragon.get("name") is String
 			and Genome.is_valid_text(dragon.get("genome")) and _is_list_of(dragon.get("placements"), Dragon.is_placement)):
 		return false
 	if not _is_list_of(dragon.get("encounters"), func(encounter: Variant) -> bool:
@@ -1417,9 +1423,11 @@ static func _is_dragon(dragon: Variant) -> bool:
 	return routine is Dictionary and _is_routine_lists(routine) and _is_whole_number(routine.get("next_step"))
 
 
-## A routine or a template has a list with at least 1 step, and rules.
+## A routine or a template has a list with at least 1 step, rules, meal rules and a "senão".
 static func _is_routine_lists(routine: Dictionary) -> bool:
-	return routine.get("steps") is Array and not routine["steps"].is_empty() and routine.get("rules") is Array
+	return routine.get("steps") is Array and not routine["steps"].is_empty() and routine.get("rules") is Array \
+		and routine.get("meal_rules") is Array and _is_whole_number(routine.get("default_meal")) \
+		and int(routine["default_meal"]) in Dragon.Meal.values()
 
 
 ## Returns "" if the Week screen can show this report, or the reason it cannot. {} is a valid
@@ -1524,8 +1532,10 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 		if friendly.has("walkover"):
 			game.friendlies[-1]["walkover"] = friendly["walkover"]
 	for template: Dictionary in data["templates"]:
-		var routine := Routine.from_dict({"steps": template["steps"], "rules": template["rules"], "next_step": 0})
-		game.templates.append({"name": template["name"], "steps": routine.steps, "rules": routine.rules})
+		var routine := Routine.from_dict({"steps": template["steps"], "rules": template["rules"], "next_step": 0,
+			"meal_rules": template["meal_rules"], "default_meal": template["default_meal"]})
+		game.templates.append({"name": template["name"], "steps": routine.steps, "rules": routine.rules,
+			"meal_rules": routine.meal_rules, "default_meal": routine.default_meal})
 	game.prestige = int(data.get("prestige", 0))
 	game.starting_egg_chosen = data.get("starting_egg_chosen", true)
 	if data.has("championship"):
