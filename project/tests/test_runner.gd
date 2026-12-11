@@ -72,12 +72,14 @@ func _initialize() -> void:
 		"test_training_week_follows_the_account",
 		"test_rest_has_only_the_natural_decay",
 		"test_routine_rule_on_fatigue_decides_the_week",
+		"test_routine_rule_comparators_at_the_limit",
 		"test_routine_list_starts_again_only_when_the_list_changes",
 		"test_invalid_routine_is_refused",
 		"test_routine_template_copies_list_and_rules_and_starts_at_step_1",
 		"test_routine_template_and_dragons_do_not_change_each_other",
 		"test_routine_templates_are_renamed_and_deleted_with_no_limit",
 		"test_save_keeps_the_routine_templates",
+		"test_version_3_routine_rules_migrate_to_at_least",
 		"test_new_routine_rule_is_rest_with_fatigue_80",
 		"test_meal_changes_the_hunger_every_week",
 		"test_meal_costs_money_every_week",
@@ -1586,7 +1588,7 @@ func test_rest_has_only_the_natural_decay() -> bool:
 func test_new_routine_rule_is_rest_with_fatigue_80() -> bool:
 	var rules := load(RULES_PATH) as GameRules
 	var rule := rules.new_routine_rule()
-	check(rule == {"attribute": Routine.Attribute.FATIGUE, "threshold": 80, "action": Routine.REST},
+	check(rule == {"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 80, "action": Routine.REST},
 		"a new rule is \"Fadiga 80 ou mais: descansar\" (got %s)" % rule)
 	check(Routine.error([Routine.REST] as Array[int], [rule] as Array[Dictionary], 8, 3) == "", "the new rule is valid")
 	rule["threshold"] = 50
@@ -1601,7 +1603,7 @@ func actions_of(report: Dictionary) -> Array:
 func test_routine_rule_on_fatigue_decides_the_week() -> bool:
 	var game := game_with_dragon(85)
 	var dragon: Dragon = game.dragons[0]
-	var rest_at_45: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 45, "action": Routine.REST}]
+	var rest_at_45: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 45, "action": Routine.REST}]
 	game.set_routine(dragon.id, [GOLPE_TRAINING, TrainingRules.Training.FOGO], rest_at_45)
 	dragon.fatigue = 31
 	var seen: Array = []
@@ -1611,10 +1613,31 @@ func test_routine_rule_on_fatigue_decides_the_week() -> bool:
 	# Fadiga at the start: 31, 38, 45 (rule), 26, 33, 40.
 	check(seen == [GOLPE_TRAINING, fogo, Routine.REST, GOLPE_TRAINING, fogo, GOLPE_TRAINING],
 		"a true rule decides the week and the list does not move (got %s)" % [seen])
-	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 10, "action": fogo}]
+	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "comparator": Routine.Comparator.GE, "threshold": 10, "action": fogo}]
 	game.set_routine(dragon.id, [Routine.REST], tension_rule)
 	dragon.tension = 10
 	check(actions_of(game.advance_week()) == [fogo], "a rule can read the Tensão")
+	return true
+
+
+func test_routine_rule_comparators_at_the_limit() -> bool:
+	var routine := Routine.new()
+	routine.steps = [GOLPE_TRAINING] as Array[int]
+	var fogo := TrainingRules.Training.FOGO
+	# Expected rule result for the value N - 1, N and N + 1, with N = 50.
+	var expected := {
+		Routine.Comparator.LE: [true, true, false],
+		Routine.Comparator.LT: [true, false, false],
+		Routine.Comparator.EQ: [false, true, false],
+		Routine.Comparator.GE: [false, true, true],
+		Routine.Comparator.GT: [false, false, true],
+	}
+	for comparator: int in expected:
+		routine.rules = [{"attribute": Routine.Attribute.TENSION, "comparator": comparator, "threshold": 50,
+			"action": fogo}] as Array[Dictionary]
+		var got: Array = [49, 50, 51].map(func(tension: int) -> bool: return routine.action_for(0, tension) == fogo)
+		check(got == expected[comparator], "comparator %s at 49, 50, 51 (got %s)" % [
+			Routine.COMPARATOR_TEXTS[comparator], got])
 	return true
 
 
@@ -1625,7 +1648,7 @@ func test_routine_list_starts_again_only_when_the_list_changes() -> bool:
 	var steps: Array[int] = [GOLPE_TRAINING, mordida, Routine.REST]
 	game.set_routine(dragon.id, steps, [])
 	game.advance_week()
-	var new_rules: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 100, "action": Routine.REST}]
+	var new_rules: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 100, "action": Routine.REST}]
 	game.set_routine(dragon.id, steps, new_rules)
 	check(actions_of(game.advance_week()) == [mordida], "new rules alone keep the step of the list")
 	game.set_routine(dragon.id, [GOLPE_TRAINING, mordida], new_rules)
@@ -1640,7 +1663,7 @@ func test_routine_template_copies_list_and_rules_and_starts_at_step_1() -> bool:
 	var target: Dragon = game.dragons[0]
 	var mordida := TrainingRules.Training.MORDIDA
 	var steps: Array[int] = [GOLPE_TRAINING, mordida, Routine.REST]
-	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 70, "action": Routine.REST}]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 70, "action": Routine.REST}]
 	game.set_routine(source.id, steps, fatigue_rule)
 	check(game.save_template(source.id, "  Golpe e Mordida ") == "", "the player saves the routine of a dragon as a template")
 	check(game.templates.size() == 1 and game.templates[0]["name"] == "Golpe e Mordida", "the template has the name")
@@ -1670,10 +1693,10 @@ func test_routine_template_and_dragons_do_not_change_each_other() -> bool:
 	var source: Dragon = hatch_first_egg(game)
 	var target: Dragon = game.dragons[0]
 	var steps: Array[int] = [GOLPE_TRAINING, Routine.REST]
-	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 70, "action": Routine.REST}]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 70, "action": Routine.REST}]
 	game.set_routine(source.id, steps, fatigue_rule)
 	game.save_template(source.id, "Base")
-	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 50, "action": Routine.REST}]
+	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "comparator": Routine.Comparator.GE, "threshold": 50, "action": Routine.REST}]
 	game.set_routine(source.id, [Routine.REST], tension_rule)
 	source.routine.rules[0]["threshold"] = 10
 	check(game.templates[0]["steps"] == [GOLPE_TRAINING, Routine.REST] and game.templates[0]["rules"] == fatigue_rule,
@@ -1707,7 +1730,7 @@ func test_save_keeps_the_routine_templates() -> bool:
 	var game := game_with_dragon(91)
 	var dragon: Dragon = game.dragons[0]
 	var steps: Array[int] = [GOLPE_TRAINING, Routine.REST]
-	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 70, "action": Routine.REST}]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.LT, "threshold": 70, "action": Routine.REST}]
 	game.set_routine(dragon.id, steps, fatigue_rule)
 	game.save_template(dragon.id, "Golpe")
 	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
@@ -1732,21 +1755,45 @@ func test_save_keeps_the_routine_templates() -> bool:
 	return true
 
 
+func test_version_3_routine_rules_migrate_to_at_least() -> bool:
+	var game := game_with_dragon(92)
+	var dragon: Dragon = game.dragons[0]
+	var rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "comparator": Routine.Comparator.GE,
+		"threshold": 60, "action": Routine.REST}]
+	game.set_routine(dragon.id, [GOLPE_TRAINING] as Array[int], rule)
+	game.save_template(dragon.id, "Tensão")
+	var data: Dictionary = JSON.parse_string(JSON.stringify(SaveFormat.make(game, {})))
+	data["save_version"] = 3
+	data["game"]["dragons"][0]["routine"]["rules"][0].erase("comparator")
+	data["game"]["templates"][0]["rules"][0].erase("comparator")
+	var parsed := SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a version 3 save with old rules opens (got %s)" % parsed["error"])
+	if parsed["status"] != SaveFormat.Status.OK:
+		return true
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.dragons[0].routine.rules == rule, "an old rule of a dragon becomes >= (got %s)" % [loaded.dragons[0].routine.rules])
+	check(loaded.templates[0]["rules"] == rule, "an old rule of a template becomes >= (got %s)" % [loaded.templates[0]["rules"]])
+	return true
+
+
 func test_invalid_routine_is_refused() -> bool:
 	var game := game_with_dragon(87)
 	var dragon: Dragon = game.dragons[0]
 	var none: Array[Dictionary] = []
 	var nine: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
 	var eight: Array[int] = [0, 1, 2, 3, 4, 5, 6, Routine.REST]
-	var rule := {"attribute": Routine.Attribute.FATIGUE, "threshold": 50, "action": Routine.REST}
+	var rule := {"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 50, "action": Routine.REST}
 	var four_rules: Array[Dictionary] = [rule, rule, rule, rule]
 	var three_rules: Array[Dictionary] = [rule, rule, rule]
-	var motivation_rule: Array[Dictionary] = [{"attribute": 2, "threshold": 50, "action": Routine.REST}]
-	var high_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 101, "action": Routine.REST}]
+	var motivation_rule: Array[Dictionary] = [{"attribute": 2, "comparator": Routine.Comparator.GE, "threshold": 50, "action": Routine.REST}]
+	var high_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "comparator": Routine.Comparator.GE, "threshold": 101, "action": Routine.REST}]
+	var unknown_comparator: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "comparator": 5, "threshold": 50, "action": Routine.REST}]
+	var no_comparator: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 50, "action": Routine.REST}]
 	var empty: Array[int] = []
 	var bad_step: Array[int] = [7]
 	check(game.set_routine(dragon.id, eight, three_rules) == "", "8 steps (the 7 trainings and rest) and 3 rules are valid")
-	for label: String in ["empty list", "9 steps", "4 rules", "rule on another attribute", "N above 100", "unknown training"]:
+	for label: String in ["empty list", "9 steps", "4 rules", "rule on another attribute", "N above 100", "unknown training",
+			"unknown comparator", "rule with no comparator"]:
 		var result: String = {
 			"empty list": func() -> String: return game.set_routine(dragon.id, empty, none),
 			"9 steps": func() -> String: return game.set_routine(dragon.id, nine, none),
@@ -1754,6 +1801,8 @@ func test_invalid_routine_is_refused() -> bool:
 			"rule on another attribute": func() -> String: return game.set_routine(dragon.id, eight, motivation_rule),
 			"N above 100": func() -> String: return game.set_routine(dragon.id, eight, high_rule),
 			"unknown training": func() -> String: return game.set_routine(dragon.id, bad_step, none),
+			"unknown comparator": func() -> String: return game.set_routine(dragon.id, eight, unknown_comparator),
+			"rule with no comparator": func() -> String: return game.set_routine(dragon.id, eight, no_comparator),
 		}[label].call()
 		check(result != "", "invalid routine is refused: %s" % label)
 	check(dragon.routine.steps == eight and dragon.routine.rules.size() == 3, "a refused routine changes nothing")
@@ -1857,10 +1906,10 @@ func test_pending_routine_items() -> bool:
 	items = pending_with(game, "Rotina")
 	check(items.size() == 1 and items[0]["text"].contains("Fadiga 80") and items[0]["dragon"] == dragon.id,
 		"Fadiga 80 with no rule on the Fadiga is a pending item")
-	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 50, "action": Routine.REST}]
+	var tension_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "comparator": Routine.Comparator.GE, "threshold": 50, "action": Routine.REST}]
 	game.set_routine(dragon.id, [GOLPE_TRAINING], tension_rule)
 	check(pending_with(game, "Rotina").size() == 1, "a rule on the Tensão does not remove it")
-	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 90, "action": Routine.REST}]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 90, "action": Routine.REST}]
 	game.set_routine(dragon.id, [GOLPE_TRAINING], fatigue_rule)
 	check(pending_with(game, "Rotina").is_empty(), "a rule on the Fadiga removes it")
 	return true
@@ -1870,7 +1919,7 @@ func test_state_attributes_meal_encounters_and_routine_survive_the_save() -> boo
 	var game := game_with_dragon(93)
 	var dragon: Dragon = game.dragons[0]
 	var steps: Array[int] = [GOLPE_TRAINING, Routine.REST, Routine.REST]
-	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 70, "action": Routine.REST}]
+	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 70, "action": Routine.REST}]
 	game.set_routine(dragon.id, steps, fatigue_rule)
 	game.set_meal(dragon.id, Dragon.Meal.RICH)
 	dragon.motivation = -18
@@ -2837,7 +2886,7 @@ func test_save_keeps_the_rivals_divisions_and_results() -> bool:
 	var broken: Dictionary = parsed["data"]["game"].duplicate(true)
 	broken["championship"]["results"][0]["a"] = 999999
 	check(Game.dict_error(broken) != "", "a result of an unknown Rival is detected")
-	check(SaveFormat.CURRENT_VERSION == 3, "the Campeonato changes the save version")
+	check(SaveFormat.CURRENT_VERSION >= 3, "the Campeonato changes the save version")
 	var old := SaveFormat.parse(JSON.stringify({"save_version": 2, "game": {}, "report": {}}))
 	check(old["status"] == SaveFormat.Status.CANNOT_MIGRATE, "a save of version 2 does not open")
 	return true
@@ -3275,7 +3324,7 @@ func test_save_from_before_the_changes_of_december_cannot_migrate() -> bool:
 	var data := SaveFormat.make(game_with_dragon(334), {})
 	data["save_version"] = 2
 	var result := SaveFormat.parse(JSON.stringify(data))
-	check(SaveFormat.CURRENT_VERSION == 3, "the changes of December bump the save version")
+	check(SaveFormat.CURRENT_VERSION >= 3, "the changes of December bump the save version")
 	check(result["status"] == SaveFormat.Status.CANNOT_MIGRATE and result["error"].contains("dezembro"),
 		"a version 2 save cannot migrate: the game starts a new game")
 	return true

@@ -134,7 +134,7 @@ func dragon_sale_price(power: float, vitality: float) -> int:
 
 ## The rule the routine editor adds with "+ Regra" (a new Dictionary each call).
 func new_routine_rule() -> Dictionary:
-	return {"attribute": Routine.Attribute.FATIGUE, "threshold": new_rule_fatigue, "action": Routine.REST}
+	return {"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": new_rule_fatigue, "action": Routine.REST}
 
 
 ## Phase index for a week of life: 0 Filhote, 1 Auge, 2 Velhice.
