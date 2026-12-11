@@ -6,7 +6,7 @@ extends RefCounted
 ## The action of a dragon with a marked conception: no gain and no change of Fadiga or Tensão
 ## (vault/llm/Procriação.md). The other actions are Routine actions.
 const CONCEPTION := -2
-## The action of a dragon with a match of the Campeonato this week (Routine.REST and TrainingRules.Training
+## The action of a dragon with a match of the Campeonato or of the Torneio Imperial this week (Routine.REST and TrainingRules.Training
 ## are the others).
 const TOURNAMENT := -3
 ## The action of a dragon with an Amistoso this week (vault/llm/Amistoso.md).
@@ -47,6 +47,10 @@ var memorial: Array[Dictionary] = []
 var championship: Championship
 ## The Torneio Imperial of this year, or of the next year after the end of the season (week 39).
 var imperial: Imperial
+## The player in the Torneio Imperial: {"year", "dragon": ID}, or {} when the player is not in it.
+## "dragon" is 0 after the death of the dragon, until the player chooses a substitute. It starts at the
+## qualification (week 39) and ends after the last match of the player (vault/llm/Torneio Imperial.md).
+var imperial_entry := {}
 ## The Amistosos of the week to play: {"dragon": ID, "rival": Rival ID, "bet": money paid}. The
 ## opponent is fixed at the confirmation. They run when the week passes (vault/llm/Amistoso.md).
 var friendlies: Array[Dictionary] = []
@@ -91,7 +95,8 @@ func new_entity_id() -> int:
 ## {"week", "actions": [{"dragon", "action", "gains"}], "limits": [{"dragon", "attribute", "value"}],
 ## "births", "phase_changes", "last_weeks", "deaths", "meal_falls", "refusals" (each a list of dragon IDs),
 ## "hunger_limits": [{"dragon", "value"}], "ranch_eggs" (egg IDs), "championship_matches" (see
-## _play_championship_week), "championship_end" (see _end_championship_season), "shop_refreshed", "free_egg"}.
+## _play_championship_week), "championship_end" (see _end_championship_season), "imperial_matches" (see _play_imperial_week),
+## "imperial_end" (see _end_imperial_participation), "shop_refreshed", "free_egg"}.
 ## "limits" has each Fadiga or Tensão (a Routine.Attribute) that got to its alert value this week.
 func advance_week() -> Dictionary:
 	var report := {"week": week}
@@ -120,6 +125,8 @@ func advance_week() -> Dictionary:
 	var week_of_year: int = Calendar.date(week)["week_of_year"]
 	var motivation_changes := {}
 	report["championship_matches"] = _play_championship_week(week_of_year, report["refusals"], motivation_changes)
+	report["imperial_matches"] = _play_imperial_week(week_of_year, report["refusals"], motivation_changes)
+	report["imperial_end"] = _end_imperial_participation()
 	report["championship_end"] = []
 	if week_of_year == rules.championship_rules.last_match_week():
 		report["championship_end"] = _end_championship_season()
@@ -137,7 +144,7 @@ func advance_week() -> Dictionary:
 	report["hunger_limits"] = _hunger_limits_reached(start)
 	week += 1
 	if Calendar.date(week)["week_of_year"] == 1:
-		championship.start_season(Calendar.date(week)["year"])
+		championship.start_season(Calendar.date(week)["year"], imperial.rival_ids())
 	if week_of_year == rules.championship_rules.entry_last_week:
 		championship.close_entries(championship_entry.get("season", -1) == championship.year)
 	report["shop_refreshed"] = week >= shop_refresh_week
@@ -327,6 +334,8 @@ func sell_dragon(dragon_id: int) -> String:
 		return "Você não pode vender o último dragão quando não tem ovo."
 	if championship_entry.get("dragon", 0) == dragon_id:
 		return "%s está inscrito no Campeonato: troque o dragão na janela de inscrição ou espere o fim da temporada." % dragon.name
+	if imperial_entry.get("dragon", 0) == dragon_id:
+		return "%s está classificado para o Torneio Imperial: ele não pode ser vendido até o fim da participação." % dragon.name
 	money += dragon_sale_price(dragon)
 	# The mark ends, and the egg of a pregnant mother is lost (vault/llm/Procriação.md).
 	conceptions.erase(conception_of(dragon_id))
@@ -600,7 +609,10 @@ func championship_match() -> Dictionary:
 ## cannot have another one (vault/llm/Campeonato.md, A semana de partida).
 func competes_this_week(dragon_id: int) -> bool:
 	var dragon := _championship_dragon()
-	return dragon != null and dragon.id == dragon_id and not championship_match().is_empty()
+	if dragon != null and dragon.id == dragon_id and not championship_match().is_empty():
+		return true
+	dragon = _imperial_dragon()
+	return dragon != null and dragon.id == dragon_id and not imperial_match().is_empty()
 
 
 ## The matches of the Campeonato in this week. The entered dragon fights with the state attributes of
@@ -640,6 +652,7 @@ func _play_championship_week(week_of_year: int, refusals: Array, motivation_chan
 ## "prize", "egg" (ID or 0), "dragon" (0 = none)}], or [] when the player was not in the season.
 func _end_championship_season() -> Array[Dictionary]:
 	var dragon := _championship_dragon()
+	_qualify_for_imperial(dragon)
 	var place := championship.end_season()
 	if championship_entry.get("season", -1) == championship.year:
 		championship_entry = {}
@@ -662,6 +675,113 @@ func _end_championship_season() -> Array[Dictionary]:
 			"division": place["division"], "place": place["place"]})
 	return [{"year": championship.year, "division": place["division"], "place": place["place"], "prize": prize,
 		"egg": egg_id, "dragon": dragon.id if dragon != null else 0}]
+
+
+## After the matches of week 39, before the end of the season: the Imperial of the next year. A player
+## in the 2 first of A goes to it with the entered dragon (0 when it died with no substitute).
+func _qualify_for_imperial(dragon: Dragon) -> void:
+	imperial = Imperial.of_season(championship)
+	if imperial.is_complete() and imperial.qualified.any(func(ids: Array) -> bool: return ids.has(Championship.PLAYER)):
+		imperial_entry = {"year": imperial.year, "dragon": dragon.id if dragon != null else 0}
+
+
+## The dragon of the player in the Imperial, or null (not in it, or dead with no substitute).
+func _imperial_dragon() -> Dragon:
+	return dragon_of(imperial_entry["dragon"]) if not imperial_entry.is_empty() else null
+
+
+## The match of the player in the Imperial in the week to play: {"match" (0 to 7), "opponent": Rival ID},
+## or {} with no match.
+func imperial_match() -> Dictionary:
+	var date := Calendar.date(week)
+	if imperial_entry.get("year", -1) != date["year"] or imperial.year != date["year"]:
+		return {}
+	for match: Dictionary in imperial.matches_of_week(date["week_of_year"]):
+		if match["a"] == Championship.PLAYER or match["b"] == Championship.PLAYER:
+			return {"match": match["match"], "opponent": match["b"] if match["a"] == Championship.PLAYER else match["a"]}
+	return {}
+
+
+## Chooses the dragon that plays the Imperial after the death of the qualified dragon: any living
+## dragon, with no cost. Returns "" on success, or the reason for the refusal.
+func choose_imperial_substitute(dragon_id: int) -> String:
+	if imperial_entry.get("dragon", -1) != 0:
+		return "O Torneio Imperial não precisa de um substituto."
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	# 1 action per week (vault/llm/Procriação.md).
+	if not imperial_match().is_empty():
+		if not conception_of(dragon_id).is_empty():
+			return "%s tem uma concepção marcada nesta semana, que tem partida." % dragon.name
+		if not friendly_of(dragon_id).is_empty():
+			return "%s joga um Amistoso nesta semana, que tem partida." % dragon.name
+	imperial_entry["dragon"] = dragon_id
+	return ""
+
+
+## The matches of the Imperial in this week. As in the Campeonato, the dragon of the player fights with
+## the state attributes of the start of the week; a refusal, or no dragon, is a defeat by W.O. Returns
+## the matches of the player, the one place with the result of each match of the player:
+## [{"week" (of the year), "match" (0 to 7), "dragon" (0 = none), "opponent" (Rival ID), "result" (FightRules,
+## seen from the player), "won" (a draw goes to the Vitalidade, then the seed), "walkover"}], or [].
+func _play_imperial_week(week_of_year: int, refusals: Array, motivation_changes: Dictionary) -> Array[Dictionary]:
+	if imperial.year != Calendar.date(week)["year"]:
+		return []
+	var dragon: Dragon = null
+	var player: Duelist = null
+	var vitality := 0.0
+	if not imperial_match().is_empty():
+		dragon = _imperial_dragon()
+	if dragon != null:
+		vitality = dragon.vitality()
+		if not refusals.has(dragon.id):
+			player = dragon.duelist()
+			player.stats = rules.state_rules.fight_stats(player.stats, dragon.fatigue, dragon.tension)
+	var matches: Array[Dictionary] = []
+	for bout: Dictionary in imperial.play_week(week_of_year, player, vitality):
+		if bout["a"] != Championship.PLAYER and bout["b"] != Championship.PLAYER:
+			continue
+		var opponent: int = bout["b"] if bout["a"] == Championship.PLAYER else bout["a"]
+		var result: int = bout["result"] if bout["a"] == Championship.PLAYER else -bout["result"]
+		var walkover: bool = bout.get("walkover", false)
+		if not walkover:
+			motivation_changes[dragon.id] = motivation_changes.get(dragon.id, 0) \
+				+ rules.state_rules.match_motivation(result, dragon.encounter_with(opponent))
+			dragon.record_encounter(opponent, result)
+			if result == FightRules.X_WINS:
+				dragon.wins += 1
+		matches.append({"week": week_of_year, "match": bout["match"], "dragon": dragon.id if dragon != null else 0,
+			"opponent": opponent, "result": result, "won": bout["winner"] == Championship.PLAYER, "walkover": walkover})
+	return matches
+
+
+## When the last match of the player is played: the prize, the egg of the 1st and the placement of the
+## dragon. The participation ends. Returns [{"year", "place" (0 = 1st, Imperial.QUARTERS_PLACE = out in the
+## quarters), "prize", "egg" (ID or 0), "dragon" (0 = none)}], or [].
+func _end_imperial_participation() -> Array[Dictionary]:
+	if imperial_entry.get("year", -1) != imperial.year:
+		return []
+	var place := imperial.place_of(Championship.PLAYER)
+	if place == -1:
+		return []
+	var dragon := _imperial_dragon()
+	var prizes := rules.championship_rules.imperial_prizes
+	var prize: int = prizes[place] if place < prizes.size() else 0
+	money += prize
+	var egg_id := 0
+	if place == 0:
+		egg_id = new_entity_id()
+		var egg := _roll_egg(rules.championship_rules.imperial_winner_egg_rarity,
+			event_seed(game_seed, week, egg_id, "imperial_egg"), "imperial")
+		egg.id = egg_id
+		egg.conceive()
+		eggs.append(egg)
+	if dragon != null:
+		# The Imperial has no division: 0.
+		dragon.placements.append({"competition": "imperial", "year": imperial.year, "division": 0, "place": place})
+	imperial_entry = {}
+	return [{"year": imperial.year, "place": place, "prize": prize, "egg": egg_id, "dragon": dragon.id if dragon != null else 0}]
 
 
 ## Returns "" if this pair can conceive in this week, or the reason it cannot
@@ -935,6 +1055,8 @@ func _bury(dragon: Dragon) -> void:
 		"wins": dragon.wins, "placements": dragon.placements.duplicate(true)})
 	if championship_entry.get("dragon", 0) == dragon.id:
 		championship_entry["dragon"] = 0
+	if imperial_entry.get("dragon", 0) == dragon.id:
+		imperial_entry["dragon"] = 0
 	dragons.erase(dragon)
 
 
@@ -1070,6 +1192,8 @@ func to_dict() -> Dictionary:
 		"championship_entry": championship_entry.duplicate(),
 		"friendlies": friendlies.duplicate(true),
 		"championship": championship.to_dict(),
+		"imperial": imperial.to_dict(),
+		"imperial_entry": imperial_entry.duplicate(),
 		"templates": templates.duplicate(true),
 	}
 
@@ -1109,9 +1233,16 @@ static func dict_error(data: Dictionary) -> String:
 	if not _is_list_of(data.get("templates"), func(template: Variant) -> bool:
 			return template is Dictionary and template.get("name") is String and _is_routine_lists(template)):
 		return "O campo \"templates\" não é uma lista de modelos completos."
+	var imperial_entry: Variant = data.get("imperial_entry", {})
+	if not (imperial_entry is Dictionary and (imperial_entry.is_empty() or _has_whole_numbers(imperial_entry, ["year", "dragon"]))):
+		return "A participação no Torneio Imperial está incompleta."
 	# A game dict with no "championship" (as the old saves of the migration tests) reads as an empty one.
 	if data.has("championship"):
-		return Championship.dict_error(data["championship"])
+		var error := Championship.dict_error(data["championship"])
+		if error != "":
+			return error
+	if data.has("imperial"):
+		return Imperial.dict_error(data["imperial"])
 	return ""
 
 
@@ -1190,6 +1321,13 @@ static func report_error(report: Dictionary) -> String:
 	if not _is_list_of(report.get("championship_end"), func(end: Variant) -> bool:
 			return _has_whole_numbers(end, ["year", "division", "place", "prize", "egg", "dragon"])):
 		return "O relatório não tem o fim da temporada do Campeonato."
+	if not _is_list_of(report.get("imperial_matches"), func(match: Variant) -> bool:
+			return _has_whole_numbers(match, ["week", "match", "dragon", "opponent", "result"]) \
+				and match.get("won") is bool and match.get("walkover") is bool):
+		return "O relatório não tem as partidas do Torneio Imperial."
+	if not _is_list_of(report.get("imperial_end"), func(end: Variant) -> bool:
+			return _has_whole_numbers(end, ["year", "place", "prize", "egg", "dragon"])):
+		return "O relatório não tem o fim da participação no Torneio Imperial."
 	if not _is_list_of(report.get("friendlies", []), func(result: Variant) -> bool:
 			return _has_whole_numbers(result, ["dragon", "rival", "bet", "result", "payout"]) \
 				and result.get("walkover") is bool):
@@ -1254,4 +1392,10 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 		game.templates.append({"name": template["name"], "steps": routine.steps, "rules": routine.rules})
 	if data.has("championship"):
 		game.championship = Championship.from_dict(data["championship"], game_rules, game.game_seed)
+	game.imperial = Imperial.new(game.championship)
+	if data.has("imperial"):
+		game.imperial = Imperial.from_dict(data["imperial"], game.championship)
+	var imperial_entry: Dictionary = data.get("imperial_entry", {})
+	if not imperial_entry.is_empty():
+		game.imperial_entry = {"year": int(imperial_entry["year"]), "dragon": int(imperial_entry["dragon"])}
 	return game

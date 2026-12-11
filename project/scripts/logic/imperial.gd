@@ -45,6 +45,13 @@ static func of_year_1(world: Championship) -> Imperial:
 	return imperial
 
 
+## True when every kingdom of the quarters has its 2 qualified. A world with fewer kingdoms (as some
+## tests) has no Imperial.
+func is_complete() -> bool:
+	return not championship.rules.imperial_quarters.is_empty() and championship.rules.imperial_quarters.all(
+		func(quarter: PackedInt32Array) -> bool: return quarter[0] < qualified.size() and quarter[2] < qualified.size())
+
+
 ## The 2 sides [a, b] of a match, or [] while an earlier match is not played.
 func sides(match: int) -> Array:
 	if match < QUARTERS_PLACE:
@@ -71,7 +78,7 @@ func result_of(match: int) -> Dictionary:
 ## The matches of this week of the year whose sides are known, in order: {"match", "a", "b"}.
 func matches_of_week(week_of_year: int) -> Array[Dictionary]:
 	var matches: Array[Dictionary] = []
-	if qualified.is_empty():
+	if not is_complete():
 		return matches
 	var weeks := championship.rules.imperial_weeks
 	for match in weeks.size():
@@ -126,6 +133,58 @@ func place_of(id: int) -> int:
 		if bout["match"] < QUARTERS_PLACE and not won:
 			return QUARTERS_PLACE
 	return -1
+
+
+## After the matches of the last week of a season, before its end: the 1st and the 2nd of A of each
+## kingdom go to the Imperial of the next year.
+static func of_season(world: Championship) -> Imperial:
+	var imperial := Imperial.new(world)
+	imperial.year = world.year + 1
+	for kingdom in world.tables.size():
+		imperial.qualified.append(_ints(world.standings(kingdom, 0).slice(0, 2).map(
+			func(row: Dictionary) -> int: return row["rival"])))
+	return imperial
+
+
+## The IDs of the Rivais in this Imperial.
+func rival_ids() -> Array[int]:
+	var ids: Array[int] = []
+	for pair: Array in qualified:
+		for id: int in pair:
+			if id != Championship.PLAYER:
+				ids.append(id)
+	return ids
+
+
+## A copy of the state for the save (vault/llm/Save.md). The Rivais are in the Championship.
+func to_dict() -> Dictionary:
+	return {"year": year, "qualified": qualified.duplicate(true), "results": results.duplicate(true)}
+
+
+## Returns "" if from_dict can read data, or the reason it cannot.
+static func dict_error(data: Variant) -> String:
+	if not (data is Dictionary and Game._is_whole_number(data.get("year"))
+			and Game._is_list_of(data.get("qualified"), func(ids: Variant) -> bool:
+				return Game._is_list_of(ids, Game._is_whole_number) and ids.size() == 2)):
+		return "O Torneio Imperial não tem o ano ou os classificados."
+	if not Game._is_list_of(data.get("results"), func(bout: Variant) -> bool:
+			return Game._has_whole_numbers(bout, ["match", "week", "a", "b", "result", "winner"]) \
+				and bout.get("walkover", false) is bool):
+		return "Os resultados do Torneio Imperial estão incompletos."
+	return ""
+
+
+static func from_dict(data: Dictionary, world: Championship) -> Imperial:
+	var imperial := Imperial.new(world)
+	imperial.year = int(data["year"])
+	for ids: Array in data["qualified"]:
+		imperial.qualified.append(_ints(ids.map(func(id: Variant) -> int: return int(id))))
+	for bout: Dictionary in data["results"]:
+		imperial.results.append({"match": int(bout["match"]), "week": int(bout["week"]), "a": int(bout["a"]),
+			"b": int(bout["b"]), "result": int(bout["result"]), "winner": int(bout["winner"])})
+		if bout.get("walkover", false):
+			imperial.results[-1]["walkover"] = true
+	return imperial
 
 
 static func _ints(ids: Array) -> Array[int]:

@@ -109,10 +109,13 @@ func _train(rival: Rival, weeks: int) -> void:
 			rival.stats[stat] += gains[stat]
 
 
-## Week 1 of a year: the Rivais that left go away, each Rival trains, and the seed draws the labels.
-func start_season(new_year: int) -> void:
+## Week 1 of a year: the Rivais that left go away (except the kept ones: the Rivais of the Torneio
+## Imperial), each Rival trains, and the seed draws the labels.
+func start_season(new_year: int, kept: Array[int] = []) -> void:
 	year = new_year
 	var members := {}
+	for id in kept:
+		members[id] = true
 	for kingdom: Array in divisions:
 		for ids: Array in kingdom:
 			for id: int in ids:

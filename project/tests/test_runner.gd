@@ -185,6 +185,7 @@ func _initialize() -> void:
 		"test_imperial_of_year_1_has_the_2_rivals_of_a_with_most_vitality",
 		"test_imperial_bracket_follows_the_weeks_and_the_matches_of_the_note",
 		"test_imperial_draw_goes_to_more_vitality_then_the_seed",
+		"test_championship_of_year_n_qualifies_for_the_imperial_of_year_n_plus_1",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3590,4 +3591,32 @@ func test_imperial_draw_goes_to_more_vitality_then_the_seed() -> bool:
 		winners[bout["winner"] == bout["a"]] = true
 		check(game_in_world(game_seed, all_stats(100)).imperial.qualified == game.imperial.qualified, "same seed, same world")
 	check(winners.size() == 2, "with the same Vitalidade, the seed decides: each side wins with some seed")
+	return true
+
+
+func test_championship_of_year_n_qualifies_for_the_imperial_of_year_n_plus_1() -> bool:
+	var game := game_in_world(602, all_stats(100))
+	advance_to(game, 39)
+	var championship := game.championship
+	# Every Rival of A retires at the end of this season.
+	for kingdom in 4:
+		for id: int in championship.divisions[kingdom][0]:
+			championship.rivals[id].career = championship.rivals[id].seasons + 1
+	game.advance_week()
+	var first_two := []
+	for kingdom in 4:
+		first_two.append(championship.standings(kingdom, 0).slice(0, 2).map(func(row: Dictionary) -> int: return row["rival"]))
+	check(game.imperial.year == 2, "the end of the season of year 1 makes the Imperial of year 2")
+	check(game.imperial.qualified == first_two, "the 1st and the 2nd of A of each kingdom qualify (got %s)" % [game.imperial.qualified])
+	advance_to(game, 53)
+	var kept := true
+	for ids: Array in game.imperial.qualified:
+		kept = kept and ids.all(func(id: int) -> bool:
+			return championship.rivals.has(id) and not championship.divisions.any(func(kingdom: Array) -> bool:
+				return kingdom.any(func(division: Array) -> bool: return division.has(id))))
+	check(kept, "a qualified Rival that retired stays in the world for the Imperial")
+	var report := game.advance_week()
+	check(game.imperial.results.size() == 2 and game.imperial.results.all(func(bout: Dictionary) -> bool: return bout["week"] == 1),
+		"the 2 quarters of week 1 are played when the week passes")
+	check(report["imperial_matches"].is_empty(), "the player is not in this Imperial")
 	return true
