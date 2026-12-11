@@ -6,6 +6,7 @@ const RULES_PATH := "res://data/rules.tres"
 ## Screen ID → title, in the order of the "Mais" menu.
 const SCREENS := {
 	"championship": "Campeonato",
+	"imperial": "Torneio Imperial",
 	"friendly": "Amistoso",
 	"shop": "Loja",
 	"eggs": "Ovos",
@@ -149,6 +150,10 @@ func show_week() -> void:
 			add_label("Campeonato: %s." % match_text(match))
 		for end: Dictionary in last_report["championship_end"]:
 			add_season_end_card(end)
+		for match: Dictionary in last_report.get("imperial_matches", []):
+			add_label("Torneio Imperial (%s): %s." % [IMPERIAL_MATCH_NAMES[int(match["match"])], imperial_match_text(match)])
+		for end: Dictionary in last_report.get("imperial_end", []):
+			add_imperial_end_card(end)
 		for result: Dictionary in last_report["friendlies"]:
 			add_label(friendly_result_text(result))
 		for dragon_id: Variant in last_report.get("deaths", []):
@@ -251,7 +256,7 @@ func action_name(action: int) -> String:
 	if action == Game.CONCEPTION:
 		return "Conceber"
 	if action == Game.TOURNAMENT:
-		return "Partida do Campeonato"
+		return "Partida de competição"
 	if action == Game.FRIENDLY:
 		return "Amistoso"
 	return "Descansar" if action == Routine.REST else "Treino %s" % TRAINING_NAMES[action]
@@ -466,6 +471,8 @@ func add_memorial_record(record: Dictionary, parent: Node) -> void:
 
 ## For example "Campeonato do ano 2: 1º lugar na Divisão C".
 func placement_text(placement: Dictionary) -> String:
+	if placement["competition"] == "imperial":
+		return "Torneio Imperial do ano %d: %s" % [int(placement["year"]), Game.imperial_place_text(int(placement["place"]))]
 	return "Campeonato do ano %d: %dº lugar na Divisão %s" % [int(placement["year"]), int(placement["place"]) + 1,
 		game.rules.championship_rules.division_names[int(placement["division"])]]
 
@@ -959,6 +966,8 @@ func show_screen(screen: String) -> void:
 	match screen:
 		"championship":
 			show_championship()
+		"imperial":
+			show_imperial()
 		"friendly":
 			show_friendly()
 		"shop":
@@ -1127,6 +1136,102 @@ func bout_text(bout: Dictionary) -> String:
 		FightRules.Y_WINS:
 			return "%s vence %s" % [b, a]
 	return "%s empata com %s" % [a, b]
+
+
+# --- Torneio Imperial (vault/llm/Torneio Imperial.md) ---
+
+## Index = match of the Imperial.
+const IMPERIAL_MATCH_NAMES: Array[String] = ["Quartas 1", "Quartas 2", "Quartas 3", "Quartas 4", "Semifinal 1",
+	"Semifinal 2", "Disputa do 3º", "Final"]
+
+
+## The qualified, the matches with their results, and the dragon of the player.
+func show_imperial() -> void:
+	var imperial := game.imperial
+	var rules := game.championship.rules
+	clear_content()
+	add_label(SCREENS["imperial"], 28)
+	if not imperial.is_complete():
+		add_label("Esta partida não tem o Torneio Imperial. Comece um novo jogo na tela Jogo.")
+		add_button("Voltar", show_week).grab_focus()
+		return
+	add_label("Torneio Imperial do ano %d. Mata-mata entre os 2 primeiros da Divisão A de cada reino." % imperial.year)
+	add_label("Prêmios: 1º %d e um ovo, 2º %d, 3º %d." % [rules.imperial_prizes[0], rules.imperial_prizes[1],
+		rules.imperial_prizes[2]])
+	show_refusal()
+	add_imperial_entry()
+	add_label("Classificados", 22)
+	for kingdom in imperial.qualified.size():
+		add_label("Reino do %s: 1º %s, 2º %s" % [rules.kingdom_names[kingdom], imperial_competitor_name(imperial.qualified[kingdom][0]),
+			imperial_competitor_name(imperial.qualified[kingdom][1])])
+	add_label("Chaves", 22)
+	for match in rules.imperial_weeks.size():
+		var sides := imperial.sides(match)
+		var text := "a definir"
+		if not sides.is_empty():
+			text = "%s × %s" % [imperial_competitor_name(sides[0]), imperial_competitor_name(sides[1])]
+		var result := imperial.result_of(match)
+		if not result.is_empty():
+			text += " — vence %s%s" % [imperial_competitor_name(result["winner"]),
+				" por W.O." if result.get("walkover", false) else (" no desempate" if result["result"] == FightRules.DRAW else "")]
+		add_label("Semana %d — %s: %s" % [rules.imperial_weeks[match], IMPERIAL_MATCH_NAMES[match], text])
+	add_button("Voltar", show_week).grab_focus()
+
+
+## The dragon of the player in the Imperial, and the choice of a substitute after a death.
+func add_imperial_entry() -> void:
+	var entry := game.imperial_entry
+	if entry.is_empty():
+		return
+	add_label("Sua participação", 22)
+	add_label("Dragão: %s." % (dragon_name(entry["dragon"]) if entry["dragon"] != 0 else "nenhum (escolha um substituto)"))
+	var match := game.imperial_match()
+	if not match.is_empty():
+		add_label("Partida nesta semana contra %s." % imperial_competitor_name(match["opponent"]))
+	if entry["dragon"] != 0 or game.dragons.is_empty():
+		return
+	var names: Array[String] = []
+	for dragon in game.dragons:
+		names.append("%s (Vitalidade %d)" % [dragon.name, roundi(dragon.vitality())])
+	var picker := add_options(names, 0, content)
+	add_button("Escolher substituto", func() -> void:
+		refusal = game.choose_imperial_substitute(game.dragons[picker.selected].id)
+		if refusal == "":
+			save_now()
+		show_imperial())
+
+
+## The name of a Rival with its kingdom, or the player with its dragon.
+func imperial_competitor_name(id: int) -> String:
+	if id == Championship.PLAYER:
+		var dragon_id: int = game.imperial_entry.get("dragon", 0)
+		return "Você (%s)" % dragon_name(dragon_id) if dragon_id != 0 else "Você"
+	var rival: Rival = game.championship.rivals.get(id)
+	return rival.name if rival else "Rival %d" % id
+
+
+## A match of the player in the week report. A report read from the save has floats, not ints.
+func imperial_match_text(match: Dictionary) -> String:
+	var opponent := imperial_competitor_name(int(match["opponent"]))
+	if match["walkover"]:
+		return "derrota por W.O. contra %s" % opponent
+	var dragon := dragon_name(int(match["dragon"]))
+	if int(match["result"]) == FightRules.DRAW:
+		return "%s empata com %s e %s no desempate" % [dragon, opponent, "vence" if match["won"] else "perde"]
+	return "%s vence %s" % [dragon, opponent] if match["won"] else "%s perde para %s" % [dragon, opponent]
+
+
+## The place, the prize and the egg of the player at the end of the participation.
+func add_imperial_end_card(end: Dictionary) -> void:
+	var card := PanelContainer.new()
+	content.add_child(card)
+	var box := VBoxContainer.new()
+	card.add_child(box)
+	add_label("Torneio Imperial do ano %d: %s" % [int(end["year"]), Game.imperial_place_text(int(end["place"]))], 24, box)
+	var prize := "Prêmio: %d" % int(end["prize"]) if int(end["prize"]) > 0 else "Sem prêmio."
+	if int(end["egg"]) > 0:
+		prize += " e um ovo (nos ovos guardados)"
+	add_label(prize, 16, box)
 
 
 # --- Amistoso (vault/llm/Amistoso.md) ---
