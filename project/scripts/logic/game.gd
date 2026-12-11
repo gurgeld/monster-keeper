@@ -160,7 +160,7 @@ func advance_week() -> Dictionary:
 	if report["free_egg"]:
 		_give_free_egg()
 	if is_friendly_week():
-		for friendly in friendlies:
+		for friendly: Dictionary in friendlies.duplicate():
 			_choose_friendly_opponent(friendly)
 	# 9. Report (the save comes with the save store).
 	return report
@@ -1024,9 +1024,16 @@ func cancel_friendly(dragon_id: int) -> String:
 	return ""
 
 
+## With no opponent (no Rival in the Leste), the mark ends and the bet comes back.
 func _choose_friendly_opponent(friendly: Dictionary) -> void:
-	if not friendly.has("rival"):
-		friendly["rival"] = friendly_opponent(friendly["dragon"]).id
+	if friendly.has("rival"):
+		return
+	var rival := friendly_opponent(friendly["dragon"])
+	if rival == null:
+		money += friendly["bet"]
+		friendlies.erase(friendly)
+		return
+	friendly["rival"] = rival.id
 
 
 ## The mark of this dragon for the next Amistoso, or {}.

@@ -201,6 +201,7 @@ func _initialize() -> void:
 		"test_save_keeps_the_mark_and_a_confirmed_friendly_of_version_6_stays",
 		"test_week_plan_shows_the_match_and_the_action_that_advance_week_plays",
 		"test_no_valid_friendly_week_means_no_next_friendly",
+		"test_no_opponent_in_the_week_of_the_friendly_cancels_the_mark",
 		"test_imperial_of_year_1_has_the_2_rivals_of_a_with_most_vitality",
 		"test_imperial_bracket_follows_the_weeks_and_the_matches_of_the_note",
 		"test_imperial_draw_goes_to_more_vitality_then_the_seed",
@@ -3973,6 +3974,19 @@ func test_no_valid_friendly_week_means_no_next_friendly() -> bool:
 		game.rules.friendly_weeks = weeks
 		check(game.next_friendly_week() == 0, "friendly weeks %s: no next Amistoso" % [weeks])
 		check(game.enter_friendly(game.dragons[0].id, 10) != "", "friendly weeks %s: no mark" % [weeks])
+	return true
+
+
+func test_no_opponent_in_the_week_of_the_friendly_cancels_the_mark() -> bool:
+	var marked := game_with_friendly_world(543, 500, [[["", 400]]], [])
+	var unmarked := game_with_friendly_world(543, 500, [[["", 400]]], [])
+	check(marked.enter_friendly(marked.dragons[0].id, 100) == "", "week 5 marks the Amistoso of week 9")
+	for game: Game in [marked, unmarked]:
+		advance_to(game, 8)
+		game.championship.divisions[game.championship.rules.player_kingdom] = [[], [], []]
+		game.advance_week()
+	check(marked.week == 9 and marked.friendlies.is_empty(), "with no Rival in the Leste, the mark ends")
+	check(marked.money == unmarked.money, "the bet comes back (got %d, not %d)" % [marked.money, unmarked.money])
 	return true
 
 
