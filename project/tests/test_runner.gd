@@ -200,6 +200,10 @@ func _initialize() -> void:
 		"test_save_keeps_the_prestige_and_its_change_in_the_report",
 		"test_shop_rarity_is_a_straight_line_from_prestige_0_to_1000",
 		"test_shop_refresh_uses_the_prestige_of_its_week",
+		"test_version_3_save_from_before_the_competitions_opens",
+		"test_rival_name_has_a_numbered_fallback_when_every_roll_is_taken",
+		"test_competition_week_refusals_name_any_competition",
+		"test_player_tie_break_uses_the_vitality_of_week_39",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3954,4 +3958,76 @@ func test_imperial_match_changes_the_prestige_by_80() -> bool:
 	report = game.advance_week()
 	check(report["imperial_matches"][0]["walkover"] and game.prestige == 20 and report["prestige_change"] == -80,
 		"an Imperial defeat by W.O. takes 80")
+	return true
+
+
+# --- Review fixes ---
+
+
+func test_version_3_save_from_before_the_competitions_opens() -> bool:
+	# A report and a game of the first version 3 saves: no competition lists and no entry.
+	var report := {"week": 5, "shop_refreshed": false, "free_egg": false, "births": [], "actions": [], "limits": [],
+		"diet_falls": []}
+	check(Game.report_error(report) == "", "the Week screen can show an old version 3 report (got %s)" % Game.report_error(report))
+	var data := SaveFormat.make(game_with_dragon(700), report)
+	data["game"].erase("championship_entry")
+	var parsed := SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a version 3 game with no Campeonato entry opens (got %s)" % parsed["error"])
+	if parsed["status"] == SaveFormat.Status.OK:
+		check(Game.from_dict(parsed["data"]["game"], load_rules()).championship_entry.is_empty(), "it reads as no entry")
+	return true
+
+
+func test_rival_name_has_a_numbered_fallback_when_every_roll_is_taken() -> bool:
+	var rules := load_rules().duplicate()
+	var championship_rules: ChampionshipRules = rules.championship_rules.duplicate()
+	var syllables: Array[String] = ["ka"]
+	championship_rules.name_syllables = syllables
+	championship_rules.name_syllables_min = 1
+	championship_rules.name_syllables_max = 1
+	rules.championship_rules = championship_rules
+	var names: Array[String] = []
+	for i in 2:
+		var championship := Championship.new(rules, 701)
+		names.append("%s|%s|%s" % [championship.new_rival().name, championship.new_rival().name,
+			championship.new_rival().name])
+	check(names[0] == "Ka|Ka 2|Ka 3", "with 1 possible name, the next Rivais get a number (got %s)" % names[0])
+	check(names[0] == names[1], "the fallback is the same with the same seed")
+	return true
+
+
+func test_competition_week_refusals_name_any_competition() -> bool:
+	var game := game_in_championship(702, all_stats(100))
+	var father: Dragon = game.dragons[0]
+	var mother := add_twin(game)
+	father.sex = Dragon.Sex.MALE
+	mother.sex = Dragon.Sex.FEMALE
+	game.enter_championship(father.id)
+	advance_to(game, 17)
+	check("partida de competição" in game.enter_friendly(father.id, 10), "the Amistoso refusal fits the Campeonato and the Imperial")
+	check("partida de competição" in game.breeding_block(father.id, mother.id), "the breeding refusal fits both too")
+	return true
+
+
+func test_player_tie_break_uses_the_vitality_of_week_39() -> bool:
+	# A W.O. by refusal in week 39: the Vitalidade of the entered dragon in that week.
+	var game := game_in_championship(703, all_stats(100))
+	var dragon: Dragon = game.dragons[0]
+	game.enter_championship(dragon.id)
+	advance_to(game, 39)
+	dragon.motivation = -100
+	dragon.stats.assign(all_stats(300))
+	var vitality := dragon.vitality()
+	check(game.advance_week()["championship_matches"][0]["walkover"], "the refusal is a W.O.")
+	check(is_equal_approx(game.championship.player_vitality, vitality), "a W.O. by refusal keeps the Vitalidade of week 39")
+	# No living dragon in week 39: no Vitalidade, not the one of an older match.
+	game = game_in_championship(704, all_stats(100))
+	game.enter_championship(game.dragons[0].id)
+	advance_to(game, 38)
+	game.dragons[0].age = 299
+	game.advance_week()
+	check(game.dragons.is_empty() and game.championship_entry["dragon"] == 0, "the entered dragon dies in week 38")
+	check(game.championship.player_vitality > 0.0, "the player has the Vitalidade of the match of week 38")
+	game.advance_week()
+	check(game.championship.player_vitality == 0.0, "with no dragon in week 39, the tie break has Vitalidade 0")
 	return true

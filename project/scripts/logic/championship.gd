@@ -9,6 +9,8 @@ const RIVAL_TRAININGS: Array[int] = [TrainingRules.Training.GOLPE, TrainingRules
 	TrainingRules.Training.INTELIGENCIA]
 ## The ID of the player in the divisions, the tables and the results. The IDs of the Rivais start at 1.
 const PLAYER := 0
+## The rolls of a new name before the fallback with a number.
+const NAME_ROLLS := 100
 
 var game_rules: GameRules
 var rules: ChampionshipRules
@@ -81,13 +83,14 @@ func new_rival() -> Rival:
 	return rival
 
 
-## Syllables of the list, with the seed of the Rival; a name already in the world rolls again.
+## Syllables of the list, with the seed of the Rival; a name already in the world rolls again. After
+## NAME_ROLLS rolls, the first name gets the smallest free number ("Ka 2").
 func _new_name(rival_seed: int) -> String:
 	var used := {}
 	for rival: Rival in rivals.values():
 		used[rival.name] = true
-	var attempt := 0
-	while true:
+	var first := ""
+	for attempt in NAME_ROLLS:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = Game.event_seed(rival_seed, 0, attempt, "name")
 		var name := ""
@@ -96,8 +99,12 @@ func _new_name(rival_seed: int) -> String:
 		name = name.capitalize()
 		if not used.has(name):
 			return name
-		attempt += 1
-	return ""
+		if attempt == 0:
+			first = name
+	var number := 2
+	while used.has("%s %d" % [first, number]):
+		number += 1
+	return "%s %d" % [first, number]
 
 
 ## Weeks of the fixed routine with Fator geral 1.

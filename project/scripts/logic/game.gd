@@ -125,9 +125,9 @@ func advance_week() -> Dictionary:
 	for dragon in dragons:
 		start[dragon.id] = [dragon.fatigue, dragon.tension, dragon.hunger]
 	report["actions"] = _run_actions(decided)
-	report["friendlies"] = _run_friendlies()
-	var week_of_year: int = Calendar.date(week)["week_of_year"]
 	var motivation_changes := {}
+	report["friendlies"] = _run_friendlies(motivation_changes)
+	var week_of_year: int = Calendar.date(week)["week_of_year"]
 	report["championship_matches"] = _play_championship_week(week_of_year, report["refusals"], motivation_changes)
 	report["imperial_matches"] = _play_imperial_week(week_of_year, report["refusals"], motivation_changes)
 	report["imperial_end"] = _end_imperial_participation()
@@ -644,6 +644,9 @@ func _play_championship_week(week_of_year: int, refusals: Array, motivation_chan
 	var has_match := not championship_match().is_empty()
 	var dragon := _championship_dragon()
 	var player: Duelist = null
+	if has_match and dragon == null and week_of_year == rules.championship_rules.last_match_week():
+		# The tie break uses the Vitalidade of week 39: with no living dragon, there is none.
+		championship.player_vitality = 0.0
 	if has_match and dragon != null:
 		championship.player_vitality = dragon.vitality()
 		if not refusals.has(dragon.id):
@@ -836,7 +839,7 @@ func breeding_block(father_id: int, mother_id: int) -> String:
 		if not conception_of(parent.id).is_empty():
 			return "%s já tem uma concepção marcada nesta semana." % parent.name
 		if competes_this_week(parent.id):
-			return "%s tem uma partida do Campeonato nesta semana." % parent.name
+			return "%s tem uma partida de competição nesta semana." % parent.name
 		if not friendly_of(parent.id).is_empty():
 			return "%s joga um Amistoso nesta semana." % parent.name
 	if mother.age + 1 > rules.mother_last_conception_week:
@@ -922,7 +925,7 @@ func enter_friendly(dragon_id: int, bet: int) -> String:
 	if not friendly_of(dragon_id).is_empty():
 		return "Este dragão já joga um Amistoso nesta semana."
 	if competes_this_week(dragon_id):
-		return "Este dragão tem uma partida do Campeonato nesta semana."
+		return "Este dragão tem uma partida de competição nesta semana."
 	if not conception_of(dragon_id).is_empty():
 		return "Este dragão tem uma concepção marcada nesta semana."
 	if bet < 1 or bet > money:
@@ -945,10 +948,10 @@ func friendly_of(dragon_id: int) -> Dictionary:
 
 ## Plays the Amistosos of the week. The dragon fights with the Fadiga and the Tensão of the start of
 ## the week; the Rival has no state attributes. A win pays double the bet, a draw gives it back. The
-## change of the Motivação goes in the account of the week. A dragon that refuses loses by W.O.: no
+## change of the Motivação goes in the account of the week (in motivation_changes, by dragon ID). A dragon that refuses loses by W.O.: no
 ## fight, and the bet is lost. Returns one result per Amistoso:
 ## {"dragon", "rival", "bet", "result" (FightRules, seen from the dragon), "payout", "walkover"}.
-func _run_friendlies() -> Array[Dictionary]:
+func _run_friendlies(motivation_changes: Dictionary) -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
 	for friendly in friendlies:
 		if friendly.get("walkover", false):
@@ -962,8 +965,8 @@ func _run_friendlies() -> Array[Dictionary]:
 		var rival: Rival = championship.rivals[friendly["rival"]]
 		var result := FightRules.fight(player, rival.duelist(rules.championship_rules.rival_age),
 			rules.fight_balance.draw_band)
-		# The week account adds this change before the decay and clamps only at its end.
-		dragon.motivation += rules.state_rules.match_motivation(result, dragon.encounter_with(rival.id))
+		motivation_changes[dragon.id] = motivation_changes.get(dragon.id, 0) \
+			+ rules.state_rules.match_motivation(result, dragon.encounter_with(rival.id))
 		dragon.record_encounter(rival.id, result)
 		var payout: int = {FightRules.X_WINS: 2, FightRules.DRAW: 1, FightRules.Y_WINS: 0}[result] * friendly["bet"]
 		money += payout
@@ -1263,7 +1266,8 @@ static func dict_error(data: Dictionary) -> String:
 	# A save from before the breeding has no "conceptions".
 	if not _is_list_of(data.get("conceptions", []), _is_conception):
 		return "O campo \"conceptions\" não é uma lista de pares."
-	var entry: Variant = data.get("championship_entry")
+	# A version 3 save from before the Campeonato has no "championship_entry".
+	var entry: Variant = data.get("championship_entry", {})
 	if not (entry is Dictionary and (entry.is_empty() or _has_whole_numbers(entry, ["season", "dragon", "fee"]))):
 		return "A inscrição do Campeonato está incompleta."
 	# A game dict with no "friendlies" (as the old saves of the migration tests) has no Amistoso.
@@ -1349,26 +1353,27 @@ static func report_error(report: Dictionary) -> String:
 	if not _is_list_of(report.get("limits"), func(limit: Variant) -> bool:
 			return _has_whole_numbers(limit, ["dragon", "attribute", "value"])):
 		return "O relatório não tem os limites de Fadiga e Tensão."
-	if not _is_list_of(report.get("hunger_limits"), func(limit: Variant) -> bool:
+	# A version 3 report from before the state attributes or the competitions has none of the lists below.
+	if not _is_list_of(report.get("hunger_limits", []), func(limit: Variant) -> bool:
 			return _has_whole_numbers(limit, ["dragon", "value"])):
 		return "O relatório não tem os limites de Fome."
-	if not (_is_list_of(report.get("meal_falls"), _is_whole_number) and _is_list_of(report.get("refusals"), _is_whole_number)):
+	if not (_is_list_of(report.get("meal_falls", []), _is_whole_number) and _is_list_of(report.get("refusals", []), _is_whole_number)):
 		return "O relatório não tem as refeições sem dinheiro ou as recusas."
 	# A report from before the end of life or the breeding has none of these lists.
 	for key: String in ["phase_changes", "last_weeks", "deaths", "ranch_eggs"]:
 		if not _is_list_of(report.get(key, []), _is_whole_number):
 			return "O campo \"%s\" do relatório não é uma lista de dragões." % key
-	if not _is_list_of(report.get("championship_matches"), func(match: Variant) -> bool:
+	if not _is_list_of(report.get("championship_matches", []), func(match: Variant) -> bool:
 			return _has_whole_numbers(match, ["week", "dragon", "opponent", "result"]) and match.get("walkover") is bool):
 		return "O relatório não tem as partidas do Campeonato."
-	if not _is_list_of(report.get("championship_end"), func(end: Variant) -> bool:
+	if not _is_list_of(report.get("championship_end", []), func(end: Variant) -> bool:
 			return _has_whole_numbers(end, ["year", "division", "place", "prize", "egg", "dragon"])):
 		return "O relatório não tem o fim da temporada do Campeonato."
-	if not _is_list_of(report.get("imperial_matches"), func(match: Variant) -> bool:
+	if not _is_list_of(report.get("imperial_matches", []), func(match: Variant) -> bool:
 			return _has_whole_numbers(match, ["week", "match", "dragon", "opponent", "result"]) \
 				and match.get("won") is bool and match.get("walkover") is bool):
 		return "O relatório não tem as partidas do Torneio Imperial."
-	if not _is_list_of(report.get("imperial_end"), func(end: Variant) -> bool:
+	if not _is_list_of(report.get("imperial_end", []), func(end: Variant) -> bool:
 			return _has_whole_numbers(end, ["year", "place", "prize", "egg", "dragon"])):
 		return "O relatório não tem o fim da participação no Torneio Imperial."
 	if not _is_list_of(report.get("friendlies", []), func(result: Variant) -> bool:
@@ -1424,7 +1429,7 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 			"wins": int(record["wins"]), "placements": Dragon.placements_from(record["placements"])})
 	for pair: Array in data.get("conceptions", []):
 		game.conceptions.append([int(pair[0]), int(pair[1])])
-	var entry: Dictionary = data["championship_entry"]
+	var entry: Dictionary = data.get("championship_entry", {})
 	if not entry.is_empty():
 		game.championship_entry = {"season": int(entry["season"]), "dragon": int(entry["dragon"]), "fee": int(entry["fee"])}
 	for friendly: Dictionary in data.get("friendlies", []):
