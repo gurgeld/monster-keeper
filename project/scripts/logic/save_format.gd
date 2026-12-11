@@ -7,7 +7,7 @@ extends RefCounted
 ## INVALID is a broken file: the store tries the backup.
 enum Status { OK, NEWER, INVALID, CANNOT_MIGRATE }
 
-const CURRENT_VERSION := 5
+const CURRENT_VERSION := 6
 ## Version 1 is the old design (monsters with breeds). It cannot become a dragon save
 ## (vault/llm/Save.md, Migração impossível).
 const OLD_DESIGN_TEXT := "Este save é do design antigo e não abre nesta versão do jogo."
@@ -22,7 +22,8 @@ static func migrations() -> Array[Callable]:
 	return [func(_data: Dictionary) -> Variant: return OLD_DESIGN_TEXT,
 		func(_data: Dictionary) -> Variant: return BEFORE_DECEMBER_TEXT,
 		_add_starting_egg_choice,
-		_rules_at_least]
+		_rules_at_least,
+		_meal_in_the_routine]
 
 
 ## 3 -> 4: a save from before the starting egg does not show the choice (vault/llm/Ovo.md, Ovo inicial).
@@ -47,6 +48,24 @@ static func _rules_at_least(data: Dictionary) -> Variant:
 			for rule: Variant in routine["rules"]:
 				if rule is Dictionary and not rule.has("comparator"):
 					rule["comparator"] = Routine.Comparator.GE
+	return data
+
+
+## 5 -> 6: the meal of a dragon becomes the "senão" of its routine, with no meal rules; a template gets
+## "senão: Refeição normal" (v0.4, issue #97).
+static func _meal_in_the_routine(data: Dictionary) -> Variant:
+	var game: Variant = data.get("game")
+	if not game is Dictionary:
+		return data
+	for dragon: Variant in game.get("dragons", []):
+		if dragon is Dictionary and dragon.get("routine") is Dictionary:
+			dragon["routine"]["meal_rules"] = []
+			dragon["routine"]["default_meal"] = dragon.get("meal", Dragon.Meal.NORMAL)
+			dragon.erase("meal")
+	for template: Variant in game.get("templates", []):
+		if template is Dictionary:
+			template["meal_rules"] = []
+			template["default_meal"] = Dragon.Meal.NORMAL
 	return data
 
 

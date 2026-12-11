@@ -105,6 +105,7 @@ Fome positiva = com fome (o ganho cai). Fome negativa = bem alimentado (o ganho 
 - **Em +100**, o dragão **morre**. O jogo mostra um aviso quando a Fome chega a **80** (o aviso para o "Avançar até um aviso").
 - **Consequência:** com refeição pobre, um treino por semana sobe a Fome em 4 (5 + 5 − 6). Em cerca de 25 semanas, o dragão morre.
 - *Regra provisória a manter:* se o dinheiro não paga a refeição, ela cai para pobre, que paga o que der. O dinheiro nunca fica negativo.
+  - A queda vale só para a semana: a rotina não muda. *Decisão da LLM (v0.4, ticket #97).* **Por quê:** antes, a queda trocava a refeição da ficha. Agora a refeição vem da rotina, e o jogo não muda a rotina do jogador sem ele pedir.
 
 **Por quê refeição e não ação:** uma ação de comer competiria com o treino pela única ação da semana. A refeição é uma troca entre dinheiro e ganho do treino.
 

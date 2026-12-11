@@ -13,6 +13,9 @@ enum Comparator { LE, LT, EQ, GE, GT }
 const COMPARATOR_TEXTS: Array[String] = ["<=", "<", "=", ">=", ">"]
 ## The top value of a rule: Fadiga and Tensão go from 0 to 100.
 const MAX_THRESHOLD := 100
+## The range of a meal rule: the Fome goes from −100 to 100.
+const MIN_HUNGER_THRESHOLD := -100
+const MAX_HUNGER_THRESHOLD := 100
 
 ## A new dragon only rests, so nothing happens without a decision of the player.
 var steps: Array[int] = [REST]
@@ -21,6 +24,11 @@ var steps: Array[int] = [REST]
 var rules: Array[Dictionary] = []
 ## Index of the next step of the list.
 var next_step := 0
+## The meal of the week (vault/llm/Atributos de estado.md, Fome). Each meal rule:
+## {"comparator": Comparator, "threshold": int, "meal": Dragon.Meal}: "if the Fome is (comparator)
+## threshold, this meal". With no true rule, default_meal (the "senão").
+var meal_rules: Array[Dictionary] = []
+var default_meal: int = Dragon.Meal.NORMAL
 
 
 ## The action of the week with these start-of-week values. The first true rule decides;
@@ -38,6 +46,14 @@ func take_action(fatigue: int, tension: int) -> int:
 	var action := steps[next_step]
 	next_step = (next_step + 1) % steps.size()
 	return action
+
+
+## The meal of the week with this Fome (the Fome after the match): the first true meal rule, or the "senão".
+func meal_for(hunger: int) -> int:
+	for rule in meal_rules:
+		if _compare(hunger, rule["comparator"], rule["threshold"]):
+			return rule["meal"]
+	return default_meal
 
 
 ## The actions of the list for the next weeks, with no rules.
@@ -92,12 +108,33 @@ static func error(new_steps: Array[int], new_rules: Array[Dictionary], max_steps
 	return ""
 
 
+## Returns "" if the meal rules and the "senão" are valid, or the reason for the refusal.
+static func meal_error(new_rules: Array[Dictionary], new_default: int, max_rules: int) -> String:
+	if new_rules.size() > max_rules:
+		return "A rotina pode ter no máximo %d regras de refeição." % max_rules
+	if not _is_meal(new_default):
+		return "O \"senão\" precisa de uma refeição: pobre, normal ou rica."
+	for rule in new_rules:
+		if not (rule.get("comparator") is int and rule["comparator"] in Comparator.values()):
+			return "Uma regra de refeição precisa de um comparador: <=, <, =, >= ou >."
+		if not (rule.get("threshold") is int and rule["threshold"] >= MIN_HUNGER_THRESHOLD and rule["threshold"] <= MAX_HUNGER_THRESHOLD):
+			return "O valor de uma regra de refeição precisa ir de %d a %d." % [MIN_HUNGER_THRESHOLD, MAX_HUNGER_THRESHOLD]
+		if not _is_meal(rule.get("meal")):
+			return "Uma regra de refeição precisa de uma refeição: pobre, normal ou rica."
+	return ""
+
+
+static func _is_meal(meal: Variant) -> bool:
+	return meal is int and meal in Dragon.Meal.values()
+
+
 static func _is_action(action: Variant) -> bool:
 	return action is int and (action == REST or action == WORK or (action >= 0 and action < TrainingRules.Training.size()))
 
 
 func to_dict() -> Dictionary:
-	return {"steps": steps.duplicate(), "rules": rules.duplicate(true), "next_step": next_step}
+	return {"steps": steps.duplicate(), "rules": rules.duplicate(true), "next_step": next_step,
+		"meal_rules": meal_rules.duplicate(true), "default_meal": default_meal}
 
 
 static func from_dict(data: Dictionary) -> Routine:
@@ -106,4 +143,7 @@ static func from_dict(data: Dictionary) -> Routine:
 	routine.rules.assign(data["rules"].map(func(rule: Dictionary) -> Dictionary:
 		return {"attribute": int(rule["attribute"]), "comparator": int(rule["comparator"]), "threshold": int(rule["threshold"]), "action": int(rule["action"])}))
 	routine.next_step = int(data["next_step"])
+	routine.meal_rules.assign(data["meal_rules"].map(func(rule: Dictionary) -> Dictionary:
+		return {"comparator": int(rule["comparator"]), "threshold": int(rule["threshold"]), "meal": int(rule["meal"])}))
+	routine.default_meal = int(data["default_meal"])
 	return routine
