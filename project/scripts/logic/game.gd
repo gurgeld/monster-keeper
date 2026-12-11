@@ -6,8 +6,8 @@ extends RefCounted
 ## The action of a dragon with a marked conception: no gain and no change of Fadiga or Tensão
 ## (vault/llm/Procriação.md). The other actions are Routine actions.
 const CONCEPTION := -2
-## The action of a dragon with a match of the Campeonato or of the Torneio Imperial this week (Routine.REST and TrainingRules.Training
-## are the others).
+## The action of a dragon with a match of the Campeonato or of the Torneio Imperial this week (Routine.REST, Routine.WORK and
+## TrainingRules.Training are the others).
 const TOURNAMENT := -3
 ## The action of a dragon with an Amistoso this week (vault/llm/Amistoso.md).
 const FRIENDLY := -4
@@ -474,7 +474,7 @@ func rename(dragon_id: int, new_name: String) -> String:
 	return ""
 
 
-## Replaces the routine of a dragon. steps are TrainingRules.Training values or Routine.REST; each rule
+## Replaces the routine of a dragon. steps are TrainingRules.Training values, Routine.REST or Routine.WORK; each rule
 ## is {"attribute": Routine.Attribute, "threshold": int, "action": int}. A new list starts again at
 ## step 1; new rules alone keep the step. Returns "" on success, or the reason for the refusal.
 func set_routine(dragon_id: int, steps: Array[int], routine_rules: Array[Dictionary]) -> String:
@@ -1014,7 +1014,7 @@ static func _mean(values: Array[float]) -> float:
 
 ## Runs the decided action of each dragon (in the order of dragons). The gain uses the values of
 ## the start of the week. Returns one entry per dragon: {"dragon", "action", "gains"}; a rest
-## has 6 zero gains.
+## has 6 zero gains. A work has 6 zero gains and "money", the money it gave.
 func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
 	for i in dragons.size():
@@ -1025,6 +1025,9 @@ func _run_actions(decided: Array[int]) -> Array[Dictionary]:
 		for stat in gains.size():
 			dragon.stats[stat] += gains[stat]
 		entries.append({"dragon": dragon.id, "action": decided[i], "gains": gains})
+		if decided[i] == Routine.WORK:
+			money += rules.work_money
+			entries[-1]["money"] = rules.work_money
 	return entries
 
 
@@ -1096,6 +1099,8 @@ func _feed_dragons(actions: Array, motivation_changes: Dictionary) -> Array[int]
 		var action := StateRules.Action.NONE
 		if entry["action"] in [TOURNAMENT, FRIENDLY]:
 			action = StateRules.Action.MATCH
+		elif entry["action"] == Routine.WORK:
+			action = StateRules.Action.WORK
 		elif entry["action"] >= 0:
 			action = StateRules.Action.TRAINING
 		var state := state_rules.week_state([dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger],

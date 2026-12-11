@@ -209,6 +209,10 @@ func _initialize() -> void:
 		"test_starting_egg_hatches_with_initial_stats_from_its_seed",
 		"test_save_keeps_the_starting_egg_choice",
 		"test_old_save_does_not_show_the_starting_eggs",
+		"test_work_from_the_list_gives_money_and_no_stat",
+		"test_work_from_a_rule_decides_the_week",
+		"test_motivation_minus_100_refuses_the_work",
+		"test_saved_routine_and_template_accept_the_work",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -4111,4 +4115,68 @@ func test_old_save_does_not_show_the_starting_eggs() -> bool:
 	check(parsed["status"] == SaveFormat.Status.OK, "a version 3 save opens")
 	check(Game.from_dict(parsed["data"]["game"], load_rules()).starting_egg_chosen,
 		"a version 3 save does not show the starting eggs")
+	return true
+
+
+# --- Trabalho (vault/llm/Treino semanal.md, Trabalho) ---
+
+func work_entry(report: Dictionary) -> Dictionary:
+	return report["actions"][0]
+
+
+func test_work_from_the_list_gives_money_and_no_stat() -> bool:
+	var game := game_with_dragon(301)
+	var dragon: Dragon = game.dragons[0]
+	check(game.set_routine(dragon.id, [Routine.WORK] as Array[int], []) == "", "the list accepts the work")
+	dragon.fatigue = 50
+	dragon.tension = 20
+	var stats := dragon.stats.duplicate()
+	var money := game.money
+	var report := game.advance_week()
+	check(work_entry(report)["action"] == Routine.WORK and work_entry(report)["money"] == 10,
+		"the report tells the work and its money (got %s)" % [work_entry(report)])
+	check(game.money == money + 10 - 5, "+10 of the work, −5 of the normal meal (got %d)" % (game.money - money))
+	check(dragon.stats == stats and work_entry(report)["gains"] == [0, 0, 0, 0, 0, 0], "the work gives no stat")
+	check([dragon.fatigue, dragon.tension, dragon.hunger] == [46, 17, -1],
+		"Fadiga 50 + 15 − 19, Tensão 20 + 5 − 8, Fome 0 + 5 − 11 + 5 (got %s)" % [[dragon.fatigue, dragon.tension, dragon.hunger]])
+	check(Game.report_error(report) == "", "the Week screen can show a report with the work")
+	return true
+
+
+func test_work_from_a_rule_decides_the_week() -> bool:
+	var game := game_with_dragon(302)
+	var dragon: Dragon = game.dragons[0]
+	var work_at_40: Array[Dictionary] = [{"attribute": Routine.Attribute.TENSION, "threshold": 40, "action": Routine.WORK}]
+	check(game.set_routine(dragon.id, [GOLPE_TRAINING] as Array[int], work_at_40) == "", "a rule accepts the work")
+	dragon.tension = 40
+	var money := game.money
+	check(actions_of(game.advance_week()) == [Routine.WORK], "the true rule makes the dragon work")
+	check(game.money == money + 5, "the work by rule also pays 10")
+	return true
+
+
+func test_motivation_minus_100_refuses_the_work() -> bool:
+	var game := game_with_dragon(303)
+	var dragon: Dragon = game.dragons[0]
+	game.set_routine(dragon.id, [Routine.WORK] as Array[int], [])
+	dragon.motivation = -100
+	var money := game.money
+	var report := game.advance_week()
+	check(report["refusals"] == [dragon.id] and actions_of(report) == [Routine.REST], "the dragon refuses and rests")
+	check(game.money == money - 5, "no money of the work: only the meal is paid")
+	return true
+
+
+func test_saved_routine_and_template_accept_the_work() -> bool:
+	var game := game_with_dragon(304)
+	var dragon: Dragon = game.dragons[0]
+	var steps: Array[int] = [Routine.WORK, Routine.REST]
+	var work_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "threshold": 10, "action": Routine.WORK}]
+	check(game.set_routine(dragon.id, steps, work_rule) == "", "the routine with work is valid")
+	check(game.save_template(dragon.id, "Trabalho") == "", "a template keeps the work")
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with the work opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.dragons[0].routine.steps == steps and loaded.templates[0]["rules"] == work_rule,
+		"the loaded routine and template keep the work")
 	return true
