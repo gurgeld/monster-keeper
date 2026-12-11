@@ -218,6 +218,12 @@ func week_alerts(report: Dictionary) -> Array[Dictionary]:
 	for end: Dictionary in report["championship_end"]:
 		alerts.append({"kind": "championship_end", "text": "Fim da temporada %d do Campeonato: %dº lugar na Divisão %s." % [
 			end["year"], end["place"] + 1, rules.championship_rules.division_names[end["division"]]]})
+	for end: Dictionary in report["imperial_end"]:
+		alerts.append({"kind": "imperial_end", "text": "Fim do Torneio Imperial do ano %d: %s." % [end["year"],
+			imperial_place_text(end["place"])]})
+	if not imperial_match().is_empty():
+		alerts.append({"kind": "imperial_match", "text": "Partida do Torneio Imperial nesta semana contra %s." %
+			championship.rivals[imperial_match()["opponent"]].name})
 	var match := championship_match()
 	if not match.is_empty():
 		alerts.append({"kind": "championship_match", "text": "Partida do Campeonato nesta semana contra %s." %
@@ -252,6 +258,13 @@ func pending() -> Array[Dictionary]:
 	if championship_entry.get("dragon", -1) == 0:
 		items.append({"text": "O dragão inscrito no Campeonato morreu", "button": "Escolher substituto",
 			"screen": "championship", "highlight": true})
+	if imperial_entry.get("dragon", -1) == 0:
+		items.append({"text": "O dragão classificado para o Torneio Imperial morreu", "button": "Escolher substituto",
+			"screen": "imperial", "highlight": true})
+	if not imperial_match().is_empty():
+		items.append({"text": "Partida do Torneio Imperial nesta semana contra %s" %
+			championship.rivals[imperial_match()["opponent"]].name, "button": "Torneio Imperial", "screen": "imperial",
+			"highlight": false})
 	var match := championship_match()
 	if not match.is_empty():
 		items.append({"text": "Partida do Campeonato nesta semana contra %s" % championship.rivals[match["opponent"]].name,
@@ -700,6 +713,11 @@ func imperial_match() -> Dictionary:
 		if match["a"] == Championship.PLAYER or match["b"] == Championship.PLAYER:
 			return {"match": match["match"], "opponent": match["b"] if match["a"] == Championship.PLAYER else match["a"]}
 	return {}
+
+
+## For example "3º lugar" or "eliminado nas quartas".
+static func imperial_place_text(place: int) -> String:
+	return "eliminado nas quartas" if place == Imperial.QUARTERS_PLACE else "%dº lugar" % (place + 1)
 
 
 ## Chooses the dragon that plays the Imperial after the death of the qualified dragon: any living

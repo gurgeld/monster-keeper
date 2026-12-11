@@ -186,6 +186,12 @@ func _initialize() -> void:
 		"test_imperial_bracket_follows_the_weeks_and_the_matches_of_the_note",
 		"test_imperial_draw_goes_to_more_vitality_then_the_seed",
 		"test_championship_of_year_n_qualifies_for_the_imperial_of_year_n_plus_1",
+		"test_player_in_the_2_first_of_a_goes_to_the_imperial_and_cannot_sell_the_dragon",
+		"test_imperial_match_is_the_action_of_the_week_and_the_winner_gets_the_prize_and_the_egg",
+		"test_imperial_3rd_place_gets_2500",
+		"test_imperial_substitute_after_a_death_and_walkover_with_no_dragon",
+		"test_imperial_dragon_has_1_competition_per_week",
+		"test_save_keeps_the_imperial",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -3619,4 +3625,189 @@ func test_championship_of_year_n_qualifies_for_the_imperial_of_year_n_plus_1() -
 	check(game.imperial.results.size() == 2 and game.imperial.results.all(func(bout: Dictionary) -> bool: return bout["week"] == 1),
 		"the 2 quarters of week 1 are played when the week passes")
 	check(report["imperial_matches"].is_empty(), "the player is not in this Imperial")
+	return true
+
+
+## Puts the player of the game (entered in the Campeonato, in C) in Divisão A of its kingdom, in the
+## place of a Rival, who goes to C.
+func move_player_to_a(game: Game) -> void:
+	var championship := game.championship
+	var kingdom := championship.rules.player_kingdom
+	var rival: int = championship.divisions[kingdom][0][0]
+	for list: Array in [championship.divisions[kingdom], championship.tables[kingdom]]:
+		list[0][list[0].find(rival)] = Championship.PLAYER
+		list[2][list[2].find(Championship.PLAYER)] = rival
+
+
+## A game in week 40 of year 1 whose player is the 2nd of Leste in the Imperial of year 2, with the
+## first dragon. strengths: Rival -> stat, in the order 1º Norte, 1º Sul, 2º Oeste, 1º Leste, 2º Sul,
+## 1º Oeste, 2º Norte; their genomes have no gene.
+func game_in_imperial(game_seed: int, stats: Array[int], strengths := [100, 100, 100, 100, 100, 100, 100]) -> Game:
+	var game := game_in_world(game_seed, stats)
+	advance_to(game, 40)
+	game.dragons[0].age = 75
+	game.imperial = Imperial.of_year_1(game.championship)
+	game.imperial.year = 2
+	game.imperial.qualified[2][1] = Championship.PLAYER
+	game.imperial_entry = {"year": 2, "dragon": game.dragons[0].id}
+	var places := [[0, 0], [1, 0], [3, 1], [2, 0], [1, 1], [3, 0], [0, 1]]
+	for i in places.size():
+		var rival: Rival = game.championship.rivals[game.imperial.qualified[places[i][0]][places[i][1]]]
+		rival.genome = Genome.parse("")
+		rival.stats.assign(all_stats(strengths[i]))
+	return game
+
+
+func test_player_in_the_2_first_of_a_goes_to_the_imperial_and_cannot_sell_the_dragon() -> bool:
+	var game := game_in_world(603, all_stats(999))
+	var dragon: Dragon = game.dragons[0]
+	add_twin(game)
+	game.enter_championship(dragon.id)
+	advance_to(game, 13)
+	move_player_to_a(game)
+	advance_to(game, 39)
+	check(game.imperial_entry.is_empty(), "before the end of the season, the player is not in the Imperial")
+	game.advance_week()
+	var first_two: Array = game.championship.standings(2, 0).slice(0, 2).map(func(row: Dictionary) -> int: return row["rival"])
+	check(first_two.has(Championship.PLAYER) and game.imperial.qualified[2] == first_two,
+		"a dragon with 999 in each stat puts the player in the 2 first of A of Leste")
+	check(game.imperial_entry == {"year": 2, "dragon": dragon.id}, "the player plays the Imperial of year 2 with the entered dragon")
+	check(game.championship_entry.is_empty() and game.sell_dragon(dragon.id) != "",
+		"after week 39, the entry of the Campeonato ends, but the qualified dragon cannot be sold")
+	advance_to(game, 53)
+	check(game.sell_dragon(dragon.id) != "", "the qualified dragon cannot be sold in the weeks of the Imperial")
+	advance_to(game, 63)
+	check(game.imperial_entry.is_empty() and game.sell_dragon(dragon.id) == "",
+		"after the last match of the player, the dragon is sold")
+	return true
+
+
+func test_imperial_match_is_the_action_of_the_week_and_the_winner_gets_the_prize_and_the_egg() -> bool:
+	var rules := championship_rules()
+	check(rules.imperial_weeks == [1, 1, 4, 4, 7, 7, 10, 10], "the matches in weeks 1, 4, 7 and 10")
+	check(rules.imperial_prizes == PackedInt32Array([10000, 5000, 2500]), "the prizes of the 1st, the 2nd and the 3rd")
+	var rarity := rules.imperial_winner_egg_rarity
+	check(is_equal_approx(rarity.means[0], 2.0) and is_equal_approx(rarity.means[1], 1.0)
+		and is_equal_approx(rarity.means[2], -0.5), "the egg rarity of the 1st: 2.0 / 1.0 / −0.5")
+	var game := game_in_imperial(604, all_stats(999))
+	var dragon: Dragon = game.dragons[0]
+	advance_to(game, 53)
+	check(game.competes_this_week(dragon.id) and game.imperial_match()["opponent"] == game.imperial.qualified[0][0],
+		"week 1: the 2nd of Leste plays the 1st of Norte")
+	dragon.fatigue = 70
+	dragon.tension = 0
+	dragon.motivation = 0
+	var stats := dragon.stats.duplicate()
+	var report := game.advance_week()
+	check(actions_of(report)[0] == Game.TOURNAMENT and dragon.stats == stats, "the match is the action of the week")
+	check(dragon.fatigue == 81 and dragon.tension == 4, "the match changes the state: Fadiga 70 + 30 − 19, Tensão 0 + 12 − 8")
+	var bout: Dictionary = report["imperial_matches"][0]
+	check(report["imperial_matches"].size() == 1 and bout["week"] == 1 and bout["match"] == 0 and bout["dragon"] == dragon.id
+		and bout["result"] == FightRules.X_WINS and bout["won"] and not bout["walkover"], "the report has the win of the player")
+	check(dragon.motivation == 5 and dragon.wins == 1 and dragon.encounter_with(bout["opponent"])["won"],
+		"the win changes the Motivação (+6 +3 −4), the wins and the encounters")
+	check(report["imperial_end"].is_empty(), "the player goes on")
+	advance_to(game, 62)
+	var money := game.money
+	report = game.advance_week()
+	check(report["imperial_matches"].size() == 1 and report["imperial_matches"][0]["match"] == Imperial.FINAL, "week 10: the final")
+	var end: Dictionary = report["imperial_end"][0]
+	check(end["year"] == 2 and end["place"] == 0 and end["prize"] == 10000 and end["dragon"] == dragon.id,
+		"the 1st gets 10000")
+	check(game.money == money + 10000 - game.rules.state_rules.meal_costs[dragon.meal] * game.dragons.size(), "the prize is paid")
+	var egg := game.eggs.filter(func(e: Egg) -> bool: return e.id == end["egg"])
+	check(egg.size() == 1 and egg[0].origin == "imperial", "the 1st gets the egg of the Imperial")
+	check(dragon.placements == [{"competition": "imperial", "year": 2, "division": 0, "place": 0}], "the dragon keeps the placement")
+	check(alert_kinds({"alerts": game.week_alerts(report)}).has("imperial_end"), "the end of the participation is an alert")
+	dragon.age = 299
+	game.advance_week()
+	check(game.memorial_of(dragon.id)["placements"] == dragon.placements, "the memorial has the Imperial placement")
+	return true
+
+
+func test_imperial_3rd_place_gets_2500() -> bool:
+	# The 1st of Sul wins Q2 and beats the player in the semifinal.
+	var game := game_in_imperial(605, all_stats(600), [100, 999, 100, 100, 100, 100, 100])
+	advance_to(game, 62)
+	var money := game.money
+	var end: Dictionary = game.advance_week()["imperial_end"][0]
+	check(end["place"] == 2 and end["prize"] == 2500 and end["egg"] == 0, "the 3rd gets 2500 and no egg (got %s)" % [end])
+	check(game.money == money + 2500 - game.rules.state_rules.meal_costs[game.dragons[0].meal], "the prize is paid")
+	return true
+
+
+func test_imperial_substitute_after_a_death_and_walkover_with_no_dragon() -> bool:
+	var game := game_in_imperial(606, all_stats(999))
+	var dragon: Dragon = game.dragons[0]
+	var twin := add_twin(game)
+	dragon.age = 299
+	game.advance_week()
+	check(game.imperial_entry["dragon"] == 0, "the qualified dragon dies")
+	check(pending_with(game, "Escolher substituto").size() == 1, "the pending item asks for a substitute")
+	check(game.choose_imperial_substitute(999) != "", "a dragon not in the ranch is refused")
+	check(game.choose_imperial_substitute(twin.id) == "" and game.imperial_entry["dragon"] == twin.id,
+		"the player chooses any living dragon, with no cost")
+	check(game.choose_imperial_substitute(twin.id) != "", "with a living dragon, no substitute")
+	check(game.sell_dragon(twin.id) != "", "the substitute cannot be sold")
+	advance_to(game, 53)
+	var bout: Dictionary = game.advance_week()["imperial_matches"][0]
+	check(bout["dragon"] == twin.id and bout["won"], "the substitute plays")
+
+	game = game_in_imperial(607, all_stats(999))
+	add_twin(game)
+	game.dragons[0].age = 299
+	advance_to(game, 53)
+	var report := game.advance_week()
+	bout = report["imperial_matches"][0]
+	check(bout["walkover"] and bout["dragon"] == 0 and bout["result"] == FightRules.Y_WINS and not bout["won"],
+		"with no substitute at the click of the match week, the match is a defeat by W.O.")
+	check(report["imperial_end"] == [{"year": 2, "place": Imperial.QUARTERS_PLACE, "prize": 0, "egg": 0, "dragon": 0}]
+		and game.imperial_entry.is_empty(), "the player is out in the quarters, with no prize")
+
+	game = game_in_imperial(608, all_stats(999))
+	advance_to(game, 53)
+	game.dragons[0].motivation = -100
+	bout = game.advance_week()["imperial_matches"][0]
+	check(bout["walkover"] and bout["dragon"] == game.dragons[0].id and game.dragons[0].encounters.is_empty(),
+		"a refusal is a defeat by W.O.")
+	return true
+
+
+func test_imperial_dragon_has_1_competition_per_week() -> bool:
+	var game := game_in_imperial(609, all_stats(999))
+	var dragon: Dragon = game.dragons[0]
+	var mate := add_twin(game)
+	dragon.sex = Dragon.Sex.MALE
+	mate.sex = Dragon.Sex.FEMALE
+	advance_to(game, 53)
+	check(game.is_friendly_week() and game.enter_friendly(dragon.id, 10) != "",
+		"a dragon with a match of the Imperial cannot play the Amistoso of the same week")
+	check(game.conceive(dragon.id, mate.id) != "", "a dragon with a match of the Imperial cannot conceive")
+	check(game.enter_friendly(mate.id, 10) == "", "another dragon plays the Amistoso")
+	var report := game.advance_week()
+	check(actions_of(report) == [Game.TOURNAMENT, Game.FRIENDLY], "the match and the Amistoso are played")
+	return true
+
+
+func test_save_keeps_the_imperial() -> bool:
+	var game := game_in_imperial(610, all_stats(999))
+	advance_to(game, 53)
+	var report := game.advance_week()
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, report)))
+	check(parsed["status"] == SaveFormat.Status.OK, "the save with the Imperial opens")
+	check(Game.report_error(parsed["data"]["report"]) == "", "the Week screen can show a report with an Imperial match")
+	var loaded := Game.from_dict(parsed["data"]["game"], game.rules)
+	check(loaded.to_dict() == game.to_dict(), "the Imperial and the player in it survive the save")
+	advance_to(game, 64)
+	advance_to(loaded, 64)
+	check(loaded.to_dict() == game.to_dict(), "the loaded game plays the same Imperial")
+	var broken: Dictionary = parsed["data"]["game"].duplicate(true)
+	broken["imperial"]["results"][0].erase("winner")
+	check(Game.dict_error(broken) != "", "an Imperial result with no winner is detected")
+	broken = parsed["data"]["game"].duplicate(true)
+	broken["imperial_entry"] = {"year": 2}
+	check(Game.dict_error(broken) != "", "an incomplete participation is detected")
+	var broken_report: Dictionary = parsed["data"]["report"].duplicate(true)
+	broken_report["imperial_matches"][0].erase("won")
+	check(Game.report_error(broken_report) != "", "an Imperial match with no winner flag is detected")
 	return true
