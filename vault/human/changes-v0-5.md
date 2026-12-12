@@ -1,0 +1,1 @@
+- No início, em vez do jogador escolher entre 3 ovos, ele vai começar com um dragão de 50 semanas de vida, Já treinado
