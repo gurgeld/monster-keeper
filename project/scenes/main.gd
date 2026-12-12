@@ -29,6 +29,9 @@ const MEAL_NAMES: Array[String] = ["Pobre", "Normal", "Rica"]
 const SEX_NAMES := {Dragon.Sex.MALE: "Macho", Dragon.Sex.FEMALE: "Fêmea"}
 
 const EXPORT_FILE_NAME := "monster-keeper-save.json"
+## All font sizes are 2× the sizes of the prototype, and the button height too (vault/llm/Fluxo de telas.md, v0.4).
+const FONT_SCALE := 2
+const BUTTON_MIN_HEIGHT := 32 * FONT_SCALE
 
 var game: Game
 ## The last week report. It goes in the save, so it shows again when the player comes back.
@@ -54,6 +57,9 @@ var file_callback: JavaScriptObject
 
 
 func _ready() -> void:
+	theme = Theme.new()
+	theme.default_font_size = 16 * FONT_SCALE
+	add_version_label()
 	var result := store.read()
 	if not result["found"]:
 		start_new_game()
@@ -73,6 +79,22 @@ func _ready() -> void:
 	show_week()
 
 
+## "v0.4": the version in the project settings (application/config/version).
+static func version_text() -> String:
+	return "v%s" % ProjectSettings.get_setting("application/config/version")
+
+
+## The version in the bottom-right corner. It is not in the content, so it stays on every screen.
+func add_version_label() -> void:
+	var label := Label.new()
+	label.text = version_text()
+	label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
+	label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(label)
+
+
 func clear_content() -> void:
 	for child in content.get_children():
 		child.queue_free()
@@ -81,14 +103,26 @@ func clear_content() -> void:
 func add_label(text: String, font_size := 16, parent: Node = content) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", font_size * FONT_SCALE)
+	# With the 2× font, a long line wraps instead of going out of the screen.
+	if parent is VBoxContainer:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(label)
+	return label
+
+
+## A label in a row with a button: it takes the free width and wraps, so the button stays on the screen.
+func add_wrapping_label(text: String, row: HBoxContainer) -> Label:
+	var label := add_label(text, 16, row)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return label
 
 
 func add_button(text: String, on_pressed: Callable, parent: Node = content) -> Button:
 	var button := Button.new()
 	button.text = text
+	button.custom_minimum_size.y = BUTTON_MIN_HEIGHT
 	button.pressed.connect(on_pressed)
 	parent.add_child(button)
 	return button
@@ -118,6 +152,10 @@ func power_text(genome: Genome) -> String:
 # --- Week ---
 
 func show_week() -> void:
+	# The choice of the starting egg comes before the Week and the shop (vault/llm/Ovo.md, Ovo inicial).
+	if not game.starting_egg_chosen:
+		show_starting_eggs()
+		return
 	clear_content()
 	add_label(Calendar.text(game.week), 28)
 	show_save_warnings()
@@ -146,8 +184,11 @@ func show_week() -> void:
 				% [dragon_name(int(dragon_id)), game.rules.state_rules.refusal_motivation]) \
 				.add_theme_color_override("font_color", Color.ORANGE)
 		for dragon_id: Variant in last_report.get("meal_falls", []):
-			add_label("Sem dinheiro para a refeição de %s: a refeição agora é Pobre." % dragon_name(int(dragon_id))) \
+			add_label("Sem dinheiro para a refeição de %s: ficou sem comida nesta semana." % dragon_name(int(dragon_id))) \
 				.add_theme_color_override("font_color", Color.ORANGE)
+		var admin_fee := int(last_report.get("admin_fee", 0))
+		if admin_fee > 0:
+			add_label("Gasto administrativo: %d." % admin_fee)
 		for match: Dictionary in last_report.get("championship_matches", []):
 			add_label("Campeonato: %s." % match_text(match))
 		for end: Dictionary in last_report.get("championship_end", []):
@@ -176,7 +217,7 @@ func show_week() -> void:
 	for item: Dictionary in game.pending():
 		var row := HBoxContainer.new()
 		content.add_child(row)
-		var label := add_label(item["text"], 16, row)
+		var label := add_wrapping_label(item["text"], row)
 		if item.get("highlight", false):
 			label.add_theme_color_override("font_color", Color.GOLD)
 		add_button(item["button"], open_pending.bind(item), row)
@@ -186,17 +227,10 @@ func show_week() -> void:
 	for dragon in game.dragons:
 		var row := HBoxContainer.new()
 		content.add_child(row)
-		var action := dragon.routine.action_for(dragon.fatigue, dragon.tension)
-		if game.rules.state_rules.refuses_action(dragon.motivation):
-			action = Routine.REST
-		elif game.competes_this_week(dragon.id):
-			action = Game.TOURNAMENT
-		elif not game.friendly_of(dragon.id).is_empty():
-			action = Game.FRIENDLY
-		elif not game.conception_of(dragon.id).is_empty():
-			action = Game.CONCEPTION
-		add_label("%s (%s) — %s — esta semana: %s" % [dragon.name, SEX_NAMES[dragon.sex], power_text(dragon.genome),
-			action_name(action)], 16, row)
+		var plan := game.week_plan(dragon.id)
+		var played: String = action_name(plan["match"]) + " + " if plan["match"] != 0 else ""
+		add_wrapping_label("%s (%s) — %s — Vitalidade %d — esta semana: %s%s" % [dragon.name, SEX_NAMES[dragon.sex],
+			power_text(dragon.genome), roundi(dragon.vitality()), played, action_name(plan["action"])], row)
 		add_button("Ficha", show_sheet.bind(dragon.id), row)
 
 	var buttons := HBoxContainer.new()
@@ -228,6 +262,7 @@ func add_report_actions(actions: Array) -> void:
 	lines.visible = false
 	var toggle := Button.new()
 	toggle.text = "Ações da semana (%d) ▸" % actions.size()
+	toggle.custom_minimum_size.y = BUTTON_MIN_HEIGHT
 	toggle.pressed.connect(func() -> void:
 		lines.visible = not lines.visible
 		toggle.text = "Ações da semana (%d) %s" % [actions.size(), "▾" if lines.visible else "▸"])
@@ -242,6 +277,8 @@ func add_report_actions(actions: Array) -> void:
 			text = "jogou a partida do Campeonato"
 		elif action == Game.FRIENDLY:
 			text = "lutou no Amistoso"
+		elif action == Routine.WORK:
+			text = "trabalhou: +%d de dinheiro" % int(entry["money"])
 		elif action != Routine.REST:
 			var gains := PackedStringArray()
 			for stat in STAT_NAMES.size():
@@ -269,6 +306,8 @@ func action_name(action: int) -> String:
 		return "Partida de competição"
 	if action == Game.FRIENDLY:
 		return "Amistoso"
+	if action == Routine.WORK:
+		return "Trabalhar"
 	return "Descansar" if action == Routine.REST else "Treino %s" % TRAINING_NAMES[action]
 
 
@@ -355,10 +394,37 @@ func show_refusal() -> void:
 ## the genes of the parents stay hidden (vault/llm/Ovo.md, O que o jogador vê).
 func add_egg(egg: Egg, title: String) -> void:
 	add_label(title, 20)
+	if egg.father == null:
+		add_label("Pai: —   Mãe: —")
+		return
 	for parent: Genome in [egg.father, egg.mother]:
 		var role := "Pai" if parent == egg.father else "Mãe"
 		add_label("%s: %s — %s" % [role, power_text(parent), bonus_text(parent)])
 		add_label("      %s" % resistance_text(parent))
+
+
+## The first screen of a new game: 3 starting eggs. Here the player sees the bonus of the genome of
+## the egg, because with no parents there is no other information (vault/llm/Ovo.md, Ovo inicial).
+func show_starting_eggs() -> void:
+	clear_content()
+	add_label("Escolha o ovo inicial", 28)
+	add_label("Escolha 1 ovo. Ele vai para os ovos guardados, sem custo. Os outros 2 somem.")
+	show_refusal()
+	var offered := game.starting_eggs()
+	for i in offered.size():
+		var egg := offered[i]
+		add_label("Ovo %s — %s" % [String.chr(65 + i), SEX_NAMES[egg.sex]], 20)
+		add_label("Pai: —   Mãe: —")
+		add_label("%s — %s" % [power_text(egg.genome), bonus_text(egg.genome)])
+		add_label("      %s" % resistance_text(egg.genome))
+		add_button("Escolher o ovo %s" % String.chr(65 + i), on_choose_starting_egg.bind(i))
+
+
+func on_choose_starting_egg(index: int) -> void:
+	refusal = game.choose_starting_egg(index)
+	if refusal == "":
+		save_now()
+	show_week()
 
 
 func on_buy_egg(shop_index: int) -> void:
@@ -513,6 +579,8 @@ func genome_display(genome: Genome) -> String:
 ## The routine the player edits on the sheet. It goes to the game only with "Salvar rotina".
 var draft_steps: Array[int] = []
 var draft_rules: Array[Dictionary] = []
+var draft_meal_rules: Array[Dictionary] = []
+var draft_default_meal: int = Dragon.Meal.NORMAL
 
 
 ## Opens the sheet with a draft equal to the current routine.
@@ -523,6 +591,8 @@ func show_sheet(dragon_id: int) -> void:
 		return
 	draft_steps = dragon.routine.steps.duplicate()
 	draft_rules = dragon.routine.rules.duplicate(true)
+	draft_meal_rules = dragon.routine.meal_rules.duplicate(true)
+	draft_default_meal = dragon.routine.default_meal
 	draw_sheet(dragon_id)
 
 
@@ -545,15 +615,6 @@ func draw_sheet(dragon_id: int) -> void:
 	add_label("Estado", 22)
 	add_label("Fadiga %d — Tensão %d — Motivação %d — Fome %d" % [dragon.fatigue, dragon.tension,
 		dragon.motivation, dragon.hunger])
-	var meal_row := HBoxContainer.new()
-	content.add_child(meal_row)
-	add_label("Refeição:", 16, meal_row)
-	var meal_names: Array[String] = []
-	for meal in MEAL_NAMES.size():
-		meal_names.append("%s (%d por semana)" % [MEAL_NAMES[meal], game.rules.state_rules.meal_costs[meal]])
-	add_options(meal_names, dragon.meal, meal_row).item_selected.connect(
-		func(index: int) -> void: on_set_meal(dragon_id, index))
-
 	add_routine_editor(dragon_id)
 
 	add_label("Genoma", 22)
@@ -580,6 +641,7 @@ func draw_sheet(dragon_id: int) -> void:
 
 func add_options(names: Array[String], selected: int, parent: Node) -> OptionButton:
 	var options := OptionButton.new()
+	options.custom_minimum_size.y = BUTTON_MIN_HEIGHT
 	for option_name in names:
 		options.add_item(option_name)
 	options.select(selected)
@@ -587,8 +649,8 @@ func add_options(names: Array[String], selected: int, parent: Node) -> OptionBut
 	return options
 
 
-## The list (up to 8 steps) and the rules (up to 3) on Fadiga or Tensão. The game refuses an
-## invalid routine (vault/llm/Treino semanal.md, Semana e rotina).
+## The list (up to 8 steps), the rules (up to 3) on Fadiga or Tensão, and the meal rules (up to 3) on
+## Fome with the "senão". The game refuses an invalid routine (vault/llm/Treino semanal.md, Semana e rotina).
 func add_routine_editor(dragon_id: int) -> void:
 	add_label("Rotina", 22)
 	add_label("Lista (repete):")
@@ -596,6 +658,7 @@ func add_routine_editor(dragon_id: int) -> void:
 	for training in TRAINING_NAMES.size():
 		action_names.append(action_name(training))
 	action_names.append(action_name(Routine.REST))
+	action_names.append(action_name(Routine.WORK))
 	for i in draft_steps.size():
 		var row := HBoxContainer.new()
 		content.add_child(row)
@@ -617,13 +680,14 @@ func add_routine_editor(dragon_id: int) -> void:
 		add_label("Se", 16, row)
 		add_options(ATTRIBUTE_NAMES, rule["attribute"], row).item_selected.connect(
 			func(index: int) -> void: rule["attribute"] = index)
-		add_label("for", 16, row)
+		add_options(Routine.COMPARATOR_TEXTS, rule["comparator"], row).item_selected.connect(
+			func(index: int) -> void: rule["comparator"] = index)
 		var threshold := SpinBox.new()
 		threshold.max_value = Routine.MAX_THRESHOLD
 		threshold.value = rule["threshold"]
 		threshold.value_changed.connect(func(value: float) -> void: rule["threshold"] = int(value))
 		row.add_child(threshold)
-		add_label("ou mais:", 16, row)
+		add_label(":", 16, row)
 		add_options(action_names, action_index(rule["action"]), row).item_selected.connect(
 			func(index: int) -> void: rule["action"] = index_action(index))
 		add_button("Tirar", func() -> void:
@@ -632,14 +696,46 @@ func add_routine_editor(dragon_id: int) -> void:
 	add_button("+ Regra", func() -> void:
 		draft_rules.append(game.rules.new_routine_rule())
 		draw_sheet(dragon_id))
+
+	add_label("Refeição (a primeira regra verdadeira decide, com a Fome depois da partida):")
+	var meal_names: Array[String] = []
+	for meal in MEAL_NAMES.size():
+		meal_names.append("%s (%d por semana)" % [MEAL_NAMES[meal], game.rules.state_rules.meal_costs[meal]])
+	for i in draft_meal_rules.size():
+		var rule := draft_meal_rules[i]
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		add_label("Se a Fome for", 16, row)
+		add_options(Routine.COMPARATOR_TEXTS, rule["comparator"], row).item_selected.connect(
+			func(index: int) -> void: rule["comparator"] = index)
+		var threshold := SpinBox.new()
+		threshold.min_value = Dragon.MIN_HUNGER
+		threshold.max_value = Dragon.MAX_HUNGER
+		threshold.value = rule["threshold"]
+		threshold.value_changed.connect(func(value: float) -> void: rule["threshold"] = int(value))
+		row.add_child(threshold)
+		add_label(":", 16, row)
+		add_options(meal_names, rule["meal"], row).item_selected.connect(
+			func(index: int) -> void: rule["meal"] = index)
+		add_button("Tirar", func() -> void:
+			draft_meal_rules.remove_at(i)
+			draw_sheet(dragon_id), row)
+	var else_row := HBoxContainer.new()
+	content.add_child(else_row)
+	add_label("Senão:", 16, else_row)
+	add_options(meal_names, draft_default_meal, else_row).item_selected.connect(
+		func(index: int) -> void: draft_default_meal = index)
+	add_button("+ Regra de refeição", func() -> void:
+		draft_meal_rules.append(game.rules.new_meal_rule())
+		draw_sheet(dragon_id))
 	add_button("Salvar rotina", func() -> void: on_save_routine(dragon_id))
 	add_template_editor(dragon_id)
 
 
-## Saved routines: a copy of the list and the rules, with a name (vault/llm/Treino semanal.md, Rotina salva).
+## Saved routines: a copy of the list, the rules and the meal, with a name (vault/llm/Treino semanal.md, Rotina salva).
 func add_template_editor(dragon_id: int) -> void:
 	add_label("Modelos de rotina", 22)
-	add_label("O modelo guarda a rotina salva do dragão. Aplicar um modelo copia a lista e as regras, e a lista recomeça do passo 1.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_label("O modelo guarda a rotina salva do dragão. Aplicar um modelo copia a lista, as regras e a refeição, e a lista recomeça do passo 1.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var save_row := HBoxContainer.new()
 	content.add_child(save_row)
 	var name_field := LineEdit.new()
@@ -676,25 +772,26 @@ static func _training_names() -> Array[String]:
 	return names
 
 
-## Option index of an action: the 7 trainings first, then rest.
+## Option index of an action: the 7 trainings first, then rest, then work.
 func action_index(action: int) -> int:
+	if action == Routine.WORK:
+		return TRAINING_NAMES.size() + 1
 	return TRAINING_NAMES.size() if action == Routine.REST else action
 
 
 func index_action(index: int) -> int:
+	if index == TRAINING_NAMES.size() + 1:
+		return Routine.WORK
 	return Routine.REST if index == TRAINING_NAMES.size() else index
 
 
+## Checks the meal first, so a refusal changes nothing.
 func on_save_routine(dragon_id: int) -> void:
-	refusal = game.set_routine(dragon_id, draft_steps, draft_rules)
+	refusal = Routine.meal_error(draft_meal_rules, draft_default_meal, game.rules.routine_max_meal_rules)
 	if refusal == "":
-		save_now()
-	draw_sheet(dragon_id)
-
-
-## The meal changes at once: it is a setting, not an action.
-func on_set_meal(dragon_id: int, meal: int) -> void:
-	refusal = game.set_meal(dragon_id, meal)
+		refusal = game.set_routine(dragon_id, draft_steps, draft_rules)
+	if refusal == "":
+		refusal = game.set_meal_routine(dragon_id, draft_meal_rules, draft_default_meal)
 	if refusal == "":
 		save_now()
 	draw_sheet(dragon_id)
@@ -753,6 +850,7 @@ func add_parent_choice(role: String, sex: Dragon.Sex, chosen_id: int) -> Dragon:
 		add_label("Nenhum dragão %s no rancho." % SEX_NAMES[sex].to_lower())
 		return null
 	var picker := OptionButton.new()
+	picker.custom_minimum_size.y = BUTTON_MIN_HEIGHT
 	content.add_child(picker)
 	var chosen: Dragon = options[0]
 	for i in options.size():
@@ -1029,6 +1127,7 @@ func show_championship(kingdom := championship_kingdom) -> void:
 				label.add_theme_color_override("font_color", Color.GOLD)
 			else:
 				add_label("    %s" % rival_stats_text(championship.rivals[row["rival"]]), 14)
+				add_label("    %s" % resistance_text(championship.rivals[row["rival"]].genome), 14)
 	add_label("Resultados", 22)
 	var any := false
 	for week in rules.match_weeks():
@@ -1246,22 +1345,42 @@ func add_imperial_end_card(end: Dictionary) -> void:
 
 # --- Amistoso (vault/llm/Amistoso.md) ---
 
-## The Amistosos of the week, and the choice of a dragon and a bet. The player sees the opponent and
-## all its stats before the confirmation. dragon_id, when in the ranch, is the dragon the picker shows.
+## The marks for the next Amistoso, and the mark of a dragon and a bet. The player sees the opponent
+## (the probable one before the week of the Amistoso) and all its stats before the confirmation.
+## dragon_id, when in the ranch, is the dragon the picker shows.
 func show_friendly(dragon_id := 0) -> void:
 	clear_content()
 	add_label(SCREENS["friendly"], 28)
 	add_label("Dinheiro: %d" % game.money)
 	show_refusal()
-	if not game.is_friendly_week():
-		add_label("Esta semana não tem Amistoso. Semanas do ano com Amistoso: %s." % ", ".join(PackedStringArray(
-			game.rules.friendly_weeks.map(func(week: int) -> String: return str(week)))))
+	var in_week := game.is_friendly_week()
+	if game.next_friendly_week() == 0:
+		add_label("Não há semana de Amistoso no calendário.")
 		add_button("Voltar", show_week).grab_focus()
 		return
+	add_label("Próximo Amistoso: %s%s." % [Calendar.text(game.next_friendly_week()), " (esta semana)" if in_week else ""])
 	add_label("Vitória: recebe o dobro da aposta. Empate: recebe a aposta de volta. Derrota: perde a aposta.")
+	if not in_week:
+		add_label("O oponente é escolhido no início da semana do Amistoso. Você pode cancelar até a semana anterior.")
 	for friendly: Dictionary in game.friendlies:
-		add_label("%s contra %s — aposta %d" % [dragon_name(friendly["dragon"]),
-			game.championship.rivals[friendly["rival"]].name, friendly["bet"]])
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		var rival: Rival = game.championship.rivals[friendly["rival"]] if friendly.has("rival") \
+			else game.friendly_opponent(friendly["dragon"])
+		var opponent := "nenhum Rival no Reino do Leste"
+		if rival != null:
+			opponent = ("" if friendly.has("rival") else "oponente provável ") + "%s (Vitalidade %d)" % [rival.name,
+				roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age)))]
+		add_wrapping_label("%s contra %s — aposta %d" % [dragon_name(friendly["dragon"]), opponent, friendly["bet"]], row)
+		if not in_week:
+			add_button("Cancelar", func() -> void:
+				refusal = game.cancel_friendly(friendly["dragon"])
+				if refusal == "":
+					save_now()
+				show_friendly(dragon_id), row)
+		if rival != null:
+			add_label("    %s" % rival_stats_text(rival), 14)
+			add_label("    %s" % resistance_text(rival.genome), 14)
 	var free := game.dragons.filter(func(dragon: Dragon) -> bool: return game.friendly_of(dragon.id).is_empty())
 	if free.is_empty():
 		add_label("Nenhum dragão livre para o Amistoso.")
@@ -1282,7 +1401,7 @@ func show_friendly(dragon_id := 0) -> void:
 		add_label("O Reino do Leste não tem Rival para o Amistoso.")
 		add_button("Voltar", show_week).grab_focus()
 		return
-	add_label("Oponente: %s — Vitalidade %d" % [rival.name,
+	add_label("%s: %s — Vitalidade %d" % ["Oponente" if in_week else "Oponente provável", rival.name,
 		roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age)))], 20)
 	add_label("    %s" % rival_stats_text(rival), 14)
 	add_label("    %s" % resistance_text(rival.genome), 14)
@@ -1293,7 +1412,7 @@ func show_friendly(dragon_id := 0) -> void:
 	bet.min_value = 1
 	bet.max_value = maxi(game.money, 1)
 	row.add_child(bet)
-	add_button("Confirmar e pagar", func() -> void:
+	add_button("Marcar e pagar", func() -> void:
 		refusal = game.enter_friendly(dragon.id, int(bet.value))
 		if refusal == "":
 			save_now()

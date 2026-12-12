@@ -7,7 +7,7 @@ extends RefCounted
 ## INVALID is a broken file: the store tries the backup.
 enum Status { OK, NEWER, INVALID, CANNOT_MIGRATE }
 
-const CURRENT_VERSION := 3
+const CURRENT_VERSION := 7
 ## Version 1 is the old design (monsters with breeds). It cannot become a dragon save
 ## (vault/llm/Save.md, Migração impossível).
 const OLD_DESIGN_TEXT := "Este save é do design antigo e não abre nesta versão do jogo."
@@ -20,7 +20,60 @@ const BEFORE_DECEMBER_TEXT := "Este save é de antes das mudanças de dezembro e
 ## Add one function here each time CURRENT_VERSION goes up.
 static func migrations() -> Array[Callable]:
 	return [func(_data: Dictionary) -> Variant: return OLD_DESIGN_TEXT,
-		func(_data: Dictionary) -> Variant: return BEFORE_DECEMBER_TEXT]
+		func(_data: Dictionary) -> Variant: return BEFORE_DECEMBER_TEXT,
+		_add_starting_egg_choice,
+		_rules_at_least,
+		_meal_in_the_routine,
+		_friendly_marks]
+
+
+## 3 -> 4: a save from before the starting egg does not show the choice (vault/llm/Ovo.md, Ovo inicial).
+static func _add_starting_egg_choice(data: Dictionary) -> Variant:
+	if data.get("game") is Dictionary:
+		data["game"]["starting_egg_chosen"] = true
+	return data
+
+
+## 4 -> 5: a routine rule had no comparator and meant "N or more" (v0.4, issue #96).
+static func _rules_at_least(data: Dictionary) -> Variant:
+	var game: Variant = data.get("game")
+	if not game is Dictionary:
+		return data
+	var routines: Array = []
+	for dragon: Variant in game.get("dragons", []):
+		if dragon is Dictionary and dragon.get("routine") is Dictionary:
+			routines.append(dragon["routine"])
+	routines.append_array(game.get("templates", []))
+	for routine: Variant in routines:
+		if routine is Dictionary and routine.get("rules") is Array:
+			for rule: Variant in routine["rules"]:
+				if rule is Dictionary and not rule.has("comparator"):
+					rule["comparator"] = Routine.Comparator.GE
+	return data
+
+
+## 5 -> 6: the meal of a dragon becomes the "senão" of its routine, with no meal rules; a template gets
+## "senão: Refeição normal" (v0.4, issue #97).
+static func _meal_in_the_routine(data: Dictionary) -> Variant:
+	var game: Variant = data.get("game")
+	if not game is Dictionary:
+		return data
+	for dragon: Variant in game.get("dragons", []):
+		if dragon is Dictionary and dragon.get("routine") is Dictionary:
+			dragon["routine"]["meal_rules"] = []
+			dragon["routine"]["default_meal"] = dragon.get("meal", Dragon.Meal.NORMAL)
+			dragon.erase("meal")
+	for template: Variant in game.get("templates", []):
+		if template is Dictionary:
+			template["meal_rules"] = []
+			template["default_meal"] = Dragon.Meal.NORMAL
+	return data
+
+
+## 6 -> 7: a mark for the Amistoso can come before its week, with no "rival" yet (v0.4, issue #100).
+## A version 6 Amistoso is confirmed in its week with its opponent: it stays as it is.
+static func _friendly_marks(data: Dictionary) -> Variant:
+	return data
 
 
 ## The save of a game: the state and the week report the player did not see yet.

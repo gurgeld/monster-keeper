@@ -104,7 +104,8 @@ Fome positiva = com fome (o ganho cai). Fome negativa = bem alimentado (o ganho 
 - Um dragão novo começa com "senão: Refeição normal" e sem regras de refeição. Assim ele come como antes.
 - **Em +100**, o dragão **morre**. O jogo mostra um aviso quando a Fome chega a **80** (o aviso para o "Avançar até um aviso").
 - **Consequência:** com refeição pobre, um treino por semana sobe a Fome em 4 (5 + 5 − 6). Em cerca de 25 semanas, o dragão morre.
-- *Regra provisória a manter:* se o dinheiro não paga a refeição, ela cai para pobre, que paga o que der. O dinheiro nunca fica negativo.
+- **Sem dinheiro, sem comida:** se o dinheiro não paga a refeição que a rotina escolheu, o dragão fica sem comida nesta semana. Ele não paga nada, e a refeição não diminui a Fome. O jogo paga as refeições dragão por dragão, antes do gasto administrativo. O dinheiro nunca fica negativo. *Decisão do Daniel (v0.4).*
+  - Isso vale só para a semana: a rotina não muda. **Por quê:** a regra é simples e clara para o jogador. Antes, a refeição caía para pobre e pagava o que desse (regra provisória). Essa regra escondia a falta de dinheiro. Agora a falta de dinheiro tem uma consequência visível na Fome.
 
 **Por quê refeição e não ação:** uma ação de comer competiria com o treino pela única ação da semana. A refeição é uma troca entre dinheiro e ganho do treino.
 
