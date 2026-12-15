@@ -1351,7 +1351,7 @@ func duelist_with(attacks: Array[int], intelligence: int, focus: int) -> Duelist
 func test_focus_gets_the_highest_chance_and_free_follows_the_highest_stat() -> bool:
 	var chances := FightRules.attack_chances(duelist_with([508, 508, 598], 598, Duelist.BITE))
 	check(is_equal_approx(chances[1], 0.732) and is_equal_approx(chances[0], 0.134) and is_equal_approx(chances[2], 0.134),
-		"Foco Mordida: Mordida 73.2%, also with a higher Fogo (got %s)" % [chances])
+		"Foco Mordida: Mordida 73.2%%, also with a higher Fogo (got %s)" % [chances])
 	check(FightRules.attack_chances(duelist_with([10, 20, 30], 1000, Duelist.STRIKE)) == [1.0, 0.0, 0.0],
 		"Intelligence 1000 always uses the attack of the Foco")
 	check(FightRules.attack_chances(duelist_with([10, 20, 30], 1500, Duelist.FREE)) == [0.0, 0.0, 1.0],
