@@ -79,6 +79,7 @@ func new_rival() -> Rival:
 	_train(rival, rng.randi_range(rules.entry_weeks_min, rules.entry_weeks_max))
 	rival.career = rng.randi_range(rules.career_min, rules.career_max)
 	rival.name = _new_name(rival_seed)
+	rival.temperament = Rival.roll_temperament(game_seed, rival.id)
 	rivals[rival.id] = rival
 	return rival
 
@@ -174,8 +175,13 @@ func play_week(week_of_year: int, player: Duelist = null) -> Array[Dictionary]:
 				else:
 					var x := player if a == PLAYER else _duelist(a)
 					var y := player if b == PLAYER else _duelist(b)
+					var week_id := absolute_week(year, week_of_year)
+					if a != PLAYER:
+						rivals[a].choose(x, y, week_id, Game.event_seed(game_seed, week_id, a, "championship_choice"))
+					if b != PLAYER:
+						rivals[b].choose(y, x, week_id, Game.event_seed(game_seed, week_id, b, "championship_choice"))
 					bout["result"] = FightRules.fight(x, y, game_rules.fight_balance)
-					FightHistory.record(x, y, bout["result"])
+					FightHistory.record(x, y, bout["result"], week_id)
 				played.append(bout)
 	results.append_array(played)
 	return played
@@ -183,6 +189,11 @@ func play_week(week_of_year: int, player: Duelist = null) -> Array[Dictionary]:
 
 func _duelist(id: int) -> Duelist:
 	return rivals[id].duelist(rules.rival_age)
+
+
+## The absolute week of a week of the year (Calendar): the hidden seasons give weeks below 1.
+static func absolute_week(year_of_week: int, week_of_year: int) -> int:
+	return (year_of_week - 1) * Calendar.WEEKS_PER_YEAR + week_of_year
 
 
 func _vitality(id: int) -> float:
@@ -378,7 +389,8 @@ static func _is_rival(rival: Variant) -> bool:
 	return Game._has_whole_numbers(rival, ["id", "career", "seasons"]) and rival.get("name") is String \
 		and Genome.is_valid_text(rival.get("genome")) \
 		and Game._is_list_of(rival.get("stats"), Game._is_whole_number) and rival["stats"].size() == TrainingRules.Stat.size() \
-		and FightHistory.is_valid(rival.get("history"))
+		and FightHistory.is_valid(rival.get("history")) \
+		and Game._has_whole_numbers(rival, ["temperament"]) and int(rival["temperament"]) in range(RivalChoice.NAMES.size())
 
 
 static func from_dict(data: Dictionary, rules_of_game: GameRules, seed_of_game: int) -> Championship:

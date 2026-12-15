@@ -1095,8 +1095,9 @@ func _run_friendlies(motivation_changes: Dictionary) -> Array[Dictionary]:
 		player.stats = rules.state_rules.fight_stats(player.stats, dragon.fatigue, dragon.tension)
 		var rival: Rival = championship.rivals[friendly["rival"]]
 		var opponent := rival.duelist(rules.championship_rules.rival_age)
+		rival.choose(opponent, player, week, event_seed(game_seed, week, rival.id, "friendly_choice"))
 		var result := FightRules.fight(player, opponent, rules.fight_balance)
-		FightHistory.record(player, opponent, result)
+		FightHistory.record(player, opponent, result, week)
 		motivation_changes[dragon.id] = motivation_changes.get(dragon.id, 0) \
 			+ rules.state_rules.match_motivation(result, dragon.encounter_with(rival.id))
 		dragon.record_encounter(rival.id, result)

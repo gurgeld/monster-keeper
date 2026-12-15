@@ -1199,6 +1199,7 @@ func show_rival(id: int) -> void:
 		roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age)))], 20)
 	add_label(rival_stats_text(rival))
 	add_label(resistance_text(rival.genome))
+	add_label("Temperamento: %s" % RivalChoice.NAMES[rival.temperament])
 	add_history(rival.name, rival.history)
 	add_button("Voltar", show_championship.bind(championship_kingdom)).grab_focus()
 

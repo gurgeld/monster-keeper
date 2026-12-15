@@ -14,12 +14,23 @@ var recent: Array[Dictionary] = []
 ## Fights of the season with each Foco (STRIKE, BITE, FIRE, FREE) and each Guarda (STRIKE, BITE, FIRE, OPEN).
 var focus_counts: Array[int] = [0, 0, 0, 0]
 var guard_counts: Array[int] = [0, 0, 0, 0]
+## The absolute week of the last fight, and the fights of that week at the start of recent. Not in the
+## save: a week plays in one call.
+var _week := 0
+var _fights_in_week := 0
 
 
 ## Puts the fight of x against y in the 2 histories. result is the FightRules result seen from x.
-static func record(x: Duelist, y: Duelist, result: int) -> void:
-	x.history._add(y.name, x, result)
-	y.history._add(x.name, y, -result)
+## week is the absolute week of the fight.
+static func record(x: Duelist, y: Duelist, result: int, week: int) -> void:
+	x.history._add(y.name, x, result, week)
+	y.history._add(x.name, y, -result, week)
+
+
+## The last fights before this absolute week, the newest first: a choice of this week does not see the
+## fights of this week (vault/llm/Rivais.md, Temperamento).
+func before_week(week: int) -> Array[Dictionary]:
+	return recent.slice(_fights_in_week) if week == _week else recent
 
 
 ## Week 1: the counts of the season restart. The last fights stay.
@@ -28,7 +39,11 @@ func restart_counts() -> void:
 	guard_counts.fill(0)
 
 
-func _add(opponent: String, duelist: Duelist, result: int) -> void:
+func _add(opponent: String, duelist: Duelist, result: int, week: int) -> void:
+	if week != _week:
+		_week = week
+		_fights_in_week = 0
+	_fights_in_week += 1
 	var chances := FightRules.attack_chances(duelist)
 	var highest: float = chances.max()
 	var attacks := []

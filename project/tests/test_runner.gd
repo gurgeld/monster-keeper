@@ -206,6 +206,16 @@ func _initialize() -> void:
 		"test_history_keeps_5_fights_and_the_counts_restart_in_week_1",
 		"test_save_keeps_the_history_of_the_dragons_and_the_rivals",
 		"test_version_9_save_gets_an_empty_history",
+		"test_stubborn_rival_focuses_its_highest_stat_and_guards_the_highest_stat_of_the_opponent",
+		"test_studious_rival_focuses_the_highest_damage_and_guards_the_most_used_focus",
+		"test_studious_rival_counts_each_attack_of_a_free_fight_and_breaks_a_tie_by_the_last",
+		"test_clever_rival_focuses_the_2nd_damage_when_the_opponent_guards_the_1st",
+		"test_unpredictable_rival_rolls_focus_and_guard_by_the_seed",
+		"test_rival_gets_a_temperament_by_its_seed_at_birth",
+		"test_rivals_choose_by_temperament_in_every_competition",
+		"test_rival_chooses_with_the_history_until_the_week_before",
+		"test_save_keeps_the_temperament_of_the_rivals",
+		"test_version_10_save_gets_the_temperament_of_each_rival_by_its_seed",
 		"test_friendly_entry_refusals",
 		"test_refusal_turns_a_friendly_into_a_defeat_by_walkover",
 		"test_1_competition_per_dragon_per_week",
@@ -3013,6 +3023,8 @@ func graded_championship(careers := {}) -> Championship:
 			rival.genome = Genome.parse("")
 			var value := 900 - division * 300 - i * 30
 			rival.stats.assign([value, value, value, value, value, value])
+			# Teimosos with all stats equal: the 2 sides choose Golpe and Golpe, so the strength decides.
+			rival.temperament = RivalChoice.STUBBORN
 			rival.career = careers.get(division * 8 + i, 99)
 			championship.divisions[0][division].append(rival.id)
 	championship.start_season(1)
@@ -3946,11 +3958,14 @@ func test_fight_choice_refuses_values_out_of_the_lists() -> bool:
 	return true
 
 
-## The Rival hits with Golpe (Livre: its highest stat). With all stats 520, the dragon loses with
-## Aberta (Rounds2die 14.3 against 15.3) and wins with Guarda Golpe (16.8 against 15.3).
+## The Rival hits with Golpe (a Teimoso: its highest stat). With all stats 520, the dragon loses with
+## Aberta (Rounds2die 14.3 against 15.3) and wins with Guarda Golpe (16.8 against 15.3). The Guarda Golpe
+## of the Rival (the first of the 520s of the dragon) does not change the damage of a dragon with Livre:
+## (42 + 57 + 57) / 3 = 52, as with Aberta.
 func make_golpe_rival(rival: Rival) -> void:
 	rival.genome = Genome.parse("")
 	rival.stats.assign([800, 300, 300, 500, 500, 500])
+	rival.temperament = RivalChoice.STUBBORN
 
 
 func test_guard_of_the_player_changes_the_friendly_the_championship_and_the_imperial() -> bool:
@@ -4029,13 +4044,13 @@ func test_friendly_goes_in_the_history_of_the_2_dragons() -> bool:
 	var result: int = game.advance_week()["friendlies"][0]["result"]
 	check(dragon.history.recent == [{"opponent": rival.name, "focus": Duelist.FIRE, "guard": Duelist.STRIKE,
 		"attacks": [Duelist.FIRE], "result": result}], "the dragon keeps the fight (got %s)" % [dragon.history.recent])
-	# The Rival fights with Livre: the attack with the highest chance is Golpe, its highest stat.
-	check(rival.history.recent == [{"opponent": dragon.name, "focus": Duelist.FREE, "guard": Duelist.OPEN,
+	# The Rival is a Teimoso: Foco Golpe, its highest stat; Guarda Golpe, the first of the 520s of the dragon.
+	check(rival.history.recent == [{"opponent": dragon.name, "focus": Duelist.STRIKE, "guard": Duelist.STRIKE,
 		"attacks": [Duelist.STRIKE], "result": -result}], "the Rival keeps the fight (got %s)" % [rival.history.recent])
 	check(dragon.history.focus_counts == [0, 0, 1, 0] and dragon.history.guard_counts == [1, 0, 0, 0],
 		"the dragon counts its Foco and its Guarda")
-	check(rival.history.focus_counts == [0, 0, 0, 1] and rival.history.guard_counts == [0, 0, 0, 1],
-		"the Rival counts Livre and Aberta")
+	check(rival.history.focus_counts == [1, 0, 0, 0] and rival.history.guard_counts == [1, 0, 0, 0],
+		"the Rival counts its Foco and its Guarda")
 	return true
 
 
@@ -4175,6 +4190,224 @@ func test_version_9_save_gets_an_empty_history() -> bool:
 		and loaded.dragons[0].history.guard_counts == [0, 0, 0, 0], "the dragon gets an empty history")
 	check(loaded.championship.rivals.values().all(func(rival: Rival) -> bool:
 		return rival.history.recent.is_empty() and rival.history.focus_counts == [0, 0, 0, 0]), "the Rivais get an empty history")
+	return true
+
+
+## A duelist for the choice of the Rival: Golpe, Mordida, Fogo, then 100s, and the resistances.
+func chooser(attacks: Array[int], resistances: Array[float] = [1.0, 1.0, 1.0]) -> Duelist:
+	var stats: Array[int] = attacks.duplicate()
+	stats.append_array([100, 100, 100])
+	return Duelist.new(stats, resistances, 75)
+
+
+## A fight of the history with this Foco, Guarda and attacks of the highest chance.
+func past_fight(focus: int, guard: int, attacks: Array) -> Dictionary:
+	return {"opponent": "X", "focus": focus, "guard": guard, "attacks": attacks, "result": FightRules.DRAW}
+
+
+func test_stubborn_rival_focuses_its_highest_stat_and_guards_the_highest_stat_of_the_opponent() -> bool:
+	var me := chooser([300, 500, 400])
+	var opponent := chooser([200, 100, 600], [0.5, 2.0, 2.0])
+	# Its history and the resistances of the opponent change nothing.
+	var fights: Array[Dictionary] = [past_fight(Duelist.STRIKE, Duelist.FIRE, [Duelist.STRIKE])]
+	check(RivalChoice.choose(RivalChoice.STUBBORN, me, opponent, fights, 1) == [Duelist.BITE, Duelist.FIRE],
+		"Teimoso: Foco Mordida (its 500), Guarda Fogo (the 600 of the opponent)")
+	return true
+
+
+func test_studious_rival_focuses_the_highest_damage_and_guards_the_most_used_focus() -> bool:
+	var me := chooser([300, 500, 400])
+	# Damage without Guarda: Golpe 300 × 2.0 = 60, Mordida 500 × 0.5 = 25, Fogo 400 × 1.0 = 40. The Guarda
+	# Golpe of the opponent in the history does not count.
+	var opponent := chooser([600, 100, 200], [2.0, 0.5, 1.0])
+	opponent.guard = Duelist.STRIKE
+	var fights: Array[Dictionary] = [past_fight(Duelist.FIRE, Duelist.STRIKE, [Duelist.FIRE]),
+		past_fight(Duelist.FIRE, Duelist.STRIKE, [Duelist.FIRE]), past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]),
+		past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]), past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE])]
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1) == [Duelist.STRIKE, Duelist.FIRE],
+		"Estudioso: Foco Golpe (damage 60), Guarda Fogo (2 of the last 3 fights; the older Mordidas do not count)")
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, [] as Array[Dictionary], 1) == [Duelist.STRIKE, Duelist.STRIKE],
+		"Estudioso with no fights of the opponent: the Guarda of the Teimoso (its 600 of Golpe)")
+	return true
+
+
+func test_studious_rival_counts_each_attack_of_a_free_fight_and_breaks_a_tie_by_the_last() -> bool:
+	var me := chooser([300, 300, 300])
+	var opponent := chooser([100, 100, 100])
+	# Livre with Mordida and Fogo tied: 1 for each. Mordida 2, Fogo 1.
+	var fights: Array[Dictionary] = [past_fight(Duelist.FREE, Duelist.OPEN, [Duelist.BITE, Duelist.FIRE]),
+		past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]), past_fight(Duelist.STRIKE, Duelist.OPEN, [Duelist.STRIKE])]
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1)[1] == Duelist.BITE,
+		"each tied attack of a Livre fight counts 1")
+	# Golpe 1, Mordida 1, Fogo 1: the last Foco (Fogo) wins the tie.
+	fights = [past_fight(Duelist.FIRE, Duelist.OPEN, [Duelist.FIRE]), past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]),
+		past_fight(Duelist.STRIKE, Duelist.OPEN, [Duelist.STRIKE])]
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1)[1] == Duelist.FIRE, "a tie goes to the last Foco")
+	# Mordida and Fogo tied in the same last fight (Livre): the first in the order Golpe, Mordida, Fogo.
+	fights = [past_fight(Duelist.FREE, Duelist.OPEN, [Duelist.BITE, Duelist.FIRE])]
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1)[1] == Duelist.BITE,
+		"a tie in the same fight goes to the first in the order Golpe, Mordida, Fogo")
+	# A Foco fight with all chances equal (Inteligência 0) counts only its Foco.
+	fights = [past_fight(Duelist.FIRE, Duelist.OPEN, [Duelist.STRIKE, Duelist.BITE, Duelist.FIRE])]
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1)[1] == Duelist.FIRE, "a Foco fight counts its Foco")
+	return true
+
+
+func test_clever_rival_focuses_the_2nd_damage_when_the_opponent_guards_the_1st() -> bool:
+	# Damage: Golpe 60, Mordida 25, Fogo 40. The opponent uses Foco Mordida.
+	var me := chooser([300, 500, 400])
+	var opponent := chooser([600, 100, 200], [2.0, 0.5, 1.0])
+	var fights: Array[Dictionary] = [past_fight(Duelist.BITE, Duelist.STRIKE, [Duelist.BITE]),
+		past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]), past_fight(Duelist.BITE, Duelist.STRIKE, [Duelist.BITE])]
+	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1) == [Duelist.FIRE, Duelist.BITE],
+		"Esperto: Guarda Golpe in 2 of the last 3 fights, so Foco Fogo (the 2nd damage), Guarda Mordida")
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1) == [Duelist.STRIKE, Duelist.BITE],
+		"the Estudioso does not look at the Guarda")
+	fights[0]["guard"] = Duelist.FIRE
+	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1) == [Duelist.STRIKE, Duelist.BITE],
+		"Esperto: Guarda Golpe in 1 of the last 3 fights, so Foco Golpe")
+	fights.push_front(past_fight(Duelist.BITE, Duelist.STRIKE, [Duelist.BITE]))
+	fights.push_front(past_fight(Duelist.BITE, Duelist.FIRE, [Duelist.BITE]))
+	fights.push_front(past_fight(Duelist.BITE, Duelist.FIRE, [Duelist.BITE]))
+	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1)[0] == Duelist.STRIKE,
+		"Esperto: the older fights do not count")
+	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, [] as Array[Dictionary], 1) == [Duelist.STRIKE, Duelist.STRIKE],
+		"Esperto with no fights of the opponent: Foco Golpe, the Guarda of the Teimoso")
+	return true
+
+
+func test_unpredictable_rival_rolls_focus_and_guard_by_the_seed() -> bool:
+	var me := chooser([300, 500, 400])
+	var opponent := chooser([600, 100, 200])
+	var seen := {}
+	for choice_seed in 200:
+		var choice := RivalChoice.choose(RivalChoice.UNPREDICTABLE, me, opponent, [] as Array[Dictionary], choice_seed)
+		check(choice == RivalChoice.choose(RivalChoice.UNPREDICTABLE, me, opponent, [] as Array[Dictionary], choice_seed),
+			"the same seed gives the same choice")
+		check(choice[0] in [Duelist.STRIKE, Duelist.BITE, Duelist.FIRE] and choice[1] in [Duelist.STRIKE, Duelist.BITE, Duelist.FIRE],
+			"Foco and Guarda are among the 3 attacks (no Livre, no Aberta)")
+		seen[choice] = true
+	check(seen.size() == 9, "every pair of Foco and Guarda comes out (got %d)" % seen.size())
+	return true
+
+
+func test_rival_gets_a_temperament_by_its_seed_at_birth() -> bool:
+	var game := game_in_championship(570, all_stats(520))
+	var temperaments := {}
+	var seen := {}
+	for id: int in game.championship.rivals:
+		temperaments[id] = game.championship.rivals[id].temperament
+		seen[temperaments[id]] = true
+	check(seen.keys().all(func(temperament: int) -> bool: return temperament in range(4)) and seen.size() == 4,
+		"the 4 temperaments come out (got %s)" % [seen.keys()])
+	var again := game_in_championship(570, all_stats(520))
+	check(temperaments.keys().all(func(id: int) -> bool: return again.championship.rivals[id].temperament == temperaments[id]),
+		"the same seed gives the same temperaments")
+	advance_to(game, 53)
+	check(temperaments.keys().all(func(id: int) -> bool:
+		return not game.championship.rivals.has(id) or game.championship.rivals[id].temperament == temperaments[id]),
+		"the temperament does not change")
+	return true
+
+
+func test_rivals_choose_by_temperament_in_every_competition() -> bool:
+	# Amistoso: the Rival hits hardest with Golpe; the dragon has its highest stat in Fogo.
+	for temperament: int in [RivalChoice.STUBBORN, RivalChoice.STUDIOUS]:
+		var game := game_with_friendly_world(571, 520, [[["", 300]]], [])
+		var rival: Rival = game.championship.rivals[east_rival(game, 0, 0)]
+		make_golpe_rival(rival)
+		rival.temperament = temperament
+		var dragon: Dragon = game.dragons[0]
+		dragon.stats[Duelist.FIRE] = 600
+		advance_to(game, 9)
+		game.enter_friendly(dragon.id, 100)
+		game.set_fight_choice(dragon.id, Duelist.BITE, Duelist.OPEN)
+		game.advance_week()
+		check(last_fight(rival.history).get("focus") == Duelist.STRIKE and last_fight(rival.history).get("guard") == Duelist.FIRE,
+			"Amistoso, %s: Foco Golpe, Guarda Fogo, not the Foco Mordida of the player (got %s)" % [
+				RivalChoice.NAMES[temperament], last_fight(rival.history)])
+
+	# Campeonato: no Rival fights with Livre or Aberta, and the Teimosos follow their rule.
+	var world := game_in_championship(572, all_stats(520))
+	advance_to(world, 14)
+	var bouts := world.championship.results.filter(func(bout: Dictionary) -> bool:
+		return bout["week"] == 13 and bout["a"] != Championship.PLAYER and bout["b"] != Championship.PLAYER)
+	check(not bouts.is_empty(), "week 13 has matches between Rivais")
+	for bout: Dictionary in bouts:
+		for side: Array in [[bout["a"], bout["b"]], [bout["b"], bout["a"]]]:
+			var me: Rival = world.championship.rivals[side[0]]
+			var opponent: Rival = world.championship.rivals[side[1]]
+			var fight := last_fight(me.history)
+			check(fight["focus"] != Duelist.FREE and fight["guard"] != Duelist.OPEN, "Campeonato: a Rival chooses an attack")
+			if me.temperament == RivalChoice.STUBBORN:
+				check(me.stats[fight["focus"]] == me.stats.slice(0, 3).max()
+					and opponent.stats[fight["guard"]] == opponent.stats.slice(0, 3).max(), "Campeonato: the Teimoso follows its rule")
+
+	var imperial := game_in_imperial(573, all_stats(520))
+	advance_to(imperial, 54)
+	for bout: Dictionary in imperial.imperial.results:
+		for id: int in [bout["a"], bout["b"]]:
+			if id != Championship.PLAYER:
+				var fight := last_fight(imperial.championship.rivals[id].history)
+				check(fight["focus"] != Duelist.FREE and fight["guard"] != Duelist.OPEN, "Torneio Imperial: a Rival chooses an attack")
+	return true
+
+
+func test_rival_chooses_with_the_history_until_the_week_before() -> bool:
+	# In week 17 the Rival of the Amistoso also plays the Campeonato. Its opponent there, an Estudioso,
+	# sees only its Foco Fogo of the weeks before, not the Foco Golpe of the Amistoso of this week.
+	var pair := game_with_pair(528)
+	var game: Game = pair[0]
+	var dragon: Dragon = pair[1]
+	game.create_world()
+	advance_to(game, 17)
+	game.money = 1000
+	game.enter_friendly(dragon.id, 10)
+	var rival: Rival = game.friendly_opponent(dragon.id)
+	for other: Rival in game.championship.rivals.values():
+		other.temperament = RivalChoice.STUDIOUS
+	rival.temperament = RivalChoice.STUBBORN
+	rival.stats[Duelist.STRIKE] = rival.stats.max() + 100
+	rival.history.recent.assign([past_fight(Duelist.FIRE, Duelist.OPEN, [Duelist.FIRE])])
+	game.advance_week()
+	check(last_fight(rival.history).get("focus") == Duelist.STRIKE, "the Rival used Foco Golpe this week")
+	var bout: Dictionary = game.championship.results.filter(func(played: Dictionary) -> bool:
+		return played["week"] == 17 and (played["a"] == rival.id or played["b"] == rival.id))[0]
+	var opponent: Rival = game.championship.rivals[bout["b"] if bout["a"] == rival.id else bout["a"]]
+	check(last_fight(opponent.history).get("guard") == Duelist.FIRE,
+		"the Estudioso guards against Fogo (got %s)" % [last_fight(opponent.history)])
+	return true
+
+
+func test_save_keeps_the_temperament_of_the_rivals() -> bool:
+	var game := game_in_championship(574, all_stats(520))
+	var rival: Rival = game.championship.rivals.values()[0]
+	rival.temperament = RivalChoice.UNPREDICTABLE if rival.temperament != RivalChoice.UNPREDICTABLE else RivalChoice.CLEVER
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
+	check(parsed["status"] == SaveFormat.Status.OK, "the save opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(game.championship.rivals.keys().all(func(id: int) -> bool:
+		return loaded.championship.rivals[id].temperament == game.championship.rivals[id].temperament), "the temperaments survive the save")
+	var data := SaveFormat.make(game, {})
+	data["game"]["championship"]["rivals"][0]["temperament"] = 4
+	check(SaveFormat.parse(JSON.stringify(data))["status"] == SaveFormat.Status.INVALID, "an unknown temperament is invalid")
+	return true
+
+
+func test_version_10_save_gets_the_temperament_of_each_rival_by_its_seed() -> bool:
+	check(SaveFormat.CURRENT_VERSION >= 11, "the temperament changes the save version")
+	var game := game_in_championship(575, all_stats(520))
+	var data := SaveFormat.make(game, {})
+	data["save_version"] = 10
+	for rival: Dictionary in data["game"]["championship"]["rivals"]:
+		rival.erase("temperament")
+	var parsed := SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a version 10 save opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	# The seed of each Rival gives the temperament it got at birth.
+	check(game.championship.rivals.keys().all(func(id: int) -> bool:
+		return loaded.championship.rivals[id].temperament == game.championship.rivals[id].temperament),
+		"each Rival gets the temperament of its seed")
 	return true
 
 
@@ -4620,6 +4853,7 @@ func test_imperial_draw_goes_to_more_vitality_then_the_seed() -> bool:
 		for id: int in [game.imperial.qualified[0][0], game.imperial.qualified[2][1]]:
 			game.championship.rivals[id].genome = Genome.parse("")
 			game.championship.rivals[id].stats.assign(all_stats(500))
+			game.championship.rivals[id].temperament = RivalChoice.STUBBORN
 		bout = game.imperial.play_week(1)[0]
 		check(bout["result"] == FightRules.DRAW, "equal Rivais draw")
 		winners[bout["winner"] == bout["a"]] = true
