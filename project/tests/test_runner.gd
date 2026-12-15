@@ -131,7 +131,7 @@ func _initialize() -> void:
 		"test_seven_trainings_each_sum_200_percent",
 		"test_training_general_factor",
 		"test_training_gain_never_negative",
-		"test_training_gain_stops_at_999",
+		"test_training_gain_has_no_cap", "test_training_gain_can_be_zero",
 		"test_enchantment_word_normalization",
 		"test_enchantment_hash_follows_the_spreadsheet",
 		"test_enchantment_key_comes_from_the_game_seed",
@@ -2266,15 +2266,29 @@ func test_training_gain_never_negative() -> bool:
 	return true
 
 
-func test_training_gain_stops_at_999() -> bool:
+func test_training_gain_has_no_cap() -> bool:
 	var rules := training_rules()
 	var points: Array[int] = [995, 10, 10, 10, 10, 10]
 	var bonus: Array[float] = [1.7, 1.0, 1.0, 1.0, 1.0, 1.0]
+	# 100 × 1.7 / ∛995 = 17.06
 	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0, 1.0)
-	check(gains[TrainingRules.Stat.GOLPE] == 4, "995 pts gains only 4: the excess is lost")
-	points[TrainingRules.Stat.GOLPE] = 999
+	check(gains[TrainingRules.Stat.GOLPE] == 17, "995 pts gains 17: the stat goes above 999 (got %d)" % gains[0])
+	points[TrainingRules.Stat.GOLPE] = 1500
 	gains = rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0, 1.0)
-	check(gains[TrainingRules.Stat.GOLPE] == 0, "999 pts gains nothing")
+	check(gains[TrainingRules.Stat.GOLPE] == 14, "1500 pts still gains 14 (got %d)" % gains[0])
+	return true
+
+
+func test_training_gain_can_be_zero() -> bool:
+	var rules := training_rules()
+	var points: Array[int] = [100, 10, 10, 10, 10, 1000]
+	var bonus: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+	# Golpe training: Inteligência 1000 with Modificador 33.3% gets 100 × 0.333 / 10 = 3.33, × 0.25 = 0.83.
+	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0, 0.25)
+	check(gains[TrainingRules.Stat.INTELIGENCIA] == 0, "a small Modificador with a low age factor gains 0")
+	check(gains[TrainingRules.Stat.GOLPE] == 5, "the age factor multiplies the gain: 21.54 × 0.25 rounds down to 5")
+	gains = rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0, 0.0)
+	check(gains == [0, 0, 0, 0, 0, 0], "age factor 0 gains nothing")
 	return true
 
 
