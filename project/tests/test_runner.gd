@@ -214,6 +214,8 @@ func _initialize() -> void:
 		"test_rival_gets_a_temperament_by_its_seed_at_birth",
 		"test_rivals_choose_by_temperament_in_every_competition",
 		"test_rival_chooses_with_the_history_until_the_week_before",
+		"test_save_keeps_the_temperament_of_the_rivals",
+		"test_version_10_save_gets_the_temperament_of_each_rival_by_its_seed",
 		"test_friendly_entry_refusals",
 		"test_refusal_turns_a_friendly_into_a_defeat_by_walkover",
 		"test_1_competition_per_dragon_per_week",
@@ -4374,6 +4376,38 @@ func test_rival_chooses_with_the_history_until_the_week_before() -> bool:
 	var opponent: Rival = game.championship.rivals[bout["b"] if bout["a"] == rival.id else bout["a"]]
 	check(last_fight(opponent.history).get("guard") == Duelist.FIRE,
 		"the Estudioso guards against Fogo (got %s)" % [last_fight(opponent.history)])
+	return true
+
+
+func test_save_keeps_the_temperament_of_the_rivals() -> bool:
+	var game := game_in_championship(574, all_stats(520))
+	var rival: Rival = game.championship.rivals.values()[0]
+	rival.temperament = RivalChoice.UNPREDICTABLE if rival.temperament != RivalChoice.UNPREDICTABLE else RivalChoice.CLEVER
+	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
+	check(parsed["status"] == SaveFormat.Status.OK, "the save opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(game.championship.rivals.keys().all(func(id: int) -> bool:
+		return loaded.championship.rivals[id].temperament == game.championship.rivals[id].temperament), "the temperaments survive the save")
+	var data := SaveFormat.make(game, {})
+	data["game"]["championship"]["rivals"][0]["temperament"] = 4
+	check(SaveFormat.parse(JSON.stringify(data))["status"] == SaveFormat.Status.INVALID, "an unknown temperament is invalid")
+	return true
+
+
+func test_version_10_save_gets_the_temperament_of_each_rival_by_its_seed() -> bool:
+	check(SaveFormat.CURRENT_VERSION >= 11, "the temperament changes the save version")
+	var game := game_in_championship(575, all_stats(520))
+	var data := SaveFormat.make(game, {})
+	data["save_version"] = 10
+	for rival: Dictionary in data["game"]["championship"]["rivals"]:
+		rival.erase("temperament")
+	var parsed := SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a version 10 save opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	# The seed of each Rival gives the temperament it got at birth.
+	check(game.championship.rivals.keys().all(func(id: int) -> bool:
+		return loaded.championship.rivals[id].temperament == game.championship.rivals[id].temperament),
+		"each Rival gets the temperament of its seed")
 	return true
 
 

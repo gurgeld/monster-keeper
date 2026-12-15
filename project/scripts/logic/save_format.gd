@@ -7,7 +7,7 @@ extends RefCounted
 ## INVALID is a broken file: the store tries the backup.
 enum Status { OK, NEWER, INVALID, CANNOT_MIGRATE }
 
-const CURRENT_VERSION := 10
+const CURRENT_VERSION := 11
 ## Version 1 is the old design (monsters with breeds). It cannot become a dragon save
 ## (vault/llm/Save.md, Migração impossível).
 const OLD_DESIGN_TEXT := "Este save é do design antigo e não abre nesta versão do jogo."
@@ -27,7 +27,8 @@ static func migrations() -> Array[Callable]:
 		_friendly_marks,
 		_starting_dragon,
 		_free_and_open,
-		_empty_history]
+		_empty_history,
+		_rival_temperament]
 
 
 ## 3 -> 4: a save from before the starting egg does not show the choice (vault/llm/Ovo.md, Ovo inicial).
@@ -118,6 +119,17 @@ static func _empty_history(data: Dictionary) -> Variant:
 	for owner: Variant in owners:
 		if owner is Dictionary:
 			owner["history"] = FightHistory.new().to_dict()
+	return data
+
+
+## 10 -> 11: each Rival gets the temperament of its seed, as at birth (v0.5, issue #113).
+static func _rival_temperament(data: Dictionary) -> Variant:
+	var game: Variant = data.get("game")
+	if not (game is Dictionary and game.get("championship") is Dictionary and Game._is_number_text(game.get("game_seed"))):
+		return data
+	for rival: Variant in game["championship"].get("rivals", []):
+		if rival is Dictionary and Game._is_whole_number(rival.get("id")):
+			rival["temperament"] = Rival.roll_temperament(String(game["game_seed"]).to_int(), int(rival["id"]))
 	return data
 
 
