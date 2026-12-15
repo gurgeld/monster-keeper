@@ -290,6 +290,10 @@ func _initialize() -> void:
 		"test_top_bar_terms_have_hints",
 		"test_week_terms_have_hints",
 		"test_welcome_card_shows_only_before_the_first_week",
+		"test_week_grid_shows_the_plan_of_the_list_and_the_phase_changes",
+		"test_week_grid_rests_the_filhote_and_ends_in_the_week_of_the_death",
+		"test_week_grid_shows_the_conception_and_the_gestation",
+		"test_week_grid_shows_the_entered_matches",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -6013,4 +6017,100 @@ func test_welcome_card_shows_only_before_the_first_week() -> bool:
 	check(main.game.week == 2 and not "Bem-vindo ao rancho!" in screen_texts(main.content),
 		"the welcome card does not come back when the save opens")
 	main.free()
+	return true
+
+
+# --- 12-week grid of the sheet (spec #115, ticket #121) ---
+
+func grid_actions(grid: Array[Dictionary]) -> Array[int]:
+	var actions: Array[int] = []
+	for entry in grid:
+		actions.append(entry["action"])
+	return actions
+
+
+func test_week_grid_shows_the_plan_of_the_list_and_the_phase_changes() -> bool:
+	var game := Game.start(load_rules(), 5)
+	var dragon: Dragon = game.dragons[0]
+	var g := GOLPE_TRAINING
+	var rest := Routine.REST
+	var steps: Array[int] = [g, rest]
+	game.set_routine(dragon.id, steps, [])
+	dragon.age = 99
+	var grid := SheetScreen.week_grid(game, dragon, steps)
+	check(grid.size() == 12 and grid[0]["week"] == game.week and grid[11]["week"] == game.week + 11,
+		"the grid has the 12 next weeks (got %s)" % [grid])
+	check(grid_actions(grid) == [g, rest, g, rest, g, rest, g, rest, g, rest, g, rest],
+		"the grid repeats the list (got %s)" % [grid_actions(grid)])
+	check(grid[0]["age"] == 99 and grid[0]["events"].is_empty() and grid[1]["events"] == ["Fase: Adulto"],
+		"in week 100 of life the dragon gets to the Adulto phase (got %s)" % [grid.slice(0, 2)])
+	dragon.routine.next_step = 1
+	check(SheetScreen.week_grid(game, dragon, steps)[0]["action"] == rest, "the grid starts at the next step of the list")
+	var draft: Array[int] = [rest, g, g]
+	check(grid_actions(SheetScreen.week_grid(game, dragon, draft)).slice(0, 4) == [rest, g, g, rest],
+		"a changed list starts again at step 1, as the save of the routine does")
+	return true
+
+
+func test_week_grid_rests_the_filhote_and_ends_in_the_week_of_the_death() -> bool:
+	var game := Game.start(load_rules(), 6)
+	var dragon: Dragon = game.dragons[0]
+	var g := GOLPE_TRAINING
+	var rest := Routine.REST
+	var steps: Array[int] = [g, rest]
+	game.set_routine(dragon.id, steps, [])
+	dragon.age = 12
+	var grid := SheetScreen.week_grid(game, dragon, steps)
+	check(grid_actions(grid).slice(0, 5) == [rest, rest, rest, g, rest],
+		"the Filhote rests until week 14 of life, and its list does not move (got %s)" % [grid_actions(grid)])
+	check(grid[2]["events"] == ["Fase: Jovem"], "in week 15 of life the dragon is Jovem (got %s)" % [grid[2]])
+	dragon.age = 296
+	grid = SheetScreen.week_grid(game, dragon, steps)
+	check(grid.size() == 4 and grid[3]["age"] == 299 and grid[3]["events"] == ["Morte"],
+		"the grid ends in the week of the death (got %s)" % [grid])
+	return true
+
+
+func test_week_grid_shows_the_conception_and_the_gestation() -> bool:
+	var pair := game_with_pair(34)
+	var game: Game = pair[0]
+	var father: Dragon = pair[1]
+	var mother: Dragon = pair[2]
+	check(game.conceive(father.id, mother.id) == "", "the pair conceives in this week")
+	var grid := SheetScreen.week_grid(game, mother, mother.routine.steps)
+	check(grid[0]["action"] == Game.CONCEPTION and grid[0]["events"] == ["Gestação 1/9"],
+		"the mother conceives in week 1 of the gestation (got %s)" % [grid[0]])
+	check(grid[1]["action"] == mother.routine.steps[mother.routine.next_step], "the conception does not move the list")
+	check(grid[8]["events"] == ["Gestação 9/9", "Ovo"] and grid[9]["events"].is_empty(),
+		"the egg comes in week 9 of the gestation (got %s)" % [grid.slice(8, 10)])
+	var father_grid := SheetScreen.week_grid(game, father, father.routine.steps)
+	check(father_grid[0]["action"] == Game.CONCEPTION and father_grid[0]["events"].is_empty(), "the father has no gestation")
+	game.conceptions.clear()
+	mother.gestation_week = 7
+	grid = SheetScreen.week_grid(game, mother, mother.routine.steps)
+	check(grid[0]["events"] == ["Gestação 7/9"] and grid[2]["events"] == ["Gestação 9/9", "Ovo"],
+		"a gestation in its week 7 gives the egg in 2 weeks (got %s)" % [grid.slice(0, 3)])
+	return true
+
+
+func test_week_grid_shows_the_entered_matches() -> bool:
+	var game := Game.start(load_rules(), 7)
+	game.money += 100000
+	var dragon: Dragon = game.dragons[0]
+	check(game.enter_championship(dragon.id) == "", "the dragon enters the Campeonato")
+	# The dragon gets its place in the tables when the entries close, at the end of week 12.
+	for i in 12:
+		game.advance_week()
+	check(game.enter_friendly(dragon.id, 10) == "", "the dragon has the next Amistoso")
+	var grid := SheetScreen.week_grid(game, dragon, dragon.routine.steps)
+	check(grid[0]["week"] == 13, "the grid starts in week 13")
+	for entry in grid:
+		var week_of_year: int = Calendar.date(entry["week"])["week_of_year"]
+		var expected: Array[String] = []
+		# The Campeonato plays every 2 weeks from week 13 (data/championship_rules.tres).
+		if week_of_year % 2 == 1:
+			expected.append("Partida de competição")
+		if week_of_year == 14:
+			expected.append("Amistoso")
+		check(entry["events"] == expected, "week %d of the year shows %s (got %s)" % [week_of_year, expected, entry["events"]])
 	return true

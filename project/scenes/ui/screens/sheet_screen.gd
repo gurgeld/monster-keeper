@@ -9,6 +9,53 @@ var draft_rules: Array[Dictionary] = []
 var draft_meal_rules: Array[Dictionary] = []
 var draft_default_meal: int = Dragon.Meal.NORMAL
 
+## The weeks of the grid of the sheet (vault/llm/Fluxo de telas.md, Ficha do monstro).
+const GRID_WEEKS := 12
+
+
+## The plan of the next GRID_WEEKS weeks of a dragon with these steps of the list: [{"week" (absolute), "age" (week
+## of life at the start of the week), "action", "events": texts of the matches with entry, the gestation, the phase
+## changes and the death}]. Only the list: the rules can change the action in the week, so the grid shows only the
+## plan. A changed list starts again at step 1, as Game.set_routine does. The grid ends in the week of the death.
+static func week_grid(game: Game, dragon: Dragon, steps: Array[int]) -> Array[Dictionary]:
+	var rules := game.rules
+	var next_step := dragon.routine.next_step if steps == dragon.routine.steps else 0
+	var conceives := not game.conception_of(dragon.id).is_empty()
+	var gestation := dragon.gestation_week
+	if conceives and game.conception_of(dragon.id)[1] == dragon.id:
+		gestation = 1
+	var friendly_week := game.next_friendly_week() if not game.friendly_of(dragon.id).is_empty() else 0
+	var year: int = Calendar.date(game.week)["year"]
+	var grid: Array[Dictionary] = []
+	for i in GRID_WEEKS:
+		var week := game.week + i
+		var age := dragon.age + i
+		var action: int
+		if rules.is_filhote(age):
+			action = Routine.REST
+		elif i == 0 and conceives:
+			action = Game.CONCEPTION
+		else:
+			action = steps[next_step]
+			next_step = (next_step + 1) % steps.size()
+		var events: Array[String] = []
+		if Calendar.date(week)["year"] == year and game.competes_this_week(dragon.id, week):
+			events.append("Partida de competição")
+		if week == friendly_week:
+			events.append("Amistoso")
+		if gestation > 0 and gestation + i <= rules.gestation_weeks:
+			events.append("Gestação %d/%d" % [gestation + i, rules.gestation_weeks])
+			if gestation + i == rules.gestation_weeks:
+				events.append("Ovo")
+		if age + 1 >= rules.life_weeks:
+			events.append("Morte")
+		elif rules.phase_of(age + 1) != rules.phase_of(age):
+			events.append("Fase: %s" % rules.phase_names[rules.phase_of(age + 1)])
+		grid.append({"week": week, "age": age, "action": action, "events": events})
+		if age + 1 >= rules.life_weeks:
+			break
+	return grid
+
 
 ## Opens the sheet with a draft equal to the current routine.
 func open(dragon_id: int) -> void:
