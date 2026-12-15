@@ -299,6 +299,7 @@ func _initialize() -> void:
 		"test_a_new_screen_opens_at_the_top_and_a_redraw_keeps_the_scroll",
 		"test_rename_refusal_on_the_week_shows_at_the_top_once",
 		"test_week_report_shows_the_important_items_first",
+		"test_state_bar_has_the_colour_of_its_kind",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -6333,4 +6334,19 @@ func test_week_report_shows_the_important_items_first() -> bool:
 	sorted.sort()
 	check(not -1 in indexes and indexes == sorted, "the report shows %s in this order (got %s)" % [expected, texts])
 	main.free()
+	return true
+
+
+## The fill of a state bar has the colour of the texts of its kind (ui/theme.tres): orange for a warning,
+## the text colour for a neutral bar.
+func test_state_bar_has_the_colour_of_its_kind() -> bool:
+	var box := VBoxContainer.new()
+	var cases := {Components.Kind.WARNING: Color("#c76a12"), Components.Kind.DANGER: Color("#b3362b"),
+		Components.Kind.NEUTRAL: Color("#4a3527")}
+	for kind: Components.Kind in cases:
+		var row := Components.state_bar(box, "Fadiga 60 · Cansada", 60, 0, 100, kind, "▲12")
+		var bar: ProgressBar = row.find_children("*", "ProgressBar", true, false)[0]
+		var fill := (bar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color
+		check(fill.is_equal_approx(cases[kind]), "a bar of kind %d has the colour %s (got %s)" % [kind, cases[kind], fill])
+	box.free()
 	return true

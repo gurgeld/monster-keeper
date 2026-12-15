@@ -158,10 +158,10 @@ static func state_bar(parent: Node, text: String, value: int, min_value: int, ma
 	bar.custom_minimum_size = Vector2(200, 20)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	# The colours of the bar are the colours of the texts of the same kind in the theme.
-	var theme := ThemeDB.get_project_theme()
-	var text_colour := theme.get_color(&"font_color", &"Label")
-	var fill_colour := text_colour if kind == Kind.NEUTRAL else theme.get_color(&"font_color", LABEL_VARIATIONS[kind])
+	# The colours of the bar are the colours of the texts of the same kind in the theme. The row finds them in
+	# the themes it can see, or in the default theme.
+	var text_colour := row.get_theme_color(&"font_color", &"Label")
+	var fill_colour := text_colour if kind == Kind.NEUTRAL else row.get_theme_color(&"font_color", LABEL_VARIATIONS[kind])
 	bar.add_theme_stylebox_override("background", _bar_style(Color(text_colour, 0.15)))
 	bar.add_theme_stylebox_override("fill", _bar_style(fill_colour))
 	row.add_child(bar)
