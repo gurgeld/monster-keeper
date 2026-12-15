@@ -163,10 +163,6 @@ func power_text(genome: Genome) -> String:
 # --- Week ---
 
 func show_week() -> void:
-	# The choice of the starting egg comes before the Week and the shop (vault/llm/Ovo.md, Ovo inicial).
-	if not game.starting_egg_chosen:
-		show_starting_eggs()
-		return
 	clear_content()
 	add_label(Calendar.text(game.week), 28)
 	show_save_warnings()
@@ -413,30 +409,6 @@ func add_egg(egg: Egg, title: String) -> void:
 		var role := "Pai" if parent == egg.father else "Mãe"
 		add_label("%s: %s — %s" % [role, power_text(parent), bonus_text(parent)])
 		add_label("      %s" % resistance_text(parent))
-
-
-## The first screen of a new game: 3 starting eggs. Here the player sees the bonus of the genome of
-## the egg, because with no parents there is no other information (vault/llm/Ovo.md, Ovo inicial).
-func show_starting_eggs() -> void:
-	clear_content()
-	add_label("Escolha o ovo inicial", 28)
-	add_label("Escolha 1 ovo. Ele vai para os ovos guardados, sem custo. Os outros 2 somem.")
-	show_refusal()
-	var offered := game.starting_eggs()
-	for i in offered.size():
-		var egg := offered[i]
-		add_label("Ovo %s — %s" % [String.chr(65 + i), SEX_NAMES[egg.sex]], 20)
-		add_label("Pai: —   Mãe: —")
-		add_label("%s — %s" % [power_text(egg.genome), bonus_text(egg.genome)])
-		add_label("      %s" % resistance_text(egg.genome))
-		add_button("Escolher o ovo %s" % String.chr(65 + i), on_choose_starting_egg.bind(i))
-
-
-func on_choose_starting_egg(index: int) -> void:
-	refusal = game.choose_starting_egg(index)
-	if refusal == "":
-		save_now()
-	show_week()
 
 
 func on_buy_egg(shop_index: int) -> void:
@@ -898,8 +870,7 @@ func on_conceive(father_id: int, mother_id: int) -> void:
 
 func start_new_game() -> void:
 	# The game seed is rolled with no choice by the player.
-	game = Game.new(load(RULES_PATH) as GameRules, randi())
-	game.create_world()
+	game = Game.start(load(RULES_PATH) as GameRules, randi())
 	last_report = {}
 	save_now()
 	show_week()
@@ -1134,12 +1105,17 @@ func show_championship(kingdom := championship_kingdom) -> void:
 		var table := championship.standings(championship_kingdom, division)
 		for place in table.size():
 			var row: Dictionary = table[place]
-			var label := add_label("%dº  C%d  %s — %d pts (%dV %dE %dD) — Vitalidade %d" % [place + 1, row["label"] + 1,
-				competitor_name(row["rival"]), row["points"], row["wins"], row["draws"], row["losses"], roundi(row["vitality"])])
+			var line := HBoxContainer.new()
+			content.add_child(line)
+			var label := add_wrapping_label("%dº  C%d  %s — %d pts (%dV %dE %dD) — Vitalidade %d" % [place + 1,
+				row["label"] + 1, competitor_name(row["rival"]), row["points"], row["wins"], row["draws"], row["losses"],
+				roundi(row["vitality"])], line)
 			if row["rival"] == Championship.PLAYER:
 				label.add_theme_color_override("font_color", Color.GOLD)
 			else:
-				add_label("    %s" % rival_stats_text(championship.rivals[row["rival"]]), 14)
+				add_button("Ver Rival", show_rival.bind(row["rival"]), line)
+				add_label("    %s — %s" % [power_text(championship.rivals[row["rival"]].genome),
+					rival_stats_text(championship.rivals[row["rival"]])], 14)
 				add_label("    %s" % resistance_text(championship.rivals[row["rival"]].genome), 14)
 	add_label("Resultados", 22)
 	var any := false
@@ -1155,6 +1131,18 @@ func show_championship(kingdom := championship_kingdom) -> void:
 	if not any:
 		add_label("Nenhuma partida desta temporada ainda.")
 	add_button("Voltar", show_week).grab_focus()
+
+
+## The screen of a Rival: its Poder, Vitalidade, stats and resistances (vault/llm/Rivais.md).
+func show_rival(id: int) -> void:
+	var rival: Rival = game.championship.rivals[id]
+	clear_content()
+	add_label(rival.name, 28)
+	add_label("%s — Vitalidade %d" % [power_text(rival.genome),
+		roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age)))], 20)
+	add_label(rival_stats_text(rival))
+	add_label(resistance_text(rival.genome))
+	add_button("Voltar", show_championship.bind(championship_kingdom)).grab_focus()
 
 
 func rival_stats_text(rival: Rival) -> String:
@@ -1382,8 +1370,8 @@ func show_friendly(dragon_id := 0) -> void:
 			else game.friendly_opponent(friendly["dragon"])
 		var opponent := "nenhum Rival no Reino do Leste"
 		if rival != null:
-			opponent = ("" if friendly.has("rival") else "oponente provável ") + "%s (Vitalidade %d)" % [rival.name,
-				roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age)))]
+			opponent = ("" if friendly.has("rival") else "oponente provável ") + "%s (Vitalidade %d, %s)" % [rival.name,
+				roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age))), power_text(rival.genome)]
 		add_wrapping_label("%s contra %s — aposta %d" % [dragon_name(friendly["dragon"]), opponent, friendly["bet"]], row)
 		if not in_week:
 			add_button("Cancelar", func() -> void:
@@ -1414,8 +1402,8 @@ func show_friendly(dragon_id := 0) -> void:
 		add_label("O Reino do Leste não tem Rival para o Amistoso.")
 		add_button("Voltar", show_week).grab_focus()
 		return
-	add_label("%s: %s — Vitalidade %d" % ["Oponente" if in_week else "Oponente provável", rival.name,
-		roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age)))], 20)
+	add_label("%s: %s — Vitalidade %d — %s" % ["Oponente" if in_week else "Oponente provável", rival.name,
+		roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age))), power_text(rival.genome)], 20)
 	add_label("    %s" % rival_stats_text(rival), 14)
 	add_label("    %s" % resistance_text(rival.genome), 14)
 	var row := HBoxContainer.new()

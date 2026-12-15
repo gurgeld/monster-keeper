@@ -7,8 +7,8 @@ extends RefCounted
 ## (vault/llm/Procriação.md). The other actions are Routine actions.
 const CONCEPTION := -2
 ## Only in reports of saves from before v0.4, when a match was the action of the week: a match of the
-## Campeonato or of the Torneio Imperial, and an Amistoso. Now the match comes before the action
-## (vault/llm/Treino semanal.md, Ordem da semana (v0.4)).
+## Campeonato or of the Torneio Imperial, and an Amistoso. Now the match comes after the action
+## (vault/llm/Treino semanal.md, Ordem da semana (v0.5)).
 const TOURNAMENT := -3
 const FRIENDLY := -4
 
@@ -59,8 +59,6 @@ var friendlies: Array[Dictionary] = []
 var templates: Array[Dictionary] = []
 ## The prestige of the player, 0 to rules.max_prestige (vault/llm/Prestígio.md).
 var prestige := 0
-## A new game starts with the choice of 1 of the starting eggs (vault/llm/Ovo.md, Ovo inicial).
-var starting_egg_chosen := false
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -71,6 +69,26 @@ func _init(game_rules: GameRules, new_game_seed: int) -> void:
 	championship = Championship.new(rules, game_seed)
 	imperial = Imperial.new(championship)
 	_refresh_shop()
+
+
+## A new game: the world of the Rivais and the starting dragon in the ranch (vault/llm/Ovo.md, Dragão inicial).
+static func start(game_rules: GameRules, new_game_seed: int) -> Game:
+	var game := Game.new(game_rules, new_game_seed)
+	game.create_world()
+	game.dragons.append(starting_dragon(game_rules, game.new_entity_id()))
+	return game
+
+
+## The starting dragon with this ID. Its state attributes are 0 and its routine is the one of a new dragon.
+static func starting_dragon(game_rules: GameRules, dragon_id: int) -> Dragon:
+	var dragon := Dragon.new()
+	dragon.id = dragon_id
+	dragon.name = game_rules.starting_dragon_name
+	dragon.sex = Dragon.Sex.FEMALE
+	dragon.genome = Genome.parse(game_rules.starting_dragon_genome)
+	dragon.stats = game_rules.starting_dragon_stats.duplicate()
+	dragon.age = game_rules.starting_dragon_age
+	return dragon
 
 
 ## The world of the Rivais for a new game: the hidden seasons, then the season of year 1
@@ -194,7 +212,8 @@ func week_plan(dragon_id: int) -> Dictionary:
 ## semanal.md, Ordem da semana (v0.5)): the refusal, then a marked conception, then the routine. The
 ## conception does not move the routine; move_list moves it when the list decides.
 func _decide_week(dragon: Dragon, refused: bool, move_list: bool) -> int:
-	if refused:
+	# The Filhote always rests, and its list does not move (vault/llm/Treino semanal.md).
+	if refused or rules.is_filhote(dragon.age):
 		return Routine.REST
 	if not conception_of(dragon.id).is_empty():
 		return CONCEPTION
@@ -337,32 +356,6 @@ func _has_ready_pair() -> bool:
 			if breeding_block(father.id, mother.id) == "":
 				return true
 	return false
-
-
-## The starting eggs the player can choose, or none after the choice. Each one has its own seed.
-func starting_eggs() -> Array[Egg]:
-	var offered: Array[Egg] = []
-	if starting_egg_chosen:
-		return offered
-	for i in rules.starting_egg_genomes.size():
-		offered.append(Egg.from_fixed_genome(Genome.parse(rules.starting_egg_genomes[i]),
-			event_seed(game_seed, 0, i, "starting_egg")))
-	return offered
-
-
-## Stores the starting egg at this position, with no cost. The other ones are gone.
-## Returns "" on success, or the reason for the refusal.
-func choose_starting_egg(index: int) -> String:
-	if starting_egg_chosen:
-		return "O ovo inicial já foi escolhido."
-	var offered := starting_eggs()
-	if index < 0 or index >= offered.size():
-		return "Este ovo inicial não existe."
-	var egg := offered[index]
-	egg.id = new_entity_id()
-	eggs.append(egg)
-	starting_egg_chosen = true
-	return ""
 
 
 ## Buys the egg at this position in the shop. The egg gets its ID and its genome now.
@@ -646,6 +639,8 @@ func enter_championship(dragon_id: int) -> String:
 	var dragon := dragon_of(dragon_id)
 	if dragon == null:
 		return "Este dragão não está no rancho."
+	if rules.is_filhote(dragon.age):
+		return _filhote_refusal(dragon)
 	if championship_entry.get("dragon", -1) == 0:
 		# 1 competition per week (vault/llm/Amistoso.md).
 		if not friendly_of(dragon_id).is_empty() and not _player_pair(next_friendly_week()).is_empty():
@@ -808,6 +803,11 @@ func imperial_match(at_week := week) -> Dictionary:
 	return {}
 
 
+## The refusal of a Filhote in a competition (vault/llm/Vida do dragão.md, Fases de idade).
+func _filhote_refusal(dragon: Dragon) -> String:
+	return "%s é filhote (semana %d de vida): o filhote não luta." % [dragon.name, dragon.age]
+
+
 ## For example "3º lugar" or "eliminado nas quartas".
 static func imperial_place_text(place: int) -> String:
 	return "eliminado nas quartas" if place == Imperial.QUARTERS_PLACE else "%dº lugar" % (place + 1)
@@ -821,6 +821,8 @@ func choose_imperial_substitute(dragon_id: int) -> String:
 	var dragon := dragon_of(dragon_id)
 	if dragon == null:
 		return "Este dragão não está no rancho."
+	if rules.is_filhote(dragon.age):
+		return _filhote_refusal(dragon)
 	# 1 competition per week (vault/llm/Amistoso.md).
 	if not imperial_match(next_friendly_week()).is_empty() and not friendly_of(dragon_id).is_empty():
 		return "%s está marcado para o próximo Amistoso, numa semana com partida." % dragon.name
@@ -1004,9 +1006,12 @@ func enter_friendly(dragon_id: int, bet: int) -> String:
 	if dragon == null:
 		return "Este dragão não está no rancho."
 	# 1 competition per dragon per week (vault/llm/Amistoso.md). The match is not the action of the
-	# week, so a conception can come with it (vault/llm/Treino semanal.md, Ordem da semana (v0.4)).
+	# week, so a conception can come with it (vault/llm/Treino semanal.md, Ordem da semana (v0.5)).
 	if next_friendly_week() == 0:
 		return "Não há semana de Amistoso no calendário."
+	var friendly_age := dragon.age + next_friendly_week() - week
+	if rules.is_filhote(friendly_age):
+		return "%s ainda é filhote na semana do Amistoso (semana %d de vida): o filhote não luta." % [dragon.name, friendly_age]
 	if not friendly_of(dragon_id).is_empty():
 		return "Este dragão já está marcado para o próximo Amistoso."
 	if competes_this_week(dragon_id, next_friendly_week()):
@@ -1393,7 +1398,6 @@ func to_dict() -> Dictionary:
 		"imperial_entry": imperial_entry.duplicate(),
 		"templates": templates.duplicate(true),
 		"prestige": prestige,
-		"starting_egg_chosen": starting_egg_chosen,
 	}
 
 
@@ -1441,9 +1445,6 @@ static func dict_error(data: Dictionary) -> String:
 	# A game dict with no "prestige" (as the old saves of the migration tests) has prestige 0.
 	if not _is_whole_number(data.get("prestige", 0)):
 		return "O prestígio não é um número inteiro."
-	# A game dict with no "starting_egg_chosen" (as the old saves of the migration tests) has the choice made.
-	if not data.get("starting_egg_chosen", true) is bool:
-		return "O campo \"starting_egg_chosen\" não é verdadeiro ou falso."
 	# A game dict with no "championship" (as the old saves of the migration tests) reads as an empty one.
 	if data.has("championship"):
 		var error := Championship.dict_error(data["championship"])
@@ -1609,7 +1610,6 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 		game.templates.append({"name": template["name"], "steps": routine.steps, "rules": routine.rules,
 			"meal_rules": routine.meal_rules, "default_meal": routine.default_meal})
 	game.prestige = int(data.get("prestige", 0))
-	game.starting_egg_chosen = data.get("starting_egg_chosen", true)
 	if data.has("championship"):
 		game.championship = Championship.from_dict(data["championship"], game_rules, game.game_seed)
 	game.imperial = Imperial.new(game.championship)
