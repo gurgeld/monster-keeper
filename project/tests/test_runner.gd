@@ -5594,6 +5594,9 @@ func test_main_scene_opens_every_screen_of_a_new_game() -> bool:
 	check(main.game != null and main.game.week == 1, "with no save, the scene starts a new game")
 	var texts := check_every_screen(main)
 	check("Pendências" in texts["week"] and "Passar 1 semana" in texts["week"], "the Week screen shows the pending items and the buttons")
+	var more: Array[String] = ["Mais", "Competir", "Campeonato", "Torneio Imperial", "Amistoso", "Rancho", "Loja", "Ovos",
+		"Procriação", "Vagas e venda", "Registros", "Caderno de palavras", "Memorial", "Jogo"]
+	check(texts["week"].slice(-more.size()) == more, "the Mais menu has 3 groups with 10 buttons (got %s)" % [texts["week"]])
 	main.free()
 	return true
 

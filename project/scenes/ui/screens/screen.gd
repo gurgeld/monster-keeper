@@ -4,7 +4,13 @@
 class_name Screen
 extends RefCounted
 
-## Screen ID → title, in the order of the "Mais" menu.
+## Group title → screen IDs, in the order of the "Mais" menu.
+const MORE_GROUPS := {
+	"Competir": ["championship", "imperial", "friendly"],
+	"Rancho": ["shop", "eggs", "breeding", "slots"],
+	"Registros": ["notebook", "memorial", "game"],
+}
+## Screen ID → title.
 const SCREENS := {
 	"championship": "Campeonato",
 	"imperial": "Torneio Imperial",

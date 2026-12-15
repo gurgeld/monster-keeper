@@ -78,14 +78,16 @@ func open() -> void:
 
 	var buttons := HBoxContainer.new()
 	content.add_child(buttons)
-	add_button("Passar 1 semana", on_advance_week, buttons).grab_focus()
-	add_button("Avançar até um aviso", on_advance_until_alert, buttons)
+	Components.primary_button(buttons, "Passar 1 semana", on_advance_week).grab_focus()
+	Components.primary_button(buttons, "Avançar até um aviso", on_advance_until_alert)
 
 	add_label("Mais", 22)
-	var more := HFlowContainer.new()
-	content.add_child(more)
-	for screen: String in SCREENS:
-		add_button(SCREENS[screen], show_screen.bind(screen), more)
+	for group: String in MORE_GROUPS:
+		add_label(group, 18)
+		var more := HFlowContainer.new()
+		content.add_child(more)
+		for screen: String in MORE_GROUPS[group]:
+			add_button(SCREENS[screen], show_screen.bind(screen), more)
 
 
 ## Opens the screen of a pending item. The routine items open the sheet of the dragon.
