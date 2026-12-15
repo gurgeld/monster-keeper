@@ -38,3 +38,12 @@ static func _level(value: int, warning: int, danger: int, good_word: String, war
 	if value >= warning:
 		return {"word": warning_word, "kind": Components.Kind.WARNING}
 	return {"word": good_word, "kind": Components.Kind.GOOD}
+
+
+## The change from the start of the week to the match of the week: "▲12", "▼6", or "" with no change.
+static func change_text(start: int, match_value: int) -> String:
+	if match_value > start:
+		return "▲%d" % (match_value - start)
+	if match_value < start:
+		return "▼%d" % (start - match_value)
+	return ""

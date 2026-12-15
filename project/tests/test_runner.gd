@@ -273,6 +273,7 @@ func _initialize() -> void:
 		"test_screens_show_the_effect_of_the_week_on_each_state_attribute",
 		"test_state_word_and_level_change_at_the_limits_of_the_state_rules",
 		"test_state_words_agree_with_the_sex_of_the_dragon",
+		"test_state_change_shows_as_an_arrow_with_the_difference",
 		"test_main_scene_opens_every_screen_of_a_new_game",
 		"test_main_scene_opens_every_screen_of_a_game_of_many_weeks",
 		"test_top_bar_follows_the_weeks_the_purchases_and_the_sales",
@@ -5550,6 +5551,13 @@ func test_state_words_agree_with_the_sex_of_the_dragon() -> bool:
 	return true
 
 
+func test_state_change_shows_as_an_arrow_with_the_difference() -> bool:
+	check(StateWords.change_text(40, 52) == "▲12", "a rise of 12 is ▲12 (got %s)" % StateWords.change_text(40, 52))
+	check(StateWords.change_text(10, 4) == "▼6", "a fall of 6 is ▼6 (got %s)" % StateWords.change_text(10, 4))
+	check(StateWords.change_text(-5, -5) == "", "no change has no arrow (got %s)" % StateWords.change_text(-5, -5))
+	return true
+
+
 func test_screens_show_the_version_of_the_project_settings() -> bool:
 	var main := load("res://scenes/main.gd")
 	check(main.version_text() == "v0.6", "the version text is v + application/config/version")
@@ -5648,6 +5656,16 @@ func test_main_scene_opens_every_screen_of_a_new_game() -> bool:
 	check(main.game != null and main.game.week == 1, "with no save, the scene starts a new game")
 	var texts := check_every_screen(main)
 	check("Pendências" in texts["week"] and "Passar 1 semana" in texts["week"], "the Week screen shows the pending items and the buttons")
+	var ignis: Dragon = main.game.dragons[0]
+	var card: Array = texts["week"].slice(texts["week"].find(ignis.name))
+	check(card.size() > 1 and card[1] == "Fêmea" and card[2].begins_with("Poder ") and card[3].begins_with("Vitalidade ")
+		and card[4].begins_with("Esta semana: ") and card[5] == "Ficha",
+		"the card of Ignis shows the name, the sex, the Poder, the Vitalidade, the action and Ficha (got %s)" % [card])
+	var plan: Dictionary = main.game.week_plan(ignis.id)
+	for i in Screen.STATE_NAMES.size():
+		var bar := "%s %d · %s" % [Screen.STATE_NAMES[i], plan["state"][i],
+			StateWords.describe(i, plan["state"][i], ignis.sex, main.game.rules)["word"]]
+		check(bar in card, "the card of Ignis has the bar %s (got %s)" % [bar, card])
 	var more: Array[String] = ["Mais", "Competir", "Campeonato", "Torneio Imperial", "Amistoso", "Rancho", "Loja", "Ovos",
 		"Procriação", "Vagas e venda", "Registros", "Caderno de palavras", "Memorial", "Jogo"]
 	check(texts["week"].slice(-more.size()) == more, "the Mais menu has 3 groups with 10 buttons (got %s)" % [texts["week"]])
