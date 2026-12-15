@@ -8,7 +8,6 @@ func open() -> void:
 	clear_content()
 	add_label(Calendar.text(game.week), 28)
 	show_save_warnings()
-	add_label("Dinheiro: %d   Vagas: %d   Prestígio: %d" % [game.money, game.slots, game.prestige])
 
 	if not last_report.is_empty():
 		add_label("O que aconteceu", 22)

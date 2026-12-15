@@ -273,6 +273,7 @@ func _initialize() -> void:
 		"test_screens_show_the_effect_of_the_week_on_each_state_attribute",
 		"test_main_scene_opens_every_screen_of_a_new_game",
 		"test_main_scene_opens_every_screen_of_a_game_of_many_weeks",
+		"test_top_bar_follows_the_weeks_the_purchases_and_the_sales",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -5553,7 +5554,25 @@ func check_screen(main: Control, screen: String, args: Array, first: String, las
 	check(counter.errors.is_empty(), "the %s screen draws with no error (got %s)" % [screen, counter.errors])
 	check(not texts.is_empty() and (first == "" or texts[0] == first) and texts[-1] == last,
 		"the %s screen shows its content from %s to %s (got %s)" % [screen, first, last, texts])
+	check_top_bar(main, screen)
 	return texts
+
+
+## The top bar shows the values of the game, and its "← Semana" opens the Week from any other screen.
+func check_top_bar(main: Control, screen: String) -> void:
+	var game: Game = main.game
+	var date := Calendar.date(game.week)
+	var expected: Array[String] = ["Ano %d · Semana %d" % [date["year"], date["week_of_year"]],
+		"Dinheiro: %d" % game.money, "Vagas: %d" % game.slots, "Prestígio: %d" % game.prestige, "← Semana"]
+	var bar := screen_texts(main.top_bar)
+	check(bar == expected, "the top bar of the %s screen shows %s (got %s)" % [screen, expected, bar])
+	var week_button: Button = main.week_button
+	check(week_button.disabled == (screen == "week"), "the ← Semana button is off only on the Week screen (%s)" % screen)
+	if screen == "week":
+		return
+	week_button.pressed.emit()
+	check("Passar 1 semana" in screen_texts(main.content), "← Semana opens the Week from the %s screen" % screen)
+	check(week_button.disabled, "after ← Semana, the button is off")
 
 
 ## Every screen of the "Mais" menu, then the Week screen. Returns the texts of each screen.
@@ -5616,5 +5635,28 @@ func test_main_scene_opens_every_screen_of_a_game_of_many_weeks() -> bool:
 	var rival: int = game.championship_match()["opponent"]
 	var rival_texts := check_screen(main, "rival", [rival], game.championship.rivals[rival].name, "Voltar")
 	check(rival_texts.any(func(text: String) -> bool: return text.begins_with("Temperamento")), "the Rival screen shows the temperament")
+	main.free()
+	return true
+
+
+func test_top_bar_follows_the_weeks_the_purchases_and_the_sales() -> bool:
+	var main := open_main_scene()
+	var game: Game = main.game
+	var week: WeekScreen = main.screen("week")
+	week.on_advance_week()
+	week.on_advance_until_alert()
+	check(game.week > 2, "the game passed weeks")
+	check_top_bar(main, "week")
+	main.open_screen("shop")
+	var shop: ShopScreen = main.screen("shop")
+	var money := game.money
+	shop.on_buy_egg(0)
+	check(game.money < money, "the egg is bought")
+	check_top_bar(main, "shop")
+	main.open_screen("eggs")
+	money = game.money
+	(main.screen("eggs") as EggsScreen).on_sell_egg(game.eggs[0].id)
+	check(game.money > money, "the egg is sold")
+	check_top_bar(main, "eggs")
 	main.free()
 	return true

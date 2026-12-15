@@ -37,12 +37,15 @@ var notice := ""
 ## (e.g. the kingdom of the Campeonato) between visits.
 var screens := {}
 
-@onready var content: VBoxContainer = $Margin/Scroll/Content
+@onready var content: VBoxContainer = $Layout/Margin/Scroll/Content
+## The bar at the top of every screen, out of the scroll: the week, the money, the slots, the
+## prestige and "← Semana". The theme is res://ui/theme.tres (project setting gui/theme/custom).
+@onready var top_bar: HBoxContainer = $Layout/TopBar/Row
+@onready var week_button: Button = $Layout/TopBar/Row/WeekButton
 
 
 func _ready() -> void:
-	theme = Theme.new()
-	theme.default_font_size = 16 * Components.FONT_SCALE
+	week_button.pressed.connect(open_screen.bind("week"))
 	add_version_label()
 	var result := store.read()
 	if not result["found"]:
@@ -63,7 +66,7 @@ func _ready() -> void:
 	open_screen("week")
 
 
-## "v0.4": the version in the project settings (application/config/version).
+## "v0.6": the version in the project settings (application/config/version).
 static func version_text() -> String:
 	return "v%s" % ProjectSettings.get_setting("application/config/version")
 
@@ -82,6 +85,7 @@ func add_version_label() -> void:
 ## Opens a screen by its ID with the arguments of its open function: the sheet and the Rival take
 ## [id], the Campeonato takes an optional [kingdom] and the Amistoso an optional [dragon_id].
 func open_screen(screen_id: String, args := []) -> void:
+	week_button.disabled = screen_id == "week"
 	screen(screen_id).callv("open", args)
 
 
@@ -91,9 +95,24 @@ func screen(screen_id: String) -> Screen:
 	return screens[screen_id]
 
 
+## Each screen calls it when it draws, after the command that changed the game, so the top bar
+## updates here too.
 func clear_content() -> void:
 	for child in content.get_children():
 		child.queue_free()
+	update_top_bar()
+
+
+## With a blocked save there is no game: the bar hides, so "← Semana" cannot open an empty Week.
+func update_top_bar() -> void:
+	$Layout/TopBar.visible = game != null
+	if game == null:
+		return
+	var date := Calendar.date(game.week)
+	$Layout/TopBar/Row/Week.text = "Ano %d · Semana %d" % [date["year"], date["week_of_year"]]
+	$Layout/TopBar/Row/Money.text = "Dinheiro: %d" % game.money
+	$Layout/TopBar/Row/Slots.text = "Vagas: %d" % game.slots
+	$Layout/TopBar/Row/Prestige.text = "Prestígio: %d" % game.prestige
 
 
 # --- Save (vault/llm/Save.md) ---
