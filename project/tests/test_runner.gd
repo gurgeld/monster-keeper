@@ -5498,7 +5498,7 @@ func test_screens_show_the_effect_of_the_week_on_each_state_attribute() -> bool:
 
 func test_screens_show_the_version_of_the_project_settings() -> bool:
 	var main := load("res://scenes/main.gd")
-	check(main.version_text() == "v0.4", "the version text is v + application/config/version")
+	check(main.version_text() == "v0.6", "the version text is v + application/config/version")
 	return true
 
 
