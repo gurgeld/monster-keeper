@@ -24,6 +24,8 @@ const RESISTANCE_NAMES: Array[String] = ["Res. Golpe", "Res. Mordida", "Res. Fog
 var TRAINING_NAMES: Array[String] = _training_names()
 ## In the order of Routine.Attribute.
 const ATTRIBUTE_NAMES: Array[String] = ["Fadiga", "Tensão"]
+## Index = StateRules FATIGUE, TENSION, MOTIVATION, HUNGER.
+const STATE_NAMES: Array[String] = ["Fadiga", "Tensão", "Motivação", "Fome"]
 ## In the order of Dragon.Meal.
 const MEAL_NAMES: Array[String] = ["Pobre", "Normal", "Rica"]
 const SEX_NAMES := {Dragon.Sex.MALE: "Macho", Dragon.Sex.FEMALE: "Fêmea"}
@@ -82,6 +84,15 @@ func _ready() -> void:
 ## "v0.4": the version in the project settings (application/config/version).
 static func version_text() -> String:
 	return "v%s" % ProjectSettings.get_setting("application/config/version")
+
+
+## "Fadiga 40 → 52 — Tensão …": each state attribute at the start of the week and before the match of
+## the week, the value the fight uses (vault/llm/Treino semanal.md, Ordem da semana (v0.5)).
+static func state_change_text(state: Array, match_state: Array) -> String:
+	var parts: Array[String] = []
+	for i in STATE_NAMES.size():
+		parts.append("%s %d → %d" % [STATE_NAMES[i], state[i], match_state[i]])
+	return " — ".join(parts)
 
 
 ## The version in the bottom-right corner. It is not in the content, so it stays on every screen.
@@ -180,7 +191,7 @@ func show_week() -> void:
 				int(limit["value"]), game.rules.state_rules.starvation_hunger]) \
 				.add_theme_color_override("font_color", Color.ORANGE)
 		for dragon_id: Variant in last_report.get("refusals", []):
-			add_label("%s está com Motivação %d e recusou a ação: descansou (uma partida da semana é derrota por W.O.)."
+			add_label("%s estava com Motivação %d no início da semana e recusou a ação: descansou."
 				% [dragon_name(int(dragon_id)), game.rules.state_rules.refusal_motivation]) \
 				.add_theme_color_override("font_color", Color.ORANGE)
 		for dragon_id: Variant in last_report.get("meal_falls", []):
@@ -229,8 +240,9 @@ func show_week() -> void:
 		content.add_child(row)
 		var plan := game.week_plan(dragon.id)
 		var played: String = action_name(plan["match"]) + " + " if plan["match"] != 0 else ""
-		add_wrapping_label("%s (%s) — %s — Vitalidade %d — esta semana: %s%s" % [dragon.name, SEX_NAMES[dragon.sex],
-			power_text(dragon.genome), roundi(dragon.vitality()), played, action_name(plan["action"])], row)
+		add_wrapping_label("%s (%s) — %s — Vitalidade %d — esta semana: %s%s — %s" % [dragon.name, SEX_NAMES[dragon.sex],
+			power_text(dragon.genome), roundi(dragon.vitality()), played, action_name(plan["action"]),
+			state_change_text(plan["state"], plan["match_state"])], row)
 		add_button("Ficha", show_sheet.bind(dragon.id), row)
 
 	var buttons := HBoxContainer.new()
@@ -613,8 +625,9 @@ func draw_sheet(dragon_id: int) -> void:
 	show_refusal()
 
 	add_label("Estado", 22)
-	add_label("Fadiga %d — Tensão %d — Motivação %d — Fome %d" % [dragon.fatigue, dragon.tension,
-		dragon.motivation, dragon.hunger])
+	var plan := game.week_plan(dragon_id)
+	add_label("Esta semana: %s. O efeito em cada atributo de estado (a partida usa o 2º valor):" % action_name(plan["action"]))
+	add_label(state_change_text(plan["state"], plan["match_state"]))
 	add_routine_editor(dragon_id)
 
 	add_label("Genoma", 22)
