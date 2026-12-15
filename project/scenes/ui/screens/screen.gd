@@ -120,15 +120,6 @@ func add_options(names: Array[String], selected: int, parent: Node) -> OptionBut
 
 # --- Texts ---
 
-## "Fadiga 40 → 52 — Tensão …": each state attribute at the start of the week and before the match of
-## the week, the value the fight uses (vault/llm/Treino semanal.md, Ordem da semana (v0.5)).
-static func state_change_text(state: Array, match_state: Array) -> String:
-	var parts: Array[String] = []
-	for i in STATE_NAMES.size():
-		parts.append("%s %d → %d" % [STATE_NAMES[i], state[i], match_state[i]])
-	return " — ".join(parts)
-
-
 ## The 4 state attributes of a dragon as bars: the value at the start of the week, the word, the colour
 ## of the level and the change until the match of the week. plan = game.week_plan(dragon.id).
 func add_state_bars(dragon: Dragon, plan: Dictionary, parent: Node = content) -> void:

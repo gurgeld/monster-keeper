@@ -70,80 +70,131 @@ func open(dragon_id: int) -> void:
 	draw(dragon_id)
 
 
-## Draws the sheet and keeps the draft the player is editing.
+## Draws the sheet and keeps the draft the player is editing: the summary, the state, the stats and the history
+## on the left; the grid over the routine on the right, so a change of the routine shows at once above it
+## (vault/llm/Fluxo de telas.md, Ficha do monstro). Renomear and Vender at the end.
 func draw(dragon_id: int) -> void:
 	var dragon := game.dragon_of(dragon_id)
 	if dragon == null:
 		show_week()
 		return
 	clear_content()
-	add_label(dragon.name, 28)
+	show_refusal()
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 24)
+	content.add_child(columns)
+	var left := add_column(columns, "Left")
+	var right := add_column(columns, "Right")
+
+	add_label(dragon.name, 28, left)
 	add_label("%s — %s, semana %d de vida — vitórias %d" % [SEX_NAMES[dragon.sex],
-		game.rules.phase_names[game.rules.phase_of(dragon.age)], dragon.age, dragon.wins])
+		game.rules.phase_names[game.rules.phase_of(dragon.age)], dragon.age, dragon.wins], 16, left)
+	var values := HBoxContainer.new()
+	values.add_theme_constant_override("separation", 24)
+	left.add_child(values)
+	Components.set_hint(add_label(power_text(dragon.genome), 16, values), ["Poder"])
+	Components.term(values, "Vitalidade %d" % roundi(dragon.vitality()), "Vitalidade")
 	for placement: Dictionary in dragon.placements:
-		add_label(placement_text(placement))
+		add_label(placement_text(placement), 16, left)
 	var breeding := breeding_state_text(dragon)
 	if breeding != "":
-		add_label(breeding)
-	show_refusal()
+		Components.set_hint(add_label(breeding, 16, left), ["Gestação"])
 
-	add_label("Estado", 22)
+	add_label("Estado", 22, left)
 	var plan := game.week_plan(dragon_id)
-	add_label("Esta semana: %s. O efeito em cada atributo de estado (a partida usa o 2º valor):" % action_name(plan["action"]))
-	add_label(state_change_text(plan["state"], plan["match_state"]))
-	add_routine_editor(dragon_id)
+	var played: String = action_name(plan["match"]) + " + " if plan["match"] != 0 else ""
+	add_label("Esta semana: %s%s" % [played, action_name(plan["action"])], 16, left)
+	add_state_bars(dragon, plan, left)
 
-	add_label("Genoma", 22)
-	add_label("%s — %s" % [genome_display(dragon.genome), power_text(dragon.genome)])
+	add_label("Genoma", 22, left)
+	add_label(genome_display(dragon.genome), 16, left)
 
-	add_label("Stats", 22)
-	add_label("Vitalidade %d (média dos 6 stats × fator de idade %d%%)" % [roundi(dragon.vitality()),
-		roundi(FightRules.age_factor(dragon.age) * 100)])
+	add_label("Stats", 22, left)
+	Components.term(left, "Vitalidade %d (média dos 6 stats × fator de idade %d%%)" % [roundi(dragon.vitality()),
+		roundi(FightRules.age_factor(dragon.age) * 100)], "Vitalidade")
 	for stat in STAT_NAMES.size():
-		add_label("%s %d — Bônus %d%%" % [STAT_NAMES[stat], dragon.stats[stat], roundi(dragon.bonus(stat) * 100)])
-	add_label("Resistências", 22)
-	add_label(resistance_text(dragon.genome))
-	add_history(dragon.name, dragon.history)
+		add_label("%s %d — Bônus %d%%" % [STAT_NAMES[stat], dragon.stats[stat], roundi(dragon.bonus(stat) * 100)], 16, left)
+	Components.term(left, "Resistências", "Resistência", 22)
+	add_label(resistance_text(dragon.genome), 16, left)
+	add_history(dragon.name, dragon.history, left)
 
-	var name_row := HBoxContainer.new()
-	content.add_child(name_row)
+	add_label("Próximas %d semanas" % GRID_WEEKS, 22, right)
+	add_label("Só a lista da rotina: as regras podem mudar a ação na semana.", 14, right)
+	var grid := GridContainer.new()
+	grid.name = "Grid"
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 16)
+	right.add_child(grid)
+	fill_grid(grid, dragon)
+	add_routine_editor(dragon_id, right, fill_grid.bind(grid, dragon))
+
+	var end_row := HBoxContainer.new()
+	content.add_child(end_row)
 	var field := LineEdit.new()
 	field.text = dragon.name
-	field.custom_minimum_size.x = 160
-	name_row.add_child(field)
-	add_button("Renomear", func() -> void: on_rename(dragon_id, field.text, draw.bind(dragon_id)), name_row)
-	add_button("Vender por %d" % game.dragon_sale_price(dragon), on_sell_dragon.bind(dragon_id, draw.bind(dragon_id)))
+	field.custom_minimum_size.x = 320
+	end_row.add_child(field)
+	add_button("Renomear", func() -> void: on_rename(dragon_id, field.text, draw.bind(dragon_id)), end_row)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	end_row.add_child(spacer)
+	Components.danger_button(end_row, "Vender por %d" % game.dragon_sale_price(dragon),
+		on_sell_dragon.bind(dragon_id, draw.bind(dragon_id)))
 	add_button("Voltar", show_week).grab_focus()
+
+
+## A column of the sheet. The 2 columns share the width.
+func add_column(columns: HBoxContainer, column_name: String) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.name = column_name
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(column)
+	return column
+
+
+## The rows of the grid with the list of the draft: the week of the year, the action and the events.
+func fill_grid(grid: GridContainer, dragon: Dragon) -> void:
+	for child in grid.get_children():
+		grid.remove_child(child)
+		child.queue_free()
+	for entry: Dictionary in week_grid(game, dragon, draft_steps):
+		add_label("Semana %d" % Calendar.date(entry["week"])["week_of_year"], 16, grid)
+		add_label(action_name(entry["action"]), 16, grid)
+		var events := add_label(", ".join(entry["events"]), 16, grid)
+		events.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		events.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 ## The list (up to 8 steps), the rules (up to 3) on Fadiga or Tensão, and the meal rules (up to 3) on
 ## Fome with the "senão". The game refuses an invalid routine (vault/llm/Treino semanal.md, Semana e rotina).
-func add_routine_editor(dragon_id: int) -> void:
-	add_label("Rotina", 22)
-	add_label("Lista (repete):")
+func add_routine_editor(dragon_id: int, parent: Node, on_steps_changed: Callable) -> void:
+	add_label("Rotina", 22, parent)
+	add_label("Lista (repete):", 16, parent)
 	var action_names: Array[String] = []
 	for training in TRAINING_NAMES.size():
 		action_names.append(action_name(training))
 	action_names.append(action_name(Routine.REST))
 	action_names.append(action_name(Routine.WORK))
 	for i in draft_steps.size():
-		var row := HBoxContainer.new()
-		content.add_child(row)
+		var row := HFlowContainer.new()
+		parent.add_child(row)
 		add_label("%d." % (i + 1), 16, row)
 		add_options(action_names, action_index(draft_steps[i]), row).item_selected.connect(
-			func(index: int) -> void: draft_steps[i] = index_action(index))
+			func(index: int) -> void:
+				draft_steps[i] = index_action(index)
+				on_steps_changed.call())
 		add_button("Tirar", func() -> void:
 			draft_steps.remove_at(i)
 			draw(dragon_id), row)
 	add_button("+ Passo", func() -> void:
 		draft_steps.append(Routine.REST)
-		draw(dragon_id))
+		draw(dragon_id), parent)
 
-	add_label("Regras (a primeira verdadeira decide):")
+	add_label("Regras (a primeira verdadeira decide):", 16, parent)
 	for i in draft_rules.size():
 		var rule := draft_rules[i]
-		var row := HBoxContainer.new()
-		content.add_child(row)
+		var row := HFlowContainer.new()
+		parent.add_child(row)
 		add_label("Se", 16, row)
 		add_options(ATTRIBUTE_NAMES, rule["attribute"], row).item_selected.connect(
 			func(index: int) -> void: rule["attribute"] = index)
@@ -162,16 +213,16 @@ func add_routine_editor(dragon_id: int) -> void:
 			draw(dragon_id), row)
 	add_button("+ Regra", func() -> void:
 		draft_rules.append(game.rules.new_routine_rule())
-		draw(dragon_id))
+		draw(dragon_id), parent)
 
-	add_label("Refeição (a primeira regra verdadeira decide, com a Fome depois da partida):")
+	add_label("Refeição (a primeira regra verdadeira decide, com a Fome depois da partida):", 16, parent)
 	var meal_names: Array[String] = []
 	for meal in MEAL_NAMES.size():
 		meal_names.append("%s (%d por semana)" % [MEAL_NAMES[meal], game.rules.state_rules.meal_costs[meal]])
 	for i in draft_meal_rules.size():
 		var rule := draft_meal_rules[i]
-		var row := HBoxContainer.new()
-		content.add_child(row)
+		var row := HFlowContainer.new()
+		parent.add_child(row)
 		add_label("Se a Fome for", 16, row)
 		add_options(Routine.COMPARATOR_TEXTS, rule["comparator"], row).item_selected.connect(
 			func(index: int) -> void: rule["comparator"] = index)
@@ -187,24 +238,24 @@ func add_routine_editor(dragon_id: int) -> void:
 		add_button("Tirar", func() -> void:
 			draft_meal_rules.remove_at(i)
 			draw(dragon_id), row)
-	var else_row := HBoxContainer.new()
-	content.add_child(else_row)
+	var else_row := HFlowContainer.new()
+	parent.add_child(else_row)
 	add_label("Senão:", 16, else_row)
 	add_options(meal_names, draft_default_meal, else_row).item_selected.connect(
 		func(index: int) -> void: draft_default_meal = index)
 	add_button("+ Regra de refeição", func() -> void:
 		draft_meal_rules.append(game.rules.new_meal_rule())
-		draw(dragon_id))
-	add_button("Salvar rotina", func() -> void: on_save_routine(dragon_id))
-	add_template_editor(dragon_id)
+		draw(dragon_id), parent)
+	add_button("Salvar rotina", func() -> void: on_save_routine(dragon_id), parent)
+	add_template_editor(dragon_id, parent)
 
 
 ## Saved routines: a copy of the list, the rules and the meal, with a name (vault/llm/Treino semanal.md, Rotina salva).
-func add_template_editor(dragon_id: int) -> void:
-	add_label("Modelos de rotina", 22)
-	add_label("O modelo guarda a rotina salva do dragão. Aplicar um modelo copia a lista, as regras e a refeição, e a lista recomeça do passo 1.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var save_row := HBoxContainer.new()
-	content.add_child(save_row)
+func add_template_editor(dragon_id: int, parent: Node) -> void:
+	add_label("Modelos de rotina", 22, parent)
+	add_label("O modelo guarda a rotina salva do dragão. Aplicar um modelo copia a lista, as regras e a refeição, e a lista recomeça do passo 1.", 16, parent).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var save_row := HFlowContainer.new()
+	parent.add_child(save_row)
 	var name_field := LineEdit.new()
 	name_field.placeholder_text = "Nome do modelo"
 	name_field.custom_minimum_size.x = 160
@@ -212,8 +263,8 @@ func add_template_editor(dragon_id: int) -> void:
 	add_button("Salvar como modelo", func() -> void:
 		on_template_command(dragon_id, game.save_template(dragon_id, name_field.text), draw), save_row)
 	for i in game.templates.size():
-		var row := HBoxContainer.new()
-		content.add_child(row)
+		var row := HFlowContainer.new()
+		parent.add_child(row)
 		var field := LineEdit.new()
 		field.text = game.templates[i]["name"]
 		field.custom_minimum_size.x = 160

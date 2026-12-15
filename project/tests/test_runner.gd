@@ -270,7 +270,6 @@ func _initialize() -> void:
 		"test_motivation_minus_100_refuses_the_work",
 		"test_saved_routine_and_template_accept_the_work",
 		"test_screens_show_the_version_of_the_project_settings",
-		"test_screens_show_the_effect_of_the_week_on_each_state_attribute",
 		"test_report_items_have_a_kind_good_warning_danger_or_neutral",
 		"test_report_kind_of_a_match_is_good_for_a_win_neutral_for_a_draw_and_warning_for_a_loss",
 		"test_report_kind_of_an_end_is_good_for_a_title_or_a_promotion_and_warning_for_a_relegation",
@@ -294,6 +293,7 @@ func _initialize() -> void:
 		"test_week_grid_rests_the_filhote_and_ends_in_the_week_of_the_death",
 		"test_week_grid_shows_the_conception_and_the_gestation",
 		"test_week_grid_shows_the_entered_matches",
+		"test_sheet_shows_2_columns_the_grid_over_the_routine_and_a_red_sale",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -5508,14 +5508,6 @@ func test_saved_routine_and_template_accept_the_work() -> bool:
 	return true
 
 
-func test_screens_show_the_effect_of_the_week_on_each_state_attribute() -> bool:
-	check(Screen.state_change_text([40, 20, 10, 0], [52, 22, 6, -1])
-		== "Fadiga 40 → 52 — Tensão 20 → 22 — Motivação 10 → 6 — Fome 0 → -1",
-		"the text has each value at the start of the week and before the match (got %s)"
-		% Screen.state_change_text([40, 20, 10, 0], [52, 22, 6, -1]))
-	return true
-
-
 ## The word and the level of a state attribute (spec #115, Palavras de estado).
 func test_state_word_and_level_change_at_the_limits_of_the_state_rules() -> bool:
 	var rules := load_rules()
@@ -6113,4 +6105,49 @@ func test_week_grid_shows_the_entered_matches() -> bool:
 		if week_of_year == 14:
 			expected.append("Amistoso")
 		check(entry["events"] == expected, "week %d of the year shows %s (got %s)" % [week_of_year, expected, entry["events"]])
+	return true
+
+
+## The sheet in 2 columns: the summary, the state bars of the Week, the stats and the history on the left; the grid
+## over the routine on the right; Renomear, then the red Vender apart, at the end (ticket #121).
+func test_sheet_shows_2_columns_the_grid_over_the_routine_and_a_red_sale() -> bool:
+	var main := open_main_scene()
+	var game: Game = main.game
+	var dragon: Dragon = game.dragons[0]
+	main.open_screen("sheet", [dragon.id])
+	var left: Node = main.content.find_child("Left", true, false)
+	var right: Node = main.content.find_child("Right", true, false)
+	check(left != null and right != null and left.get_parent() == right.get_parent(), "the sheet has 2 columns side by side")
+	var left_texts := screen_texts(left)
+	var plan := game.week_plan(dragon.id)
+	for i in Screen.STATE_NAMES.size():
+		var bar := "%s %d · %s" % [Screen.STATE_NAMES[i], plan["state"][i],
+			StateWords.describe(i, plan["state"][i], dragon.sex, game.rules)["word"]]
+		check(bar in left_texts, "the left column has the bar of the Week %s (got %s)" % [bar, left_texts])
+	for text: String in [dragon.name, "Stats", "Resistências", "Histórico de " + dragon.name]:
+		check(text in left_texts, "the left column has %s (got %s)" % [text, left_texts])
+	var right_texts := screen_texts(right)
+	check(right_texts.find("Próximas 12 semanas") != -1 and right_texts.find("Próximas 12 semanas") < right_texts.find("Rotina"),
+		"the grid is over the routine (got %s)" % [right_texts])
+	var grid: Node = right.find_child("Grid", true, false)
+	check(screen_texts(grid).count("Descansar") == 12, "the grid of a dragon that only rests has 12 rests (got %s)" % [screen_texts(grid)])
+	var step: OptionButton = right.find_children("*", "OptionButton", true, false)[0]
+	step.select(0)
+	step.item_selected.emit(0)
+	grid = right.find_child("Grid", true, false)
+	check(screen_texts(grid).count("Treino Golpe") == 12, "a new step changes the grid at once (got %s)" % [screen_texts(grid)])
+	var terms := hinted_terms(main.content)
+	for term: String in ["Poder", "Vitalidade", "Resistência", "Fadiga", "Tensão", "Motivação", "Fome"]:
+		check(term in terms, "the sheet has the hint of %s (got %s)" % [term, terms])
+	var texts := screen_texts(main.content)
+	var sale := "Vender por %d" % game.dragon_sale_price(dragon)
+	check(texts.slice(-3) == ["Renomear", sale, "Voltar"], "Renomear, then Vender, are at the end (got %s)" % [texts])
+	var sell := find_button(main.content, sale)
+	var rename := find_button(main.content, "Renomear")
+	check(sell.theme_type_variation == &"DangerButton" and sell.get_index() > rename.get_index() + 1,
+		"Vender is red and apart from Renomear")
+	sell.pressed.emit()
+	check(open_confirm_panel(main) != null and find_button(open_confirm_panel(main), "Vender") != null,
+		"Vender asks in the confirm panel")
+	main.free()
 	return true
