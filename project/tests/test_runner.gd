@@ -278,6 +278,7 @@ func _initialize() -> void:
 		"test_glossary_has_the_text_of_the_vault",
 		"test_a_term_shows_its_definition_in_a_hint",
 		"test_top_bar_terms_have_hints",
+		"test_week_terms_have_hints",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -5726,5 +5727,34 @@ func test_top_bar_terms_have_hints() -> bool:
 	check(hint_of(main.get_node("Layout/TopBar/Row/Week")).begins_with("Semana: unidade mínima"), "the week of the top bar has a hint")
 	check(hint_of(main.get_node("Layout/TopBar/Row/Slots")).begins_with("Vaga: lugar"), "the slots of the top bar have a hint")
 	check(hint_of(main.get_node("Layout/TopBar/Row/Prestige")).begins_with("Prestígio: pontos"), "the prestige of the top bar has a hint")
+	main.free()
+	return true
+
+
+## The terms that have a hint on a screen: the first word of each part of each hint.
+func hinted_terms(node: Node) -> Array[String]:
+	var terms: Array[String] = []
+	for child in node.get_children():
+		if child is Control and not child.is_queued_for_deletion():
+			for part in hint_of(child).split("\n\n", false):
+				terms.append(part.get_slice(":", 0))
+		terms.append_array(hinted_terms(child))
+	return terms
+
+
+func test_week_terms_have_hints() -> bool:
+	var main := open_main_scene()
+	var terms := hinted_terms(main.content)
+	for term: String in ["Pendência", "Poder", "Vitalidade", "Fadiga", "Tensão", "Motivação", "Fome"]:
+		check(term in terms, "the Week of a new game has the hint of %s (got %s)" % [term, terms])
+	main.free()
+	var game := Game.start(load_rules(), 3)
+	var report := game.advance_week()
+	report["prestige_change"] = 5
+	report["admin_fee"] = 10
+	main = open_main_scene(game, report)
+	terms = hinted_terms(main.content)
+	for term: String in ["Relatório da semana", "Prestígio", "Gasto administrativo"]:
+		check(term in terms, "the report of the Week has the hint of %s (got %s)" % [term, terms])
 	main.free()
 	return true

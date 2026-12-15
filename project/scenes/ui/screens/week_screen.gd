@@ -10,7 +10,7 @@ func open() -> void:
 	show_save_warnings()
 
 	if not last_report.is_empty():
-		add_label("O que aconteceu", 22)
+		Components.set_hint(add_label("O que aconteceu", 22), ["Relatório da semana"])
 		# A report read from the save has floats, not ints.
 		var last_week := int(last_report.get("last_week", last_report["week"]))
 		if last_week == int(last_report["week"]):
@@ -36,7 +36,7 @@ func open() -> void:
 				.theme_type_variation = &"WarningLabel"
 		var admin_fee := int(last_report.get("admin_fee", 0))
 		if admin_fee > 0:
-			add_label("Gasto administrativo: %d." % admin_fee)
+			Components.set_hint(add_label("Gasto administrativo: %d." % admin_fee), ["Gasto administrativo"])
 		for match: Dictionary in last_report.get("championship_matches", []):
 			add_label("Campeonato: %s." % match_text(match))
 		for end: Dictionary in last_report.get("championship_end", []):
@@ -49,7 +49,7 @@ func open() -> void:
 			add_label(friendly_result_text(result))
 		var prestige_change := int(last_report.get("prestige_change", 0))
 		if prestige_change != 0:
-			add_label("Prestígio: %+d (agora %d)." % [prestige_change, game.prestige])
+			Components.set_hint(add_label("Prestígio: %+d (agora %d)." % [prestige_change, game.prestige]), ["Prestígio"])
 		for dragon_id: Variant in last_report.get("deaths", []):
 			add_death_card(int(dragon_id))
 		var ranch_eggs: int = last_report.get("ranch_eggs", []).size()
@@ -61,7 +61,7 @@ func open() -> void:
 		if last_report.get("free_egg", false):
 			add_label("Sem dragão, sem ovo e sem dinheiro: você recebeu um ovo grátis.")
 
-	add_label("Pendências", 22)
+	Components.set_hint(add_label("Pendências", 22), ["Pendência"])
 	for item: Dictionary in game.pending():
 		var label := Components.label_button_row(content, item["text"], item["button"], open_pending.bind(item))
 		if item.get("highlight", false):
@@ -72,9 +72,10 @@ func open() -> void:
 	for dragon in game.dragons:
 		var plan := game.week_plan(dragon.id)
 		var played: String = action_name(plan["match"]) + " + " if plan["match"] != 0 else ""
-		Components.label_button_row(content, "%s (%s) — %s — Vitalidade %d — esta semana: %s%s — %s" % [dragon.name,
+		var row := Components.label_button_row(content, "%s (%s) — %s — Vitalidade %d — esta semana: %s%s — %s" % [dragon.name,
 			SEX_NAMES[dragon.sex], power_text(dragon.genome), roundi(dragon.vitality()), played, action_name(plan["action"]),
 			state_change_text(plan["state"], plan["match_state"])], "Ficha", show_sheet.bind(dragon.id))
+		Components.set_hint(row, ["Poder", "Vitalidade", "Fadiga", "Tensão", "Motivação", "Fome"])
 
 	var buttons := HBoxContainer.new()
 	content.add_child(buttons)
