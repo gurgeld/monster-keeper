@@ -107,7 +107,7 @@ Medido com 0,8 e 1,1:
 - **Nenhum par passa os 4 critérios.** O par mais perto é **0,74 e 1,13**: C1 61,9%, C2 −2,6, C3 +24,4, C4 88,6%.
 - Observação: com a soma 3,0, a Guarda Aberta nunca dá **menos** dano esperado que a melhor Guarda. Se "a melhor" fosse a de maior margem (e não o melhor resultado), a Aberta nunca seria a melhor, e o Livre só empataria com o Foco no maior stat. O C1 só faz sentido com o resultado da luta.
 
-**Valores finais:** pendentes. O jogo continua com 0,8 e 1,1 até o Daniel decidir: aceitar o C2 em −3 (ou −2,6 com 0,74 e 1,13), ou mudar o Foco Livre. Os critérios não mudaram.
+**Valores finais:** **0,8 e 1,1**. *Decisão do Daniel (2026-12-15):* aceitar o C2 em −3. Os outros 3 critérios passam com folga, e nenhum par de multiplicadores corrige o C2, porque o Foco causa a falha. Os critérios não mudaram.
 
 ## Vencedor e empate
 
@@ -198,7 +198,8 @@ Decidido no ticket "Torneio: formato, oponentes, calendário e empate" do mapa d
 
 ### Idade
 
-- **Não há idade mínima** para lutar. *Decisão do Daniel:* a curva de Vitalidade já castiga quem inscreve um filhote.
+- **Idade mínima (v0.5):** um filhote (semanas 0 a 14) não luta (ver acima).
+  *Mudança (v0.5):* antes, não havia idade mínima, porque a curva de Vitalidade já castigava quem inscrevia um filhote.
 - A luta usa a idade do início da semana, porque a idade muda depois das ações.
 
 ### Inscrição
