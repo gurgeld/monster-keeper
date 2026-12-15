@@ -5602,7 +5602,13 @@ func test_report_kind_of_a_match_is_good_for_a_win_neutral_for_a_draw_and_warnin
 		["championship_matches", {"result": FightRules.X_WINS, "walkover": false}, good],
 		["championship_matches", {"result": float(FightRules.DRAW), "walkover": false}, neutral],
 		["championship_matches", {"result": FightRules.Y_WINS, "walkover": false}, warning],
-		["championship_matches", {"result": FightRules.DRAW, "walkover": true}, warning],
+		# The game records a W.O. as a defeat of the player (Championship, Imperial, Game.friendlies).
+		["championship_matches", {"result": FightRules.Y_WINS, "walkover": true}, warning],
+		["friendlies", {"result": FightRules.Y_WINS, "walkover": true}, warning],
+		["imperial_matches", {"result": FightRules.Y_WINS, "won": false, "walkover": true}, warning],
+		# The kind follows the result, so a W.O. won by the player would be good.
+		["imperial_matches", {"result": FightRules.X_WINS, "won": true, "walkover": true}, good],
+		["championship_matches", {"result": FightRules.X_WINS, "walkover": true}, good],
 		["friendlies", {"result": FightRules.X_WINS, "walkover": false}, good],
 		["friendlies", {"result": FightRules.DRAW, "walkover": false}, neutral],
 		["friendlies", {"result": FightRules.Y_WINS, "walkover": false}, warning],

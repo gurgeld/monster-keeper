@@ -29,9 +29,8 @@ static func of(key: String, entry: Variant, rules: ChampionshipRules = null) -> 
 			return Components.Kind.DANGER if entry["kind"] in DANGER_ALERTS else Components.Kind.WARNING
 		"stop":
 			return Components.Kind.WARNING if entry == "empty_ranch" else Components.Kind.NEUTRAL
+		# The kind of a match follows its result. The game records a W.O. as a defeat of the player.
 		"championship_matches", "friendlies":
-			if entry["walkover"]:
-				return Components.Kind.WARNING
 			match int(entry["result"]):
 				FightRules.X_WINS:
 					return Components.Kind.GOOD
@@ -40,7 +39,7 @@ static func of(key: String, entry: Variant, rules: ChampionshipRules = null) -> 
 			return Components.Kind.WARNING
 		"imperial_matches":
 			# A draw of the Imperial has a winner by the tiebreak.
-			return Components.Kind.GOOD if entry["won"] and not entry["walkover"] else Components.Kind.WARNING
+			return Components.Kind.GOOD if entry["won"] else Components.Kind.WARNING
 		"prestige_change":
 			return Components.Kind.GOOD if entry > 0 else Components.Kind.WARNING
 	if key in GOOD_KEYS:
