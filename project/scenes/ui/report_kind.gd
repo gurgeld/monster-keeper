@@ -16,6 +16,7 @@ const DANGER_ALERTS: Array[String] = ["hunger", "death"]
 static func of(key: String, entry: Variant, rules: ChampionshipRules = null) -> Components.Kind:
 	match key:
 		"championship_end":
+			assert(rules != null, "A season end needs the rules of the Campeonato.")
 			var division := int(entry["division"])
 			var place := int(entry["place"])
 			if place == 0 or (division > 0 and place < rules.promoted_count):
