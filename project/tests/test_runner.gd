@@ -67,9 +67,9 @@ func _initialize() -> void:
 		"test_invalid_save_is_detected",
 		"test_full_cycle_from_shop_to_sale",
 		"test_one_cycle_buy_hatch_train_fight_breed",
-		"test_age_changes_neither_training_gain_nor_stats",
+		"test_age_does_not_lower_the_stats",
 		"test_training_week_follows_the_note_example",
-		"test_training_gain_uses_the_state_of_the_start_of_the_week",
+		"test_training_gain_uses_the_age_factor", "test_training_gain_uses_the_state_of_the_start_of_the_week",
 		"test_training_week_follows_the_account",
 		"test_rest_has_only_the_natural_decay",
 		"test_routine_rule_on_fatigue_decides_the_week",
@@ -1073,14 +1073,9 @@ func test_one_cycle_buy_hatch_train_fight_breed() -> bool:
 	return true
 
 
-func test_age_changes_neither_training_gain_nor_stats() -> bool:
-	var young := game_with_example_dragon(77)
+func test_age_does_not_lower_the_stats() -> bool:
 	var old := game_with_example_dragon(77)
 	old.dragons[0].age = 200
-	for game: Game in [young, old]:
-		game.set_routine(game.dragons[0].id, [GOLPE_TRAINING] as Array[int], [] as Array[Dictionary])
-	check(young.advance_week()["actions"][0]["gains"] == old.advance_week()["actions"][0]["gains"],
-		"a dragon of 200 weeks gets the same gain as a young dragon")
 	var stats := old.dragons[0].stats.duplicate()
 	old.set_routine(old.dragons[0].id, [Routine.REST] as Array[int], [] as Array[Dictionary])
 	for i in 20:
@@ -1577,10 +1572,11 @@ const GOLPE_TRAINING := TrainingRules.Training.GOLPE
 
 
 ## A game with 1 dragon that has the stats and genome of the note example: Golpe 100 (bonus 130%),
-## Velocidade 50, Inteligência 20 (bonus 110%), the other stats 10.
+## Velocidade 50, Inteligência 20 (bonus 110%), the other stats 10. A young adult: age factor 1.
 func game_with_example_dragon(game_seed: int) -> Game:
 	var game := game_with_dragon(game_seed)
 	var dragon: Dragon = game.dragons[0]
+	dragon.age = 60
 	dragon.genome = Genome.parse("0a2a0d1d0i")
 	dragon.stats.assign([100, 10, 10, 50, 10, 20])
 	return game
@@ -1594,6 +1590,21 @@ func test_training_week_follows_the_note_example() -> bool:
 	check(dragon.stats == [128, 10, 10, 68, 10, 33], "Golpe +28, Velocidade +18, Inteligência +13 (got %s)" % [dragon.stats])
 	check(report["actions"] == [{"dragon": dragon.id, "action": GOLPE_TRAINING, "gains": [28, 0, 0, 18, 0, 13]}],
 		"the report has the action and the gain of each stat (got %s)" % [report["actions"]])
+	return true
+
+
+func test_training_gain_uses_the_age_factor() -> bool:
+	var gains := {}
+	for age: int in [15, 60]:
+		var game := game_with_example_dragon(82)
+		var dragon: Dragon = game.dragons[0]
+		dragon.age = age
+		game.set_routine(dragon.id, [GOLPE_TRAINING], [])
+		gains[age] = game.advance_week()["actions"][0]["gains"]
+	check(gains[60] == [28, 0, 0, 18, 0, 13], "a young adult (factor 1) gains as the note example (got %s)" % [gains[60]])
+	# Age 15: factor 1 − (35/50)² = 0.51. Golpe 28.01 × 0.51 = 14.28; Velocidade 18.1 × 0.51 = 9.23;
+	# Inteligência 13.49 × 0.51 = 6.88.
+	check(gains[15] == [14, 0, 0, 9, 0, 6], "a young dragon gains less (got %s)" % [gains[15]])
 	return true
 
 

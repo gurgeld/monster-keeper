@@ -1125,7 +1125,7 @@ func _training_gains(dragon: Dragon, training: int, state: Array[int]) -> Array[
 		bonus.append(dragon.bonus(stat))
 	var factor := rules.training_rules.general_factor(state[StateRules.FATIGUE], state[StateRules.TENSION],
 		state[StateRules.MOTIVATION], state[StateRules.HUNGER])
-	return rules.training_rules.gains(training, dragon.stats, bonus, factor, 1.0)
+	return rules.training_rules.gains(training, dragon.stats, bonus, factor, FightRules.age_factor(dragon.age))
 
 
 ## The Fadiga and Tensão that got to the alert value in this week. start has the [Fadiga, Tensão, Fome]
