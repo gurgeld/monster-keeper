@@ -76,6 +76,16 @@ Casos sem dados:
 
 **Por quê:** se o jogador repete sempre o mesmo Foco, o Rival Estudioso aprende e se protege. O jogador precisa variar e estudar o Rival.
 
+### Detalhes da contagem e dos empates (ticket #113)
+
+- **Livre com ataques empatados** (*decisão do Daniel*): numa luta Livre em que 2 ou 3 ataques empataram na chance maior, cada ataque empatado conta 1 uso.
+- **Luta com Foco:** conta só o ataque do Foco. *Decisão da LLM:* também quando a Inteligência 0 dá a mesma chance aos 3 ataques.
+- **Empate na contagem que vem da mesma luta** (o Foco usado por último é uma luta Livre com 2 ataques empatados): conta o 1º na ordem Golpe, Mordida, Fogo. *Decisão da LLM, a confirmar.*
+- **Empate no maior stat ou no maior dano** (Teimoso, Estudioso, Esperto, e o 2º ataque de maior dano do Esperto): conta o 1º na ordem Golpe, Mordida, Fogo. *Decisão da LLM, a confirmar.*
+- **Menos de 3 lutas no histórico:** o Estudioso e o Esperto usam as lutas que existem. O Esperto troca de Foco só com 2 Guardas contra o 1º ataque.
+- **"Até a semana anterior":** um Rival que luta 2 vezes na mesma semana (o Amistoso e o Campeonato, ou o Amistoso e o Torneio Imperial) já tem a 1ª luta no histórico. O oponente da 2ª luta não vê essa luta: ele escolhe com as lutas das semanas anteriores.
+- **Seed:** a seed de cada escolha vem da seed do jogo, da semana, do Rival e da competição. O Imprevisível sorteia o Foco e a Guarda com ela. A seed de cada Rival sorteia o temperamento, também na migração do save (versão 11).
+
 **Depois (fora da v0.5):** scout: pagar para ver o temperamento e o histórico atualizado dos Rivais.
 
 ## Força em regime
