@@ -1311,6 +1311,8 @@ func test_fight_damage_and_chances_follow_the_spreadsheet() -> bool:
 	check(is_equal_approx(chances[2], 0.732) and is_equal_approx(chances[0], 0.134) and is_equal_approx(chances[1], 0.134),
 		"Intelligence 598: highest damage 73.2%, others 13.4%")
 	check(FightRules.attack_chances([10, 20, 30], 1000) == [0.0, 0.0, 1.0], "Intelligence 1000 always uses the best attack")
+	check(FightRules.attack_chances([10, 20, 30], 1500) == [0.0, 0.0, 1.0],
+		"Intelligence above 1000 counts as 1000: the lower chance is 0, never negative")
 	check(absf(FightRules.average_damage(pair[0], pair[1]) - 43.9148) < 0.001, "X average damage ≈ 43.915")
 	check(absf(FightRules.average_damage(pair[1], pair[0]) - 49.0014) < 0.001, "Y average damage ≈ 49.001")
 	return true
