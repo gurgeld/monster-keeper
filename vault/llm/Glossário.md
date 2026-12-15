@@ -214,9 +214,9 @@ _Evitar_: elemento.
 
 **Ano**: 52 semanas (4 estações, 13 meses). Ver [[Calendário]].
 
-**Fase (de idade)**: filhote (semanas 0 a 14), jovem (15 a 50), adulto (51 a 100) ou velhice (101 a 300). O filhote não pode treinar, trabalhar nem lutar. O adulto é o início da procriação. Ver [[Vida do dragão]].
-_Evitar_: estágio, idade (para a fase), bebê, auge, velho.
-*Mudança (v0.5):* antes, filhote era de 0 a 50 e auge de 51 a 100, e a fase não mudava nenhuma regra.
+**Fase (de idade)**: filhote (semanas 0 a 14), jovem (15 a 50), jovem adulto (51 a 100), adulto (101 a 200) ou idoso (201 a 300). O filhote não pode treinar, trabalhar nem lutar. O jovem adulto é o início da procriação. Ver [[Vida do dragão]].
+_Evitar_: estágio, idade (para a fase), bebê, auge, velhice, velho.
+*Mudança (v0.5):* antes, havia 3 fases: filhote (0 a 50), auge (51 a 100) e velhice (101 a 300), e a fase não mudava nenhuma regra.
 
 **Fator da fase** *(design antigo, a revisar)*: número que multiplicava o ganho do treino: 1,25 no jovem, 1,0 no auge, 0,5 no velho. Não está no ganho do redesign. Ver [[Treino semanal]].
 
@@ -233,7 +233,7 @@ _Evitar_: slot.
 
 **Regra (da rotina)**: condição da rotina, na forma "se o atributo de estado X for (`<=`, `<`, `=`, `>=` ou `>`) N, fazer a ação Y". Ver [[Treino semanal]].
 
-**Fase (de idade)**: um dos 4 períodos da vida do dragão: filhote, jovem, adulto e velhice. Ver a definição acima e [[Vida do dragão]].
+**Fase (de idade)**: um dos 5 períodos da vida do dragão: filhote, jovem, jovem adulto, adulto e idoso. Ver a definição acima e [[Vida do dragão]].
 _Evitar_: estágio, era.
 
 **Regra de refeição**: condição da rotina, na forma "se a Fome for (`<=`, `<`, `=`, `>=` ou `>`) N, Refeição Y". No máximo 3. Lê a Fome depois da partida da semana. Ver [[Atributos de estado]].
