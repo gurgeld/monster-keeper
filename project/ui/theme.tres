@@ -571,6 +571,25 @@ corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tip01"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.9529412, 0.9137255, 0.8235294, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.6627451, 0.47058824, 0.2901961, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(0.2901961, 0.20784314, 0.15294118, 0.25)
+shadow_size = 4
+shadow_offset = Vector2(0, 2)
+
 [resource]
 default_font = ExtResource("2_6lx7k")
 default_font_size = 32
@@ -656,6 +675,10 @@ PrimaryButton/styles/normal = SubResource("StyleBoxFlat_o65j8")
 PrimaryButton/styles/pressed = SubResource("StyleBoxFlat_llaf7")
 RichTextLabel/colors/default_color = Color(0.2901961, 0.20784314, 0.15294118, 1)
 RichTextLabel/colors/font_color = Color(0.2901961, 0.20784314, 0.15294118, 1)
+TooltipLabel/base_type = &"Label"
+TooltipLabel/colors/font_color = Color(0.2901961, 0.20784314, 0.15294118, 1)
+TooltipLabel/font_sizes/font_size = 28
+TooltipPanel/styles/panel = SubResource("StyleBoxFlat_tip01")
 TopBar/base_type = &"PanelContainer"
 TopBar/styles/panel = SubResource("StyleBoxFlat_77ubk")
 TopBarLabel/base_type = &"Label"
