@@ -11,12 +11,18 @@ const FIRE := 2
 const SPEED := 3
 const PRECISION := 4
 const INTELLIGENCE := 5
+## Foco with no attack, and Guarda with no attack (vault/llm/Batalha.md, Foco e Guarda).
+const FREE := 3
+const OPEN := 3
 
 ## Golpe, Mordida, Fogo, Velocidade, Precisão, Inteligência.
 var stats: Array[int] = []
 ## Damage multiplier received from Golpe, Mordida, Fogo (smaller is better).
 var resistances: Array[float] = []
 var age_weeks: int
+## The choice for the fight: Foco (STRIKE, BITE, FIRE or FREE) and Guarda (STRIKE, BITE, FIRE or OPEN).
+var focus := FREE
+var guard := OPEN
 
 
 func _init(stats_: Array[int], resistances_: Array[float], age_weeks_: int) -> void:

@@ -44,6 +44,8 @@ Decidido na revisão das mudanças da v0.5 (`vault/human/changes-v0-5.md`). Os v
 - O jogador pode mudar o Foco e a Guarda até o clique que passa a semana da luta.
 - Se o jogador não muda nada, o jogo repete as escolhas da última luta do dragão. Na 1ª luta do dragão, o Foco é **Livre** e a Guarda é **Aberta**.
 - Os Rivais escolhem pelo temperamento (ver [[Rivais]], "Temperamento").
+  *Provisório (ticket #111):* até o ticket do temperamento (#113), os Rivais lutam com Livre e Aberta.
+- A escolha fica no dragão e no save. Um save de antes da v0.5 recebe Livre e Aberta.
 - Por enquanto, sem scout: o jogador vê todas as informações dos Rivais, também o temperamento. **Risco aceito:** o jogador pode calcular a escolha de um Rival Teimoso, Estudioso ou Esperto. A tela não mostra uma previsão.
 
 ### Foco

@@ -14,6 +14,7 @@ const SAMPLED_SEASONS := 40
 const PLAYERS := 200
 const FATIGUE_REST_AT := 50          # player policy: rest when Fadiga >= this
 const FILHOTE_WEEKS := 15            # ages 0-14: the dragon always rests
+const BALANCE := preload("res://data/fight_balance.tres")  # Livre and Aberta
 
 var rules: GameRules
 var tr: TrainingRules
@@ -89,7 +90,7 @@ func _season_points(duelists: Array) -> Array[float]:
 	pts.fill(0.0)
 	for i in duelists.size():
 		for j in range(i + 1, duelists.size()):
-			var r := FightRules.fight(duelists[i], duelists[j], 0.05)
+			var r := FightRules.fight(duelists[i], duelists[j], BALANCE)
 			if r == 1: pts[i] += 6
 			elif r == -1: pts[j] += 6
 			else:
@@ -228,7 +229,7 @@ func _measure_player(tier: String, rarity: EggRarity, snaps: Array) -> void:
 				var k := 0
 				for i in 7:
 					for leg in 2:
-						var r := FightRules.fight(life[year][k], ods[i], 0.05)
+						var r := FightRules.fight(life[year][k], ods[i], BALANCE)
 						k += 1
 						if r == 1:
 							mine += 3; prest += PRESTIGE[d]

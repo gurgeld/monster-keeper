@@ -28,6 +28,9 @@ const ATTRIBUTE_NAMES: Array[String] = ["Fadiga", "Tensão"]
 const STATE_NAMES: Array[String] = ["Fadiga", "Tensão", "Motivação", "Fome"]
 ## In the order of Dragon.Meal.
 const MEAL_NAMES: Array[String] = ["Pobre", "Normal", "Rica"]
+## Index = Duelist.STRIKE, BITE, FIRE, then FREE or OPEN.
+const FOCUS_NAMES: Array[String] = ["Golpe", "Mordida", "Fogo", "Livre"]
+const GUARD_NAMES: Array[String] = ["Golpe", "Mordida", "Fogo", "Aberta"]
 const SEX_NAMES := {Dragon.Sex.MALE: "Macho", Dragon.Sex.FEMALE: "Fêmea"}
 
 const EXPORT_FILE_NAME := "monster-keeper-save.json"
@@ -634,6 +637,25 @@ func add_options(names: Array[String], selected: int, parent: Node) -> OptionBut
 	return options
 
 
+## The Foco and the Guarda of the next fights of the dragon (vault/llm/Batalha.md, Foco e Guarda).
+## The player can change them until the click that passes the week of the fight.
+func add_fight_choice(dragon_id: int, redraw: Callable) -> void:
+	var dragon := game.dragon_of(dragon_id)
+	var row := HBoxContainer.new()
+	content.add_child(row)
+	add_label("Foco de %s:" % dragon.name, 16, row)
+	var focus := add_options(FOCUS_NAMES, dragon.focus, row)
+	add_label("Guarda:", 16, row)
+	var guard := add_options(GUARD_NAMES, dragon.guard, row)
+	var on_change := func(_index: int) -> void:
+		refusal = game.set_fight_choice(dragon_id, focus.selected, guard.selected)
+		if refusal == "":
+			save_now()
+		redraw.call()
+	focus.item_selected.connect(on_change)
+	guard.item_selected.connect(on_change)
+
+
 ## The list (up to 8 steps), the rules (up to 3) on Fadiga or Tensão, and the meal rules (up to 3) on
 ## Fome with the "senão". The game refuses an invalid routine (vault/llm/Treino semanal.md, Semana e rotina).
 func add_routine_editor(dragon_id: int) -> void:
@@ -1166,6 +1188,8 @@ func add_championship_entry() -> void:
 	if not entry.is_empty():
 		var dragon: String = dragon_name(entry["dragon"]) if entry["dragon"] != 0 else "nenhum (escolha um substituto)"
 		add_label("Inscrito na temporada %d: %s (taxa paga %d)." % [entry["season"], dragon, entry["fee"]])
+		if entry["dragon"] != 0:
+			add_fight_choice(entry["dragon"], show_championship)
 		if game.championship_window_open():
 			add_button("Cancelar inscrição (devolve %d)" % entry["fee"], func() -> void:
 				on_championship_command(game.cancel_championship_entry()))
@@ -1295,6 +1319,8 @@ func add_imperial_entry() -> void:
 		return
 	add_label("Sua participação", 22)
 	add_label("Dragão: %s." % (dragon_name(entry["dragon"]) if entry["dragon"] != 0 else "nenhum (escolha um substituto)"))
+	if entry["dragon"] != 0:
+		add_fight_choice(entry["dragon"], show_imperial)
 	var match := game.imperial_match()
 	if not match.is_empty():
 		add_label("Partida nesta semana contra %s." % imperial_competitor_name(match["opponent"]))
@@ -1382,6 +1408,7 @@ func show_friendly(dragon_id := 0) -> void:
 		if rival != null:
 			add_label("    %s" % rival_stats_text(rival), 14)
 			add_label("    %s" % resistance_text(rival.genome), 14)
+		add_fight_choice(friendly["dragon"], show_friendly.bind(dragon_id))
 	var free := game.dragons.filter(func(dragon: Dragon) -> bool: return game.friendly_of(dragon.id).is_empty())
 	if free.is_empty():
 		add_label("Nenhum dragão livre para o Amistoso.")
@@ -1397,6 +1424,7 @@ func show_friendly(dragon_id := 0) -> void:
 	picker.item_selected.connect(func(selected: int) -> void: show_friendly(free[selected].id))
 	add_label("    %s" % dragon_stats_text(dragon.stats), 14)
 	add_label("    %s" % resistance_text(dragon.genome), 14)
+	add_fight_choice(dragon.id, show_friendly.bind(dragon.id))
 	var rival := game.friendly_opponent(dragon.id)
 	if rival == null:
 		add_label("O Reino do Leste não tem Rival para o Amistoso.")

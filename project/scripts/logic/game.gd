@@ -515,6 +515,19 @@ func rename(dragon_id: int, new_name: String) -> String:
 	return ""
 
 
+## The Foco (Duelist.STRIKE, BITE, FIRE or FREE) and the Guarda (STRIKE, BITE, FIRE or OPEN) of the next
+## fights of a dragon, until the player changes them. Returns "" on success, or the reason for the refusal.
+func set_fight_choice(dragon_id: int, focus: int, guard: int) -> String:
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	if focus < Duelist.STRIKE or focus > Duelist.FREE or guard < Duelist.STRIKE or guard > Duelist.OPEN:
+		return "Escolha um Foco e uma Guarda da lista."
+	dragon.focus = focus
+	dragon.guard = guard
+	return ""
+
+
 ## Replaces the routine of a dragon. steps are TrainingRules.Training values, Routine.REST or Routine.WORK; each rule
 ## is {"attribute": Routine.Attribute, "comparator": Routine.Comparator, "threshold": int, "action": int}. A new list starts again at
 ## step 1; new rules alone keep the step. Returns "" on success, or the reason for the refusal.
@@ -1080,7 +1093,7 @@ func _run_friendlies(motivation_changes: Dictionary) -> Array[Dictionary]:
 		player.stats = rules.state_rules.fight_stats(player.stats, dragon.fatigue, dragon.tension)
 		var rival: Rival = championship.rivals[friendly["rival"]]
 		var result := FightRules.fight(player, rival.duelist(rules.championship_rules.rival_age),
-			rules.fight_balance.draw_band)
+			rules.fight_balance)
 		motivation_changes[dragon.id] = motivation_changes.get(dragon.id, 0) \
 			+ rules.state_rules.match_motivation(result, dragon.encounter_with(rival.id))
 		dragon.record_encounter(rival.id, result)
@@ -1491,6 +1504,9 @@ static func _is_dragon(dragon: Variant) -> bool:
 	if not (_is_whole_number(dragon.get("gestation_week", 0)) and _is_whole_number(dragon.get("recovery_weeks", 0))):
 		return false
 	if dragon.get("pregnancy") != null and not _is_egg(dragon["pregnancy"]):
+		return false
+	if not (_has_whole_numbers(dragon, ["focus", "guard"]) and int(dragon["focus"]) in range(Duelist.FREE + 1)
+			and int(dragon["guard"]) in range(Duelist.OPEN + 1)):
 		return false
 	var routine: Variant = dragon.get("routine")
 	return routine is Dictionary and _is_routine_lists(routine) and _is_whole_number(routine.get("next_step"))
