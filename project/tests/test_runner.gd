@@ -261,6 +261,7 @@ func _initialize() -> void:
 		"test_ignis_can_breed_in_week_2",
 		"test_save_keeps_ignis",
 		"test_old_save_waiting_for_the_starting_egg_gets_ignis",
+		"test_old_save_gets_the_ignis_of_v05_when_the_data_changes",
 		"test_old_save_with_the_starting_egg_chosen_gets_no_ignis",
 		"test_work_from_the_list_gives_money_and_no_stat",
 		"test_work_from_a_rule_decides_the_week",
@@ -5381,6 +5382,26 @@ func test_old_save_waiting_for_the_starting_egg_gets_ignis() -> bool:
 	check(ignis.to_dict() == expected.to_dict(), "the dragon is Ignis, with the next free ID")
 	check(game.new_entity_id() == next_id + 1, "the next ID comes after Ignis")
 	check(not parsed["data"]["game"].has("starting_egg_chosen"), "the choice of the starting egg is gone")
+	return true
+
+
+func test_old_save_gets_the_ignis_of_v05_when_the_data_changes() -> bool:
+	var rules := load_rules()
+	var before := [rules.starting_dragon_name, rules.starting_dragon_genome,
+		rules.starting_dragon_stats.duplicate(), rules.starting_dragon_age]
+	rules.starting_dragon_name = "Outra"
+	rules.starting_dragon_genome = "0a0a0a0a"
+	rules.starting_dragon_stats = [1, 1, 1, 1, 1, 1] as Array[int]
+	rules.starting_dragon_age = 1
+	var parsed := SaveFormat.parse(JSON.stringify(save_waiting_for_the_starting_egg(false)))
+	rules.starting_dragon_name = before[0]
+	rules.starting_dragon_genome = before[1]
+	rules.starting_dragon_stats = before[2]
+	rules.starting_dragon_age = before[3]
+	var ignis: Dictionary = parsed["data"]["game"]["dragons"][0]
+	check(ignis["name"] == "Ignis" and ignis["age"] == 50, "the migration 7 -> 8 keeps the Ignis of v0.5 (got %s)" % ignis["name"])
+	check(Dragon.from_dict(ignis).stats == [175, 199, 175, 175, 203, 175], "the migration keeps the stats of v0.5")
+	check(Dragon.from_dict(ignis).genome.to_text() == "0a0h1e1h", "the migration keeps the genome of v0.5")
 	return true
 
 
