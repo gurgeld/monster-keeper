@@ -13,7 +13,7 @@ Plataforma: exportação HTML, publicada no GitHub Pages.
 
 Como o jogo cresce com o tempo: [[Progressão]] e [[Prestígio]]. De onde vem e para onde vai o dinheiro: [[Economia]]. Como o jogo conta o tempo: [[Calendário]].
 
-Versão atual: [[Protótipo jogável]]. Ordem das telas: [[Fluxo de telas]].
+Versão atual: [[Protótipo jogável]]. Ordem das telas: [[Fluxo de telas]]. Estilo visual: [[Estilo da interface]].
 
 ## Regras transversais
 

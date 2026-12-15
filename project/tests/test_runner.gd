@@ -9,6 +9,8 @@ var failed := 0
 
 
 func _initialize() -> void:
+	# The root enters the tree after _initialize: the scene tests need a node in the tree.
+	await process_frame
 	var tests: Array[String] = [
 		"test_new_game_starts_at_week_1",
 		"test_advance_week_has_no_end",
@@ -268,7 +270,38 @@ func _initialize() -> void:
 		"test_motivation_minus_100_refuses_the_work",
 		"test_saved_routine_and_template_accept_the_work",
 		"test_screens_show_the_version_of_the_project_settings",
-		"test_screens_show_the_effect_of_the_week_on_each_state_attribute",
+		"test_report_items_have_a_kind_good_warning_danger_or_neutral",
+		"test_report_kind_of_a_match_is_good_for_a_win_neutral_for_a_draw_and_warning_for_a_loss",
+		"test_report_kind_of_an_end_is_good_for_a_title_or_a_promotion_and_warning_for_a_relegation",
+		"test_report_kind_of_an_alert_keeps_the_colour_of_the_alert",
+		"test_state_word_and_level_change_at_the_limits_of_the_state_rules",
+		"test_state_words_agree_with_the_sex_of_the_dragon",
+		"test_state_change_shows_as_an_arrow_with_the_difference",
+		"test_main_scene_opens_every_screen_of_a_new_game",
+		"test_main_scene_opens_every_screen_of_a_game_of_many_weeks",
+		"test_main_scene_shows_the_report_after_the_week_buttons",
+		"test_top_bar_follows_the_weeks_the_purchases_and_the_sales",
+		"test_confirm_panel_cancel_does_nothing_and_the_danger_button_runs_the_action",
+		"test_every_confirmation_of_the_screens_uses_the_confirm_panel",
+		"test_glossary_gives_the_definition_of_a_known_term_only",
+		"test_glossary_has_the_text_of_the_vault",
+		"test_a_term_shows_its_definition_in_a_hint",
+		"test_top_bar_terms_have_hints",
+		"test_week_terms_have_hints",
+		"test_welcome_card_shows_only_before_the_first_week",
+		"test_week_grid_shows_the_plan_of_the_list_and_the_phase_changes",
+		"test_week_grid_rests_the_filhote_and_ends_in_the_week_of_the_death",
+		"test_week_grid_shows_the_conception_and_the_gestation",
+		"test_week_grid_shows_the_entered_matches",
+		"test_sheet_shows_2_columns_the_grid_over_the_routine_and_a_red_sale",
+		"test_fight_preparation_shows_the_2_histories_side_by_side_in_equal_panels",
+		"test_competition_terms_have_hints",
+		"test_a_new_screen_opens_at_the_top_and_a_redraw_keeps_the_scroll",
+		"test_rename_refusal_on_the_week_shows_at_the_top_once",
+		"test_week_report_shows_the_important_items_first",
+		"test_state_bar_has_the_colour_of_its_kind",
+		"test_training_names_follow_the_trainings",
+		"test_state_bar_can_shrink_so_the_sheet_has_room_for_the_grid",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -5483,16 +5516,863 @@ func test_saved_routine_and_template_accept_the_work() -> bool:
 	return true
 
 
-func test_screens_show_the_effect_of_the_week_on_each_state_attribute() -> bool:
-	var main := load("res://scenes/main.gd")
-	check(main.state_change_text([40, 20, 10, 0], [52, 22, 6, -1])
-		== "Fadiga 40 → 52 — Tensão 20 → 22 — Motivação 10 → 6 — Fome 0 → -1",
-		"the text has each value at the start of the week and before the match (got %s)"
-		% main.state_change_text([40, 20, 10, 0], [52, 22, 6, -1]))
+## The word and the level of a state attribute (spec #115, Palavras de estado).
+func test_state_word_and_level_change_at_the_limits_of_the_state_rules() -> bool:
+	var rules := load_rules()
+	var female := Dragon.Sex.FEMALE
+	var cases := [
+		[StateRules.FATIGUE, 49, "Bem", Components.Kind.GOOD],
+		[StateRules.FATIGUE, 50, "Cansada", Components.Kind.WARNING],
+		[StateRules.FATIGUE, 79, "Cansada", Components.Kind.WARNING],
+		[StateRules.FATIGUE, 80, "Exausta", Components.Kind.DANGER],
+		[StateRules.TENSION, 49, "Bem", Components.Kind.GOOD],
+		[StateRules.TENSION, 50, "Tensa", Components.Kind.WARNING],
+		[StateRules.TENSION, 69, "Tensa", Components.Kind.WARNING],
+		[StateRules.TENSION, 70, "Muito tensa", Components.Kind.DANGER],
+		[StateRules.HUNGER, 49, "Satisfeita", Components.Kind.GOOD],
+		[StateRules.HUNGER, 50, "Com fome", Components.Kind.WARNING],
+		[StateRules.HUNGER, 79, "Com fome", Components.Kind.WARNING],
+		[StateRules.HUNGER, 80, "Faminta", Components.Kind.DANGER],
+		[StateRules.MOTIVATION, 1, "Animada", Components.Kind.GOOD],
+		[StateRules.MOTIVATION, 0, "Desanimada", Components.Kind.WARNING],
+		[StateRules.MOTIVATION, -49, "Desanimada", Components.Kind.WARNING],
+		[StateRules.MOTIVATION, -50, "Rebelde", Components.Kind.DANGER],
+	]
+	for case: Array in cases:
+		var state := StateWords.describe(case[0], case[1], female, rules)
+		check(state == {"word": case[2], "kind": case[3]}, "%s %d is %s, level %d (got %s)"
+			% [Screen.STATE_NAMES[case[0]], case[1], case[2], case[3], state])
+	return true
+
+
+func test_state_words_agree_with_the_sex_of_the_dragon() -> bool:
+	var rules := load_rules()
+	var cases := [
+		[StateRules.FATIGUE, 60, "Cansada", "Cansado"],
+		[StateRules.FATIGUE, 90, "Exausta", "Exausto"],
+		[StateRules.TENSION, 0, "Bem", "Bem"],
+		[StateRules.TENSION, 60, "Tensa", "Tenso"],
+		[StateRules.TENSION, 90, "Muito tensa", "Muito tenso"],
+		[StateRules.HUNGER, 0, "Satisfeita", "Satisfeito"],
+		[StateRules.HUNGER, 60, "Com fome", "Com fome"],
+		[StateRules.HUNGER, 90, "Faminta", "Faminto"],
+		[StateRules.MOTIVATION, 10, "Animada", "Animado"],
+		[StateRules.MOTIVATION, -10, "Desanimada", "Desanimado"],
+		[StateRules.MOTIVATION, -90, "Rebelde", "Rebelde"],
+	]
+	for case: Array in cases:
+		var female: String = StateWords.describe(case[0], case[1], Dragon.Sex.FEMALE, rules)["word"]
+		var male: String = StateWords.describe(case[0], case[1], Dragon.Sex.MALE, rules)["word"]
+		check(female == case[2] and male == case[3], "%s %d is %s for a female and %s for a male (got %s, %s)"
+			% [Screen.STATE_NAMES[case[0]], case[1], case[2], case[3], female, male])
+	return true
+
+
+func test_state_change_shows_as_an_arrow_with_the_difference() -> bool:
+	check(StateWords.change_text(40, 52) == "▲12", "a rise of 12 is ▲12 (got %s)" % StateWords.change_text(40, 52))
+	check(StateWords.change_text(10, 4) == "▼6", "a fall of 6 is ▼6 (got %s)" % StateWords.change_text(10, 4))
+	check(StateWords.change_text(-5, -5) == "", "no change has no arrow (got %s)" % StateWords.change_text(-5, -5))
 	return true
 
 
 func test_screens_show_the_version_of_the_project_settings() -> bool:
 	var main := load("res://scenes/main.gd")
-	check(main.version_text() == "v0.4", "the version text is v + application/config/version")
+	check(main.version_text() == "v0.6", "the version text is v + application/config/version")
+	return true
+
+
+# --- Kind of the items of the week report (spec #115, seam 2) ---
+
+func test_report_items_have_a_kind_good_warning_danger_or_neutral() -> bool:
+	var cases := [["births", 4, Components.Kind.GOOD], ["ranch_eggs", 9, Components.Kind.GOOD],
+		["limits", {"dragon": 1, "attribute": Routine.Attribute.FATIGUE, "value": 80}, Components.Kind.WARNING],
+		["refusals", 1, Components.Kind.WARNING], ["meal_falls", 1, Components.Kind.WARNING],
+		["free_egg", true, Components.Kind.WARNING],
+		["hunger_limits", {"dragon": 1, "value": 80}, Components.Kind.DANGER], ["deaths", 1, Components.Kind.DANGER],
+		["actions", {"dragon": 1, "action": Routine.REST}, Components.Kind.NEUTRAL],
+		["admin_fee", 30, Components.Kind.NEUTRAL], ["shop_refreshed", true, Components.Kind.NEUTRAL]]
+	for case: Array in cases:
+		var kind := ReportKind.of(case[0], case[1])
+		check(kind == case[2], "a report item %s is of kind %d (got %d)" % [case[0], case[2], kind])
+	return true
+
+
+func test_report_kind_of_a_match_is_good_for_a_win_neutral_for_a_draw_and_warning_for_a_loss() -> bool:
+	var good := Components.Kind.GOOD
+	var neutral := Components.Kind.NEUTRAL
+	var warning := Components.Kind.WARNING
+	# A report read from the save has floats, not ints.
+	var cases := [
+		["championship_matches", {"result": FightRules.X_WINS, "walkover": false}, good],
+		["championship_matches", {"result": float(FightRules.DRAW), "walkover": false}, neutral],
+		["championship_matches", {"result": FightRules.Y_WINS, "walkover": false}, warning],
+		# The game records a W.O. as a defeat of the player (Championship, Imperial, Game.friendlies).
+		["championship_matches", {"result": FightRules.Y_WINS, "walkover": true}, warning],
+		["friendlies", {"result": FightRules.Y_WINS, "walkover": true}, warning],
+		["imperial_matches", {"result": FightRules.Y_WINS, "won": false, "walkover": true}, warning],
+		# The kind follows the result, so a W.O. won by the player would be good.
+		["imperial_matches", {"result": FightRules.X_WINS, "won": true, "walkover": true}, good],
+		["championship_matches", {"result": FightRules.X_WINS, "walkover": true}, good],
+		["friendlies", {"result": FightRules.X_WINS, "walkover": false}, good],
+		["friendlies", {"result": FightRules.DRAW, "walkover": false}, neutral],
+		["friendlies", {"result": FightRules.Y_WINS, "walkover": false}, warning],
+		# In the Imperial a draw has a winner by the tiebreak.
+		["imperial_matches", {"result": FightRules.DRAW, "won": true, "walkover": false}, good],
+		["imperial_matches", {"result": FightRules.DRAW, "won": false, "walkover": false}, warning],
+		["prestige_change", 5, good], ["prestige_change", -5.0, warning]]
+	for case: Array in cases:
+		var kind := ReportKind.of(case[0], case[1])
+		check(kind == case[2], "the report item %s %s is of kind %d (got %d)" % [case[0], case[1], case[2], kind])
+	return true
+
+
+func test_report_kind_of_an_end_is_good_for_a_title_or_a_promotion_and_warning_for_a_relegation() -> bool:
+	var rules := load_rules().championship_rules
+	# Divisions A, B, C (0, 1, 2) of 8; the first 2 of B and C go up, the last 2 of A and B go down.
+	var cases := [
+		[{"division": 0, "place": 0}, Components.Kind.GOOD], [{"division": 1.0, "place": 1.0}, Components.Kind.GOOD],
+		[{"division": 0, "place": 3}, Components.Kind.NEUTRAL], [{"division": 2, "place": 2}, Components.Kind.NEUTRAL],
+		[{"division": 1, "place": 6}, Components.Kind.WARNING], [{"division": 0, "place": 7}, Components.Kind.WARNING]]
+	for case: Array in cases:
+		var kind := ReportKind.of("championship_end", case[0], rules)
+		check(kind == case[1], "the season end %s is of kind %d (got %d)" % [case[0], case[1], kind])
+	check(ReportKind.of("imperial_end", {"place": 0.0}) == Components.Kind.GOOD, "the 1st place of the Imperial is good")
+	check(ReportKind.of("imperial_end", {"place": 1}) == Components.Kind.NEUTRAL, "the 2nd place of the Imperial is neutral")
+	check(ReportKind.of("imperial_end", {"place": Imperial.QUARTERS_PLACE}) == Components.Kind.NEUTRAL,
+		"out in the quarters of the Imperial is neutral")
+	return true
+
+
+func test_report_kind_of_an_alert_keeps_the_colour_of_the_alert() -> bool:
+	check(ReportKind.of("alerts", {"kind": "fatigue", "text": ""}) == Components.Kind.WARNING, "a Fadiga alert is a warning")
+	check(ReportKind.of("alerts", {"kind": "hatch", "text": ""}) == Components.Kind.WARNING, "a hatch alert is a warning")
+	check(ReportKind.of("alerts", {"kind": "hunger", "text": ""}) == Components.Kind.DANGER, "a Fome alert is a danger")
+	check(ReportKind.of("alerts", {"kind": "death", "text": ""}) == Components.Kind.DANGER, "a death alert is a danger")
+	check(ReportKind.of("stop", "limit") == Components.Kind.NEUTRAL, "no alert in N weeks is neutral")
+	check(ReportKind.of("stop", "empty_ranch") == Components.Kind.WARNING, "the empty ranch is a warning")
+	return true
+
+
+# --- Main scene smoke test (spec #115, seam 1) ---
+
+const SMOKE_SAVE_DIR := "user://test_smoke/"
+
+
+## Counts the errors the engine logs (script errors included) while a screen draws.
+class ErrorCounter extends Logger:
+	var errors: Array[String] = []
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String,
+			_editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		errors.append("%s:%d %s %s" % [file, line, code, rationale])
+
+
+## The main scene with a store in an empty test folder, so the test never writes the save of the player.
+## With a game, the store has its save before the scene opens.
+func open_main_scene(game: Game = null, report := {}) -> Control:
+	DirAccess.make_dir_recursive_absolute(SMOKE_SAVE_DIR)
+	for file: String in DirAccess.get_files_at(SMOKE_SAVE_DIR):
+		DirAccess.remove_absolute(SMOKE_SAVE_DIR + file)
+	var store := SaveStore.new(SMOKE_SAVE_DIR)
+	if game != null:
+		store.write(SaveFormat.make(game, report))
+	var main: Control = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.store = store
+	root.add_child(main)
+	return main
+
+
+## The texts of the labels and buttons the screen shows now, in order. A node waiting for queue_free
+## is from the screen before.
+func screen_texts(node: Node) -> Array[String]:
+	var texts: Array[String] = []
+	for child in node.get_children():
+		if child.is_queued_for_deletion():
+			continue
+		if child is Label or child is Button:
+			texts.append(child.text)
+		texts.append_array(screen_texts(child))
+	return texts
+
+
+## Opens a screen and checks that it drew with no error, from its first text to its last.
+func check_screen(main: Control, screen: String, args: Array, first: String, last: String) -> Array[String]:
+	var counter := ErrorCounter.new()
+	OS.add_logger(counter)
+	main.open_screen(screen, args)
+	OS.remove_logger(counter)
+	var texts := screen_texts(main.content)
+	check(counter.errors.is_empty(), "the %s screen draws with no error (got %s)" % [screen, counter.errors])
+	check(not texts.is_empty() and (first == "" or texts[0] == first) and texts[-1] == last,
+		"the %s screen shows its content from %s to %s (got %s)" % [screen, first, last, texts])
+	check_top_bar(main, screen)
+	return texts
+
+
+## The top bar shows the values of the game, and its "← Semana" opens the Week from any other screen.
+func check_top_bar(main: Control, screen: String) -> void:
+	var game: Game = main.game
+	var date := Calendar.date(game.week)
+	var expected: Array[String] = ["Ano %d · Semana %d" % [date["year"], date["week_of_year"]],
+		"Dinheiro: %d" % game.money, "Vagas: %d" % game.slots, "Prestígio: %d" % game.prestige, "← Semana"]
+	var bar := screen_texts(main.top_bar)
+	check(bar == expected, "the top bar of the %s screen shows %s (got %s)" % [screen, expected, bar])
+	var week_button: Button = main.week_button
+	check(week_button.disabled == (screen == "week"), "the ← Semana button is off only on the Week screen (%s)" % screen)
+	if screen == "week":
+		return
+	week_button.pressed.emit()
+	check("Passar 1 semana" in screen_texts(main.content), "← Semana opens the Week from the %s screen" % screen)
+	check(week_button.disabled, "after ← Semana, the button is off")
+
+
+## Every screen of the "Mais" menu, then the Week screen. Returns the texts of each screen.
+func check_every_screen(main: Control) -> Dictionary:
+	var texts := {}
+	var titles := {"championship": "Campeonato", "imperial": "Torneio Imperial", "friendly": "Amistoso", "shop": "Loja",
+		"eggs": "Ovos", "notebook": "Caderno de palavras", "slots": "Vagas e venda", "breeding": "Procriação",
+		"memorial": "Memorial", "game": "Jogo"}
+	for screen: String in titles:
+		texts[screen] = check_screen(main, screen, [], titles[screen], "Voltar")
+	for dragon: Dragon in main.game.dragons:
+		texts["sheet"] = check_screen(main, "sheet", [dragon.id], dragon.name, "Voltar")
+	texts["week"] = check_screen(main, "week", [], "", "Jogo")
+	return texts
+
+
+func test_main_scene_opens_every_screen_of_a_new_game() -> bool:
+	var main := open_main_scene()
+	check(main.game != null and main.game.week == 1, "with no save, the scene starts a new game")
+	var texts := check_every_screen(main)
+	check("Pendências" in texts["week"] and "Passar 1 semana" in texts["week"], "the Week screen shows the pending items and the buttons")
+	var ignis: Dragon = main.game.dragons[0]
+	var card: Array = texts["week"].slice(texts["week"].find(ignis.name))
+	check(card.size() > 1 and card[1] == "Fêmea" and card[2].begins_with("Poder ") and card[3].begins_with("Vitalidade ")
+		and card[4].begins_with("Esta semana: ") and card[5] == "Ficha",
+		"the card of Ignis shows the name, the sex, the Poder, the Vitalidade, the action and Ficha (got %s)" % [card])
+	var plan: Dictionary = main.game.week_plan(ignis.id)
+	for i in Screen.STATE_NAMES.size():
+		var bar := "%s %d · %s" % [Screen.STATE_NAMES[i], plan["state"][i],
+			StateWords.describe(i, plan["state"][i], ignis.sex, main.game.rules)["word"]]
+		check(bar in card, "the card of Ignis has the bar %s (got %s)" % [bar, card])
+	var more: Array[String] = ["Mais", "Competir", "Campeonato", "Torneio Imperial", "Amistoso", "Rancho", "Loja", "Ovos",
+		"Procriação", "Vagas e venda", "Registros", "Caderno de palavras", "Memorial", "Jogo"]
+	check(texts["week"].slice(-more.size()) == more, "the Mais menu has 3 groups with 10 buttons (got %s)" % [texts["week"]])
+	main.free()
+	return true
+
+
+func test_main_scene_opens_every_screen_of_a_game_of_many_weeks() -> bool:
+	var game := Game.start(load_rules(), 7)
+	game.money += 100000
+	game.buy_egg(0)
+	game.buy_egg(0)
+	game.start_incubation(game.eggs[0].id)
+	game.enter_championship(game.dragons[0].id)
+	# The birth and the Campeonato match come in other weeks: the report shows the last of each.
+	var events := {"births": [], "championship_matches": []}
+	for i in 15:
+		var week_report := game.advance_week()
+		for key: String in events:
+			if not week_report[key].is_empty():
+				events[key] = week_report[key]
+	check(game.start_incubation(game.eggs[0].id, "MACAS") == "", "the second egg goes to the incubation with a word")
+	var young: Dragon = game.dragons[1]
+	young.age = 75
+	check(game.enter_friendly(young.id, 10) == "", "the young dragon has an Amistoso")
+	var report := game.advance_week()
+	report.merge(events, true)
+	check(not report["championship_matches"].is_empty() and not game.championship_match().is_empty(),
+		"the report has a Campeonato match, and the dragon has a match this week")
+
+	var main := open_main_scene(game, report)
+	check(main.game.week == game.week, "the scene opens the save")
+	var texts := check_every_screen(main)
+	check(texts["week"].any(func(text: String) -> bool: return text.begins_with("Nasceu")), "the Week screen shows the birth card")
+	check(texts["week"].any(func(text: String) -> bool: return text.begins_with("Campeonato:")), "the Week screen shows the match")
+	check("Sua inscrição" in texts["championship"] and texts["championship"].any(func(text: String) -> bool:
+		return text.begins_with("Inscrito na temporada")), "the Campeonato screen shows the Inscrição")
+	check(texts["friendly"].any(func(text: String) -> bool: return text.begins_with(young.name + " contra")),
+		"the Amistoso screen shows the marked Amistoso")
+	check(texts["eggs"].any(func(text: String) -> bool: return text.begins_with("Em incubação")) and "Encantamento: MACAS (base 0esp)" in texts["eggs"],
+		"the Ovos screen shows the Incubação with its word")
+	var rival: int = game.championship_match()["opponent"]
+	var rival_texts := check_screen(main, "rival", [rival], game.championship.rivals[rival].name, "Voltar")
+	check(rival_texts.any(func(text: String) -> bool: return text.begins_with("Temperamento")), "the Rival screen shows the temperament")
+	main.free()
+	return true
+
+
+func test_top_bar_follows_the_weeks_the_purchases_and_the_sales() -> bool:
+	var main := open_main_scene()
+	var game: Game = main.game
+	var week: WeekScreen = main.screen("week")
+	week.on_advance_week()
+	week.on_advance_until_alert()
+	check(game.week > 2, "the game passed weeks")
+	check_top_bar(main, "week")
+	main.open_screen("shop")
+	var shop: ShopScreen = main.screen("shop")
+	var money := game.money
+	shop.on_buy_egg(0)
+	check(game.money < money, "the egg is bought")
+	check_top_bar(main, "shop")
+	main.open_screen("eggs")
+	money = game.money
+	(main.screen("eggs") as EggsScreen).on_sell_egg(game.eggs[0].id)
+	check(game.money > money, "the egg is sold")
+	check_top_bar(main, "eggs")
+	main.free()
+	return true
+
+
+## The report cards fade in after the week buttons; the report shows at once, with no error.
+func test_main_scene_shows_the_report_after_the_week_buttons() -> bool:
+	var main := open_main_scene()
+	for button: String in ["Passar 1 semana", "Avançar até um aviso"]:
+		var counter := ErrorCounter.new()
+		OS.add_logger(counter)
+		for node in main.content.find_children("*", "Button", true, false):
+			if node.text == button and not node.is_queued_for_deletion():
+				node.pressed.emit()
+				break
+		OS.remove_logger(counter)
+		var texts := screen_texts(main.content)
+		check(counter.errors.is_empty(), "%s draws the report with no error (got %s)" % [button, counter.errors])
+		check("O que aconteceu" in texts and "Passar 1 semana" in texts, "after %s, the Week shows the report (got %s)"
+			% [button, texts])
+	main.free()
+	return true
+
+
+# --- Confirm panel (spec #115, ticket #123) ---
+
+## The first button with this text under the node, or null.
+func find_button(node: Node, text: String) -> Button:
+	for child in node.get_children():
+		if child is Button and child.text == text:
+			return child
+		var found := find_button(child, text)
+		if found != null:
+			return found
+	return null
+
+
+func test_confirm_panel_cancel_does_nothing_and_the_danger_button_runs_the_action() -> bool:
+	var parent := Control.new()
+	root.add_child(parent)
+	var runs := [0]
+	var action := func() -> void: runs[0] += 1
+	var panel := Components.confirm(parent, "Vender Ignis por 100?", action, "Vender")
+	check(panel.get_parent() == parent and "Vender Ignis por 100?" in screen_texts(panel),
+		"the panel shows the question (got %s)" % [screen_texts(panel)])
+	var danger := find_button(panel, "Vender")
+	check(danger != null and danger.theme_type_variation == &"DangerButton", "the confirm button is a danger button")
+	find_button(panel, "Cancelar").pressed.emit()
+	check(runs[0] == 0 and panel.is_queued_for_deletion(), "Cancelar closes the panel and does nothing")
+	panel = Components.confirm(parent, "Novo jogo?", action)
+	find_button(panel, "Sim").pressed.emit()
+	check(runs[0] == 1 and panel.is_queued_for_deletion(), "the danger button closes the panel and runs the action once")
+	parent.free()
+	return true
+
+
+## The confirm panel open on the main scene now (the last child), or null.
+func open_confirm_panel(main: Control) -> Control:
+	var last := main.get_child(-1)
+	return last if last is ColorRect and not last.is_queued_for_deletion() else null
+
+
+func test_every_confirmation_of_the_screens_uses_the_confirm_panel() -> bool:
+	var main := open_main_scene()
+	var game: Game = main.game
+	var dragon: Dragon = game.dragons[0]
+	# With an egg, the last dragon can be sold.
+	game.money += 100000
+	check(game.buy_egg(0) == "", "an egg is bought")
+	main.open_screen("slots")
+	(main.screen("slots") as SlotsScreen).on_sell_dragon(dragon.id, func() -> void: pass)
+	var panel := open_confirm_panel(main)
+	check(panel != null and find_button(panel, "Vender") != null, "the sale asks in the panel, with a Vender button")
+	find_button(panel, "Cancelar").pressed.emit()
+	check(game.dragon_of(dragon.id) != null, "Cancelar keeps the dragon")
+	(main.screen("slots") as SlotsScreen).on_sell_dragon(dragon.id, func() -> void: pass)
+	find_button(open_confirm_panel(main), "Vender").pressed.emit()
+	check(game.dragon_of(dragon.id) == null, "Vender sells the dragon")
+
+	var game_screen: GameScreen = main.screen("game")
+	game_screen.on_new_game()
+	panel = open_confirm_panel(main)
+	check(panel != null and find_button(panel, "Novo jogo") != null, "the new game asks in the panel, with a Novo jogo button")
+	find_button(panel, "Cancelar").pressed.emit()
+	check(main.game == game, "Cancelar keeps the game")
+	var save := JSON.stringify(SaveFormat.make(Game.start(load_rules(), 3), {}))
+	game_screen.on_import_text(save)
+	panel = open_confirm_panel(main)
+	check(panel != null and find_button(panel, "Importar") != null, "the import asks in the panel, with an Importar button")
+	find_button(panel, "Importar").pressed.emit()
+	check(main.game != game, "Importar loads the save")
+	main.free()
+	return true
+
+
+# --- Hints of the Glossário (spec #115, seam 2) ---
+
+func test_glossary_gives_the_definition_of_a_known_term_only() -> bool:
+	check(Glossary.definition("Vitalidade") == "quanto dano o dragão aguenta numa luta. É a média dos 6 stats treináveis × o fator de idade. Não é treinada e é cheia em toda luta.",
+		"a known term gives its definition (got %s)" % Glossary.definition("Vitalidade"))
+	check(Glossary.definition("Abacaxi") == "", "an unknown term gives an empty text")
+	return true
+
+
+## The 2 copies change together: each definition of the data file is in vault/llm/Glossário.md, as
+## "**Term**: definition." The vault term may have more words or brackets, e.g. "Campeonato (Real)" or
+## "Torneio (Imperial)".
+func test_glossary_has_the_text_of_the_vault() -> bool:
+	var vault := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../vault/llm/Glossário.md"))
+	check(not vault.is_empty(), "the test reads the Glossário of the vault")
+	var terms: Dictionary = (load(Glossary.PATH) as Glossary).terms
+	check(terms.size() > 50, "the data file has the terms the UI shows")
+	for term: String in terms:
+		var found := false
+		for line in vault.split("\n"):
+			if line.replace("(", "").replace(")", "").begins_with("**" + term) and line.contains("**: " + terms[term] + " Ver [["):
+				found = true
+		check(found, "the definition of %s is the text of the vault" % term)
+	return true
+
+
+## The hint of a control: the tooltip the mouse shows. A label ignores the mouse by default, so a
+## label with a hint must let it pass.
+func hint_of(control: Control) -> String:
+	return control.tooltip_text if control.mouse_filter != Control.MOUSE_FILTER_IGNORE else ""
+
+
+func test_a_term_shows_its_definition_in_a_hint() -> bool:
+	var box := VBoxContainer.new()
+	var term := Components.term(box, "Fadiga 52", "Fadiga")
+	var hint := hint_of(term)
+	check(term.text == "Fadiga 52" and term.get_parent() == box, "the term shows its text")
+	check(hint.begins_with("Fadiga: atributo de estado de 0 a 100%.") and hint.ends_with("na luta."),
+		"the hint has the term and its definition (got %s)" % hint)
+	check(Array(hint.split("\n")).all(func(line: String) -> bool: return line.length() <= Components.HINT_LINE_LENGTH),
+		"the long definition wraps, so the hint stays on the screen (got %s)" % hint)
+	check(hint_of(Components.term(box, "Poder")).begins_with("Poder: indicador"), "with no term, the text is the term")
+	check(hint_of(Components.term(box, "Dinheiro")) == "", "a word that is not in the Glossário has no hint")
+	var row := Label.new()
+	Components.set_hint(row, ["Poder", "Abacaxi", "Fome"])
+	check(hint_of(row).begins_with("Poder: ") and hint_of(row).contains("\n\nFome: ") and not hint_of(row).contains("Abacaxi"),
+		"a control can have the hint of many terms (got %s)" % hint_of(row))
+	box.free()
+	row.free()
+	return true
+
+
+func test_top_bar_terms_have_hints() -> bool:
+	var main := open_main_scene()
+	check(hint_of(main.get_node("Layout/TopBar/Row/Week")).begins_with("Semana: unidade mínima"), "the week of the top bar has a hint")
+	check(hint_of(main.get_node("Layout/TopBar/Row/Slots")).begins_with("Vaga: lugar"), "the slots of the top bar have a hint")
+	check(hint_of(main.get_node("Layout/TopBar/Row/Prestige")).begins_with("Prestígio: pontos"), "the prestige of the top bar has a hint")
+	main.free()
+	return true
+
+
+## The terms that have a hint on a screen: the first word of each part of each hint.
+func hinted_terms(node: Node) -> Array[String]:
+	var terms: Array[String] = []
+	for child in node.get_children():
+		# A node waiting for queue_free is from the screen before.
+		if child.is_queued_for_deletion():
+			continue
+		if child is Control:
+			for part in hint_of(child).split("\n\n", false):
+				terms.append(part.get_slice(":", 0))
+		terms.append_array(hinted_terms(child))
+	return terms
+
+
+func test_week_terms_have_hints() -> bool:
+	var main := open_main_scene()
+	var terms := hinted_terms(main.content)
+	for term: String in ["Pendência", "Poder", "Vitalidade", "Fadiga", "Tensão", "Motivação", "Fome"]:
+		check(term in terms, "the Week of a new game has the hint of %s (got %s)" % [term, terms])
+	main.free()
+	var game := Game.start(load_rules(), 3)
+	var report := game.advance_week()
+	report["prestige_change"] = 5
+	report["admin_fee"] = 10
+	main = open_main_scene(game, report)
+	terms = hinted_terms(main.content)
+	for term: String in ["Relatório da semana", "Prestígio", "Gasto administrativo"]:
+		check(term in terms, "the report of the Week has the hint of %s (got %s)" % [term, terms])
+	main.free()
+	return true
+
+
+# --- Welcome card (spec #115) ---
+
+func test_welcome_card_shows_only_before_the_first_week() -> bool:
+	var main := open_main_scene()
+	var texts := screen_texts(main.content)
+	check("Bem-vindo ao rancho!" in texts, "the Week of a new game shows the welcome card (got %s)" % [texts])
+	check(texts.any(func(text: String) -> bool: return text.begins_with("Cuide da Ignis")),
+		"the welcome card starts the cycle with the starting dragon (got %s)" % [texts])
+	(main.screen("week") as WeekScreen).on_advance_week()
+	check(not "Bem-vindo ao rancho!" in screen_texts(main.content), "the welcome card goes after 1 week")
+	var game: Game = main.game
+	var report: Dictionary = main.last_report
+	main.free()
+	main = open_main_scene(game, report)
+	check(main.game.week == 2 and not "Bem-vindo ao rancho!" in screen_texts(main.content),
+		"the welcome card does not come back when the save opens")
+	main.free()
+	return true
+
+
+# --- 12-week grid of the sheet (spec #115, ticket #121) ---
+
+func grid_actions(grid: Array[Dictionary]) -> Array[int]:
+	var actions: Array[int] = []
+	for entry in grid:
+		actions.append(entry["action"])
+	return actions
+
+
+func test_week_grid_shows_the_plan_of_the_list_and_the_phase_changes() -> bool:
+	var game := Game.start(load_rules(), 5)
+	var dragon: Dragon = game.dragons[0]
+	var g := GOLPE_TRAINING
+	var rest := Routine.REST
+	var steps: Array[int] = [g, rest]
+	game.set_routine(dragon.id, steps, [])
+	dragon.age = 99
+	var grid := SheetScreen.week_grid(game, dragon, steps)
+	check(grid.size() == 12 and grid[0]["week"] == game.week and grid[11]["week"] == game.week + 11,
+		"the grid has the 12 next weeks (got %s)" % [grid])
+	check(grid_actions(grid) == [g, rest, g, rest, g, rest, g, rest, g, rest, g, rest],
+		"the grid repeats the list (got %s)" % [grid_actions(grid)])
+	check(grid[0]["age"] == 99 and grid[0]["events"].is_empty() and grid[1]["events"] == ["Fase: Adulto"],
+		"in week 100 of life the dragon gets to the Adulto phase (got %s)" % [grid.slice(0, 2)])
+	dragon.routine.next_step = 1
+	check(SheetScreen.week_grid(game, dragon, steps)[0]["action"] == rest, "the grid starts at the next step of the list")
+	var draft: Array[int] = [rest, g, g]
+	check(grid_actions(SheetScreen.week_grid(game, dragon, draft)).slice(0, 4) == [rest, g, g, rest],
+		"a changed list starts again at step 1, as the save of the routine does")
+	return true
+
+
+func test_week_grid_rests_the_filhote_and_ends_in_the_week_of_the_death() -> bool:
+	var game := Game.start(load_rules(), 6)
+	var dragon: Dragon = game.dragons[0]
+	var g := GOLPE_TRAINING
+	var rest := Routine.REST
+	var steps: Array[int] = [g, rest]
+	game.set_routine(dragon.id, steps, [])
+	dragon.age = 12
+	var grid := SheetScreen.week_grid(game, dragon, steps)
+	check(grid_actions(grid).slice(0, 5) == [rest, rest, rest, g, rest],
+		"the Filhote rests until week 14 of life, and its list does not move (got %s)" % [grid_actions(grid)])
+	check(grid[2]["events"] == ["Fase: Jovem"], "in week 15 of life the dragon is Jovem (got %s)" % [grid[2]])
+	dragon.age = 296
+	grid = SheetScreen.week_grid(game, dragon, steps)
+	check(grid.size() == 4 and grid[3]["age"] == 299 and grid[3]["events"] == ["Morte"],
+		"the grid ends in the week of the death (got %s)" % [grid])
+	return true
+
+
+func test_week_grid_shows_the_conception_and_the_gestation() -> bool:
+	var pair := game_with_pair(34)
+	var game: Game = pair[0]
+	var father: Dragon = pair[1]
+	var mother: Dragon = pair[2]
+	check(game.conceive(father.id, mother.id) == "", "the pair conceives in this week")
+	var grid := SheetScreen.week_grid(game, mother, mother.routine.steps)
+	check(grid[0]["action"] == Game.CONCEPTION and grid[0]["events"] == ["Gestação 1/9"],
+		"the mother conceives in week 1 of the gestation (got %s)" % [grid[0]])
+	check(grid[1]["action"] == mother.routine.steps[mother.routine.next_step], "the conception does not move the list")
+	check(grid[8]["events"] == ["Gestação 9/9", "Ovo"] and grid[9]["events"].is_empty(),
+		"the egg comes in week 9 of the gestation (got %s)" % [grid.slice(8, 10)])
+	var father_grid := SheetScreen.week_grid(game, father, father.routine.steps)
+	check(father_grid[0]["action"] == Game.CONCEPTION and father_grid[0]["events"].is_empty(), "the father has no gestation")
+	game.conceptions.clear()
+	mother.gestation_week = 7
+	grid = SheetScreen.week_grid(game, mother, mother.routine.steps)
+	check(grid[0]["events"] == ["Gestação 7/9"] and grid[2]["events"] == ["Gestação 9/9", "Ovo"],
+		"a gestation in its week 7 gives the egg in 2 weeks (got %s)" % [grid.slice(0, 3)])
+	return true
+
+
+func test_week_grid_shows_the_entered_matches() -> bool:
+	var game := Game.start(load_rules(), 7)
+	game.money += 100000
+	var dragon: Dragon = game.dragons[0]
+	check(game.enter_championship(dragon.id) == "", "the dragon enters the Campeonato")
+	# The dragon gets its place in the tables when the entries close, at the end of week 12.
+	for i in 12:
+		game.advance_week()
+	check(game.enter_friendly(dragon.id, 10) == "", "the dragon has the next Amistoso")
+	var grid := SheetScreen.week_grid(game, dragon, dragon.routine.steps)
+	check(grid[0]["week"] == 13, "the grid starts in week 13")
+	for entry in grid:
+		var week_of_year: int = Calendar.date(entry["week"])["week_of_year"]
+		var expected: Array[String] = []
+		# The Campeonato plays every 2 weeks from week 13 (data/championship_rules.tres).
+		if week_of_year % 2 == 1:
+			expected.append("Partida de competição")
+		if week_of_year == 14:
+			expected.append("Amistoso")
+		check(entry["events"] == expected, "week %d of the year shows %s (got %s)" % [week_of_year, expected, entry["events"]])
+	return true
+
+
+## The sheet in 2 columns: the summary, the state bars of the Week, the stats and the history on the left; the grid
+## over the routine on the right; Renomear, then the red Vender apart, at the end (ticket #121).
+func test_sheet_shows_2_columns_the_grid_over_the_routine_and_a_red_sale() -> bool:
+	var main := open_main_scene()
+	var game: Game = main.game
+	var dragon: Dragon = game.dragons[0]
+	main.open_screen("sheet", [dragon.id])
+	var left: Node = main.content.find_child("Left", true, false)
+	var right: Node = main.content.find_child("Right", true, false)
+	check(left != null and right != null and left.get_parent() == right.get_parent(), "the sheet has 2 columns side by side")
+	var left_texts := screen_texts(left)
+	var plan := game.week_plan(dragon.id)
+	for i in Screen.STATE_NAMES.size():
+		var bar := "%s %d · %s" % [Screen.STATE_NAMES[i], plan["state"][i],
+			StateWords.describe(i, plan["state"][i], dragon.sex, game.rules)["word"]]
+		check(bar in left_texts, "the left column has the bar of the Week %s (got %s)" % [bar, left_texts])
+	for text: String in [dragon.name, "Stats", "Resistências", "Histórico de " + dragon.name]:
+		check(text in left_texts, "the left column has %s (got %s)" % [text, left_texts])
+	var right_texts := screen_texts(right)
+	check(right_texts.find("Próximas 12 semanas") != -1 and right_texts.find("Próximas 12 semanas") < right_texts.find("Rotina"),
+		"the grid is over the routine (got %s)" % [right_texts])
+	var grid: Node = right.find_child("Grid", true, false)
+	check(screen_texts(grid).count("Descansar") == 12, "the grid of a dragon that only rests has 12 rests (got %s)" % [screen_texts(grid)])
+	var step: OptionButton = right.find_children("*", "OptionButton", true, false)[0]
+	step.select(0)
+	step.item_selected.emit(0)
+	grid = right.find_child("Grid", true, false)
+	check(screen_texts(grid).count("Treino Golpe") == 12, "a new step changes the grid at once (got %s)" % [screen_texts(grid)])
+	var terms := hinted_terms(main.content)
+	for term: String in ["Poder", "Vitalidade", "Resistência", "Fadiga", "Tensão", "Motivação", "Fome"]:
+		check(term in terms, "the sheet has the hint of %s (got %s)" % [term, terms])
+	var texts := screen_texts(main.content)
+	var sale := "Vender por %d" % game.dragon_sale_price(dragon)
+	check(texts.slice(-3) == ["Renomear", sale, "Voltar"], "Renomear, then Vender, are at the end (got %s)" % [texts])
+	var sell := find_button(main.content, sale)
+	var rename := find_button(main.content, "Renomear")
+	check(sell.theme_type_variation == &"DangerButton" and sell.get_index() > rename.get_index() + 1,
+		"Vender is red and apart from Renomear")
+	sell.pressed.emit()
+	check(open_confirm_panel(main) != null and find_button(open_confirm_panel(main), "Vender") != null,
+		"Vender asks in the confirm panel")
+	main.free()
+	return true
+
+
+# --- Competition screens (spec #115, ticket #122) ---
+
+## A game with a Campeonato match of Ignis this week. Returns the game.
+func game_with_a_championship_match() -> Game:
+	var game := Game.start(load_rules(), 7)
+	game.enter_championship(game.dragons[0].id)
+	while game.championship_match().is_empty() and game.week < 40:
+		game.advance_week()
+	check(not game.championship_match().is_empty(), "Ignis has a Campeonato match this week")
+	return game
+
+
+## The first label with this text under the node, or null.
+func find_label(node: Node, text: String) -> Label:
+	for child in node.get_children():
+		# A node waiting for queue_free is from the screen before.
+		if child.is_queued_for_deletion():
+			continue
+		if child is Label and child.text == text:
+			return child
+		var found := find_label(child, text)
+		if found != null:
+			return found
+	return null
+
+
+## The panel (card) that holds a node, or null.
+func panel_of(node: Node) -> PanelContainer:
+	while node != null and not node is PanelContainer:
+		node = node.get_parent()
+	return node
+
+
+## The 2 histories are in 2 panels of the same row, and the 2 panels have the same width.
+func check_histories_side_by_side(main: Control, screen: String, dragon: String, rival: String) -> void:
+	var dragon_label := find_label(main.content, "Histórico de %s" % dragon)
+	var rival_label := find_label(main.content, "Histórico de %s" % rival)
+	check(dragon_label != null and rival_label != null, "the %s screen shows the 2 histories" % screen)
+	if dragon_label == null or rival_label == null:
+		return
+	var left := panel_of(dragon_label)
+	var right := panel_of(rival_label)
+	check(left != null and right != null and left != right and left.get_parent() == right.get_parent()
+		and left.get_parent() is HBoxContainer, "on the %s screen the 2 histories are panels side by side" % screen)
+	if left == null or right == null:
+		return
+	check(left.size_flags_horizontal & Control.SIZE_EXPAND and right.size_flags_horizontal & Control.SIZE_EXPAND
+		and left.size_flags_stretch_ratio == right.size_flags_stretch_ratio,
+		"on the %s screen the 2 history panels have the same width" % screen)
+
+
+func test_fight_preparation_shows_the_2_histories_side_by_side_in_equal_panels() -> bool:
+	var game := game_with_a_championship_match()
+	var ignis: Dragon = game.dragons[0]
+	var main := open_main_scene(game)
+	main.open_screen("championship")
+	check_histories_side_by_side(main, "championship", ignis.name,
+		game.championship.rivals[game.championship_match()["opponent"]].name)
+	main.open_screen("friendly", [ignis.id])
+	var opponent := game.friendly_opponent(ignis.id)
+	check(opponent != null, "Ignis has an opponent for the Amistoso")
+	if opponent != null:
+		check_histories_side_by_side(main, "friendly", ignis.name, opponent.name)
+	main.free()
+	return true
+
+
+func test_competition_terms_have_hints() -> bool:
+	var game := game_with_a_championship_match()
+	var main := open_main_scene(game)
+	var cases := {
+		"championship": [[], ["Foco", "Guarda", "Resistência", "Rounds2die", "Poder", "Histórico"]],
+		"rival": [[game.championship_match()["opponent"]], ["Resistência", "Rounds2die", "Poder", "Temperamento", "Histórico", "Foco", "Guarda"]],
+		"friendly": [[game.dragons[0].id], ["Foco", "Guarda", "Resistência", "Rounds2die", "Poder", "Histórico"]],
+	}
+	for screen: String in cases:
+		main.open_screen(screen, cases[screen][0])
+		var terms := hinted_terms(main.content)
+		for term: String in cases[screen][1]:
+			check(term in terms, "the %s screen has the hint of %s (got %s)" % [screen, term, terms])
+	main.free()
+	return true
+
+
+# --- Scroll of the screens (spec #115, review) ---
+
+## A new screen opens at its top. A redraw of the same screen after a command (e.g. a change of the
+## routine on the sheet) keeps the place of the player.
+func test_a_new_screen_opens_at_the_top_and_a_redraw_keeps_the_scroll() -> bool:
+	var main := open_main_scene()
+	var scroll: ScrollContainer = main.get_node("Layout/Margin/Scroll")
+	var dragon: Dragon = main.game.dragons[0]
+	# The test has no frame, so the container does not measure the content: the scroll gets a range here.
+	scroll.get_v_scroll_bar().max_value = 10000
+	scroll.scroll_vertical = 40
+	check(scroll.scroll_vertical == 40, "the Week is scrolled")
+	main.open_screen("sheet", [dragon.id])
+	check(scroll.scroll_vertical == 0, "the sheet opens at its top (got %d)" % scroll.scroll_vertical)
+	scroll.scroll_vertical = 40
+	var step: OptionButton = main.content.find_children("*", "OptionButton", true, false)[0]
+	step.select(0)
+	step.item_selected.emit(0)
+	(main.screen("sheet") as SheetScreen).draw(dragon.id)
+	check(scroll.scroll_vertical == 40, "a redraw of the sheet keeps the scroll (got %d)" % scroll.scroll_vertical)
+	main.open_screen("week")
+	check(scroll.scroll_vertical == 0, "the Week opens at its top (got %d)" % scroll.scroll_vertical)
+	main.free()
+	return true
+
+
+## The refusal of Renomear on the birth card shows at the top of the Week, as on the sheet, where the
+## player sees it, and only once.
+func test_rename_refusal_on_the_week_shows_at_the_top_once() -> bool:
+	var game := Game.start(load_rules(), 3)
+	var dragon: Dragon = game.dragons[0]
+	var report := game.advance_week()
+	report["births"] = [dragon.id]
+	var main := open_main_scene(game, report)
+	var field: LineEdit = main.content.find_children("*", "LineEdit", true, false)[0]
+	field.text = " "
+	find_button(main.content, "Renomear").pressed.emit()
+	var texts := screen_texts(main.content)
+	var refusal := texts.find("O nome não pode ficar vazio.")
+	check(refusal != -1 and refusal < texts.find("O que aconteceu"),
+		"the refusal shows at the top of the Week, before the report (got %s)" % [texts])
+	check(texts.count("O nome não pode ficar vazio.") == 1, "the refusal shows once (got %s)" % [texts])
+	main.open_screen("week")
+	check(not "O nome não pode ficar vazio." in screen_texts(main.content), "the refusal does not come back")
+	main.free()
+	return true
+
+
+## The index of the first text that has this part, or -1.
+func index_of_text(texts: Array[String], part: String) -> int:
+	for i in texts.size():
+		if texts[i].contains(part):
+			return i
+	return -1
+
+
+## The report shows the important items first (spec #115, story 14): danger, warning, good, then neutral, in
+## the order of the report inside each kind. The Avisos stay together. The closed actions of the week are last.
+func test_week_report_shows_the_important_items_first() -> bool:
+	var game := Game.start(load_rules(), 3)
+	var dragon: Dragon = game.dragons[0]
+	var report := game.advance_week()
+	report["births"] = [dragon.id]
+	report["limits"] = [{"dragon": dragon.id, "attribute": Routine.Attribute.FATIGUE, "value": 80}]
+	report["hunger_limits"] = [{"dragon": dragon.id, "value": 80}]
+	report["refusals"] = [dragon.id]
+	report["prestige_change"] = 5
+	report["shop_refreshed"] = true
+	report["stop"] = "alert"
+	report["weeks"] = 1
+	report["alerts"] = [{"kind": "hunger", "text": "Aviso de Fome"}, {"kind": "fatigue", "text": "Aviso de Fadiga"}]
+	var main := open_main_scene(game, report)
+	var texts := screen_texts(main.content)
+	var expected := ["chegou a Fome", "Avisos", "Aviso de Fome", "Aviso de Fadiga", "chegou a Fadiga", "recusou a ação",
+		"Nasceu", "Prestígio", "Gasto administrativo", "A loja trocou", "Ações da semana", "Pendências"]
+	var indexes: Array[int] = []
+	for part: String in expected:
+		indexes.append(index_of_text(texts, part))
+	var sorted := indexes.duplicate()
+	sorted.sort()
+	check(not -1 in indexes and indexes == sorted, "the report shows %s in this order (got %s)" % [expected, texts])
+	main.free()
+	return true
+
+
+## The fill of a state bar has the colour of the texts of its kind (ui/theme.tres): orange for a warning,
+## the text colour for a neutral bar.
+func test_state_bar_has_the_colour_of_its_kind() -> bool:
+	var box := VBoxContainer.new()
+	var cases := {Components.Kind.WARNING: Color("#c76a12"), Components.Kind.DANGER: Color("#b3362b"),
+		Components.Kind.NEUTRAL: Color("#4a3527")}
+	for kind: Components.Kind in cases:
+		var row := Components.state_bar(box, "Fadiga 60 · Cansada", 60, 0, 100, kind, "▲12")
+		var bar: ProgressBar = row.find_children("*", "ProgressBar", true, false)[0]
+		var fill := (bar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color
+		check(fill.is_equal_approx(cases[kind]), "a bar of kind %d has the colour %s (got %s)" % [kind, cases[kind], fill])
+	box.free()
+	return true
+
+
+func test_training_names_follow_the_trainings() -> bool:
+	check(Screen.TRAINING_NAMES == ["Golpe", "Mordida", "Fogo", "Geral", "Velocidade", "Precisão", "Inteligência"],
+		"the names are in the order of TrainingRules.Training (got %s)" % [Screen.TRAINING_NAMES])
+	check(Screen.TRAINING_NAMES.size() == TrainingRules.Training.size(), "each training has a name")
+	return true
+
+
+## At 1280×720 the sheet has about 590 px per column. A state bar that needs more pushes the grid of the
+## right column, and its events wrap letter by letter (review of spec #115).
+func test_state_bar_can_shrink_so_the_sheet_has_room_for_the_grid() -> bool:
+	var box := VBoxContainer.new()
+	var row := Components.state_bar(box, "Motivação -49 · Desanimada", -49, -100, 100, Components.Kind.WARNING, "▼100")
+	var width := row.get_combined_minimum_size().x
+	check(width <= 300, "the longest state bar needs 300 px or less (got %d)" % width)
+	box.free()
+	var main := open_main_scene()
+	main.open_screen("sheet", [main.game.dragons[0].id])
+	var left: Control = main.content.find_child("Left", true, false)
+	var right: Control = main.content.find_child("Right", true, false)
+	check(right.size_flags_stretch_ratio > left.size_flags_stretch_ratio, "the grid column of the sheet is the wider one")
+	main.free()
 	return true
