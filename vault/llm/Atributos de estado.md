@@ -44,6 +44,7 @@ novo valor = valor + efeito da ação + efeito da refeição (só a Fome) + degr
 - ~~A degradação da Motivação usa o valor depois do resultado das partidas.~~ *Substituído (v0.5):* a degradação entra antes da partida. O resultado da partida entra depois.
 - Um dragão que nasce na semana não paga a refeição e não faz a conta nessa semana. Ele começa a semana seguinte com os 4 valores em 0.
 - Cada dragão paga a refeição na ordem dos dragões, depois da semana inteira (inclusive dos prêmios).
+- *Decisão da LLM (ticket #107, a confirmar com o Daniel):* a refeição entra nos valores de antes da partida, mas o pagamento continua no fim da semana. Se o dinheiro não paga a refeição, a Fome perde o efeito da refeição. A luta não usa a Fome, então a Fadiga, a Tensão e a Motivação que a tela mostra são sempre os valores da luta. Só a Fome da tela pode ficar diferente.
 
 ## Efeito de cada ação
 
@@ -92,7 +93,7 @@ Fome positiva = com fome (o ganho cai). Fome negativa = bem alimentado (o ganho 
   - até 3 **regras de refeição**, na forma "se a Fome for (`<=`, `<`, `=`, `>=` ou `>`) N, Refeição Y", com N de −100 a 100;
   - a primeira regra verdadeira, em ordem, escolhe a refeição;
   - sem regra verdadeira, vale a linha **"senão"**, que é obrigatória;
-  - as regras leem a Fome **depois da partida** da semana.
+  - as regras leem a Fome do **início da semana** (v0.5; na v0.4, a Fome depois da partida).
 - Exemplo: "se a Fome for <= −25, Refeição pobre; se a Fome for >= 30, Refeição rica; senão, Refeição normal".
 
 *Mudança (v0.4), decisão do Daniel:* antes, a refeição era uma configuração na ficha do dragão. Agora a ficha não tem a escolha da refeição. A refeição vem só da rotina.
