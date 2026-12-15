@@ -279,6 +279,7 @@ func _initialize() -> void:
 		"test_a_term_shows_its_definition_in_a_hint",
 		"test_top_bar_terms_have_hints",
 		"test_week_terms_have_hints",
+		"test_welcome_card_shows_only_before_the_first_week",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -5756,5 +5757,25 @@ func test_week_terms_have_hints() -> bool:
 	terms = hinted_terms(main.content)
 	for term: String in ["Relatório da semana", "Prestígio", "Gasto administrativo"]:
 		check(term in terms, "the report of the Week has the hint of %s (got %s)" % [term, terms])
+	main.free()
+	return true
+
+
+# --- Welcome card (spec #115) ---
+
+func test_welcome_card_shows_only_before_the_first_week() -> bool:
+	var main := open_main_scene()
+	var texts := screen_texts(main.content)
+	check("Bem-vindo ao rancho!" in texts, "the Week of a new game shows the welcome card (got %s)" % [texts])
+	check(texts.any(func(text: String) -> bool: return text.begins_with("Cuide da Ignis")),
+		"the welcome card starts the cycle with the starting dragon (got %s)" % [texts])
+	(main.screen("week") as WeekScreen).on_advance_week()
+	check(not "Bem-vindo ao rancho!" in screen_texts(main.content), "the welcome card goes after 1 week")
+	var game: Game = main.game
+	var report: Dictionary = main.last_report
+	main.free()
+	main = open_main_scene(game, report)
+	check(main.game.week == 2 and not "Bem-vindo ao rancho!" in screen_texts(main.content),
+		"the welcome card does not come back when the save opens")
 	main.free()
 	return true

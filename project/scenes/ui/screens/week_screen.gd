@@ -8,6 +8,8 @@ func open() -> void:
 	clear_content()
 	add_label(Calendar.text(game.week), 28)
 	show_save_warnings()
+	if game.week == 1 and last_report.is_empty():
+		add_welcome_card()
 
 	if not last_report.is_empty():
 		Components.set_hint(add_label("O que aconteceu", 22), ["Relatório da semana"])
@@ -159,6 +161,17 @@ func on_advance_until_alert() -> void:
 	# Save before the report shows, as after 1 week.
 	save_now()
 	show_week()
+
+
+## The cycle of the game in 3 sentences, for a new game. It goes when the first week passes:
+## then the game has a report and the week is not 1. The save does not keep it.
+func add_welcome_card() -> void:
+	var box := Components.card(content, Components.Kind.GOOD)
+	add_label("Bem-vindo ao rancho!", 24, box)
+	var dragon := game.rules.starting_dragon_name
+	add_label("Cuide da %s: na Ficha, escolha a rotina de treino, descanso e refeição." % dragon, 16, box)
+	add_label("Depois de treinar, inscreva %s no Campeonato: as lutas dão prêmios e Prestígio." % dragon, 16, box)
+	add_label("Com o dinheiro, compre ovos na Loja ou faça a Procriação, para criar dragões mais fortes.", 16, box)
 
 
 # --- Cards of the report (vault/Fluxo de telas.md, Nascimento and O que aconteceu) ---
