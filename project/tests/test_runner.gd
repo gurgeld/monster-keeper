@@ -291,6 +291,7 @@ func _initialize() -> void:
 		"test_week_terms_have_hints",
 		"test_welcome_card_shows_only_before_the_first_week",
 		"test_fight_preparation_shows_the_2_histories_side_by_side_in_equal_panels",
+		"test_competition_terms_have_hints",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -6086,3 +6087,19 @@ func test_fight_preparation_shows_the_2_histories_side_by_side_in_equal_panels()
 	main.free()
 	return true
 
+
+func test_competition_terms_have_hints() -> bool:
+	var game := game_with_a_championship_match()
+	var main := open_main_scene(game)
+	var cases := {
+		"championship": [[], ["Foco", "Guarda", "Resistência", "Rounds2die", "Poder", "Histórico"]],
+		"rival": [[game.championship_match()["opponent"]], ["Resistência", "Rounds2die", "Poder", "Temperamento", "Histórico", "Foco", "Guarda"]],
+		"friendly": [[game.dragons[0].id], ["Foco", "Guarda", "Resistência", "Rounds2die", "Poder", "Histórico"]],
+	}
+	for screen: String in cases:
+		main.open_screen(screen, cases[screen][0])
+		var terms := hinted_terms(main.content)
+		for term: String in cases[screen][1]:
+			check(term in terms, "the %s screen has the hint of %s (got %s)" % [screen, term, terms])
+	main.free()
+	return true
