@@ -271,6 +271,10 @@ func _initialize() -> void:
 		"test_saved_routine_and_template_accept_the_work",
 		"test_screens_show_the_version_of_the_project_settings",
 		"test_screens_show_the_effect_of_the_week_on_each_state_attribute",
+		"test_report_items_have_a_kind_good_warning_danger_or_neutral",
+		"test_report_kind_of_a_match_is_good_for_a_win_neutral_for_a_draw_and_warning_for_a_loss",
+		"test_report_kind_of_an_end_is_good_for_a_title_or_a_promotion_and_warning_for_a_relegation",
+		"test_report_kind_of_an_alert_keeps_the_colour_of_the_alert",
 		"test_main_scene_opens_every_screen_of_a_new_game",
 		"test_main_scene_opens_every_screen_of_a_game_of_many_weeks",
 		"test_top_bar_follows_the_weeks_the_purchases_and_the_sales",
@@ -5499,6 +5503,72 @@ func test_screens_show_the_effect_of_the_week_on_each_state_attribute() -> bool:
 func test_screens_show_the_version_of_the_project_settings() -> bool:
 	var main := load("res://scenes/main.gd")
 	check(main.version_text() == "v0.6", "the version text is v + application/config/version")
+	return true
+
+
+# --- Kind of the items of the week report (spec #115, seam 2) ---
+
+func test_report_items_have_a_kind_good_warning_danger_or_neutral() -> bool:
+	var cases := [["births", 4, Components.Kind.GOOD], ["ranch_eggs", 9, Components.Kind.GOOD],
+		["limits", {"dragon": 1, "attribute": Routine.Attribute.FATIGUE, "value": 80}, Components.Kind.WARNING],
+		["refusals", 1, Components.Kind.WARNING], ["meal_falls", 1, Components.Kind.WARNING],
+		["free_egg", true, Components.Kind.WARNING],
+		["hunger_limits", {"dragon": 1, "value": 80}, Components.Kind.DANGER], ["deaths", 1, Components.Kind.DANGER],
+		["actions", {"dragon": 1, "action": Routine.REST}, Components.Kind.NEUTRAL],
+		["admin_fee", 30, Components.Kind.NEUTRAL], ["shop_refreshed", true, Components.Kind.NEUTRAL]]
+	for case: Array in cases:
+		var kind := ReportKind.of(case[0], case[1])
+		check(kind == case[2], "a report item %s is of kind %d (got %d)" % [case[0], case[2], kind])
+	return true
+
+
+func test_report_kind_of_a_match_is_good_for_a_win_neutral_for_a_draw_and_warning_for_a_loss() -> bool:
+	var good := Components.Kind.GOOD
+	var neutral := Components.Kind.NEUTRAL
+	var warning := Components.Kind.WARNING
+	# A report read from the save has floats, not ints.
+	var cases := [
+		["championship_matches", {"result": FightRules.X_WINS, "walkover": false}, good],
+		["championship_matches", {"result": float(FightRules.DRAW), "walkover": false}, neutral],
+		["championship_matches", {"result": FightRules.Y_WINS, "walkover": false}, warning],
+		["championship_matches", {"result": FightRules.DRAW, "walkover": true}, warning],
+		["friendlies", {"result": FightRules.X_WINS, "walkover": false}, good],
+		["friendlies", {"result": FightRules.DRAW, "walkover": false}, neutral],
+		["friendlies", {"result": FightRules.Y_WINS, "walkover": false}, warning],
+		# In the Imperial a draw has a winner by the tiebreak.
+		["imperial_matches", {"result": FightRules.DRAW, "won": true, "walkover": false}, good],
+		["imperial_matches", {"result": FightRules.DRAW, "won": false, "walkover": false}, warning],
+		["prestige_change", 5, good], ["prestige_change", -5.0, warning]]
+	for case: Array in cases:
+		var kind := ReportKind.of(case[0], case[1])
+		check(kind == case[2], "the report item %s %s is of kind %d (got %d)" % [case[0], case[1], case[2], kind])
+	return true
+
+
+func test_report_kind_of_an_end_is_good_for_a_title_or_a_promotion_and_warning_for_a_relegation() -> bool:
+	var rules := load_rules().championship_rules
+	# Divisions A, B, C (0, 1, 2) of 8; the first 2 of B and C go up, the last 2 of A and B go down.
+	var cases := [
+		[{"division": 0, "place": 0}, Components.Kind.GOOD], [{"division": 1.0, "place": 1.0}, Components.Kind.GOOD],
+		[{"division": 0, "place": 3}, Components.Kind.NEUTRAL], [{"division": 2, "place": 2}, Components.Kind.NEUTRAL],
+		[{"division": 1, "place": 6}, Components.Kind.WARNING], [{"division": 0, "place": 7}, Components.Kind.WARNING]]
+	for case: Array in cases:
+		var kind := ReportKind.of("championship_end", case[0], rules)
+		check(kind == case[1], "the season end %s is of kind %d (got %d)" % [case[0], case[1], kind])
+	check(ReportKind.of("imperial_end", {"place": 0.0}) == Components.Kind.GOOD, "the 1st place of the Imperial is good")
+	check(ReportKind.of("imperial_end", {"place": 1}) == Components.Kind.NEUTRAL, "the 2nd place of the Imperial is neutral")
+	check(ReportKind.of("imperial_end", {"place": Imperial.QUARTERS_PLACE}) == Components.Kind.NEUTRAL,
+		"out in the quarters of the Imperial is neutral")
+	return true
+
+
+func test_report_kind_of_an_alert_keeps_the_colour_of_the_alert() -> bool:
+	check(ReportKind.of("alerts", {"kind": "fatigue", "text": ""}) == Components.Kind.WARNING, "a Fadiga alert is a warning")
+	check(ReportKind.of("alerts", {"kind": "hatch", "text": ""}) == Components.Kind.WARNING, "a hatch alert is a warning")
+	check(ReportKind.of("alerts", {"kind": "hunger", "text": ""}) == Components.Kind.DANGER, "a Fome alert is a danger")
+	check(ReportKind.of("alerts", {"kind": "death", "text": ""}) == Components.Kind.DANGER, "a death alert is a danger")
+	check(ReportKind.of("stop", "limit") == Components.Kind.NEUTRAL, "no alert in N weeks is neutral")
+	check(ReportKind.of("stop", "empty_ranch") == Components.Kind.WARNING, "the empty ranch is a warning")
 	return true
 
 
