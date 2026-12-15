@@ -1111,6 +1111,19 @@ func on_sell_dragon(dragon_id: int, then: Callable) -> void:
 			then.call())
 
 
+## Opens any screen by its ID: the Week, the sheet [dragon_id], a Rival [rival_id] or a screen of the "Mais" menu.
+func open_screen(screen: String, args := []) -> void:
+	match screen:
+		"week":
+			show_week()
+		"sheet":
+			show_sheet(args[0])
+		"rival":
+			show_rival(args[0])
+		_:
+			show_screen(screen)
+
+
 func show_screen(screen: String) -> void:
 	match screen:
 		"championship":

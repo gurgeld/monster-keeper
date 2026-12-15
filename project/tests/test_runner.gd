@@ -9,6 +9,8 @@ var failed := 0
 
 
 func _initialize() -> void:
+	# The root enters the tree after _initialize: the scene tests need a node in the tree.
+	await process_frame
 	var tests: Array[String] = [
 		"test_new_game_starts_at_week_1",
 		"test_advance_week_has_no_end",
@@ -269,6 +271,8 @@ func _initialize() -> void:
 		"test_saved_routine_and_template_accept_the_work",
 		"test_screens_show_the_version_of_the_project_settings",
 		"test_screens_show_the_effect_of_the_week_on_each_state_attribute",
+		"test_main_scene_opens_every_screen_of_a_new_game",
+		"test_main_scene_opens_every_screen_of_a_game_of_many_weeks",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -5495,4 +5499,123 @@ func test_screens_show_the_effect_of_the_week_on_each_state_attribute() -> bool:
 func test_screens_show_the_version_of_the_project_settings() -> bool:
 	var main := load("res://scenes/main.gd")
 	check(main.version_text() == "v0.4", "the version text is v + application/config/version")
+	return true
+
+
+# --- Main scene smoke test (spec #115, seam 1) ---
+
+const SMOKE_SAVE_DIR := "user://test_smoke/"
+
+
+## Counts the errors the engine logs (script errors included) while a screen draws.
+class ErrorCounter extends Logger:
+	var errors: Array[String] = []
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String,
+			_editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		errors.append("%s:%d %s %s" % [file, line, code, rationale])
+
+
+## The main scene with a store in an empty test folder, so the test never writes the save of the player.
+## With a game, the store has its save before the scene opens.
+func open_main_scene(game: Game = null, report := {}) -> Control:
+	DirAccess.make_dir_recursive_absolute(SMOKE_SAVE_DIR)
+	for file: String in DirAccess.get_files_at(SMOKE_SAVE_DIR):
+		DirAccess.remove_absolute(SMOKE_SAVE_DIR + file)
+	var store := SaveStore.new(SMOKE_SAVE_DIR)
+	if game != null:
+		store.write(SaveFormat.make(game, report))
+	var main: Control = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	main.store = store
+	root.add_child(main)
+	return main
+
+
+## The texts of the labels and buttons the screen shows now, in order. A node waiting for queue_free
+## is from the screen before.
+func screen_texts(node: Node) -> Array[String]:
+	var texts: Array[String] = []
+	for child in node.get_children():
+		if child.is_queued_for_deletion():
+			continue
+		if child is Label or child is Button:
+			texts.append(child.text)
+		texts.append_array(screen_texts(child))
+	return texts
+
+
+## Opens a screen and checks that it drew with no error, from its first text to its last.
+func check_screen(main: Control, screen: String, args: Array, first: String, last: String) -> Array[String]:
+	var counter := ErrorCounter.new()
+	OS.add_logger(counter)
+	main.open_screen(screen, args)
+	OS.remove_logger(counter)
+	var texts := screen_texts(main.content)
+	check(counter.errors.is_empty(), "the %s screen draws with no error (got %s)" % [screen, counter.errors])
+	check(not texts.is_empty() and (first == "" or texts[0] == first) and texts[-1] == last,
+		"the %s screen shows its content from %s to %s (got %s)" % [screen, first, last, texts])
+	return texts
+
+
+## Every screen of the "Mais" menu, then the Week screen. Returns the texts of each screen.
+func check_every_screen(main: Control) -> Dictionary:
+	var texts := {}
+	var titles := {"championship": "Campeonato", "imperial": "Torneio Imperial", "friendly": "Amistoso", "shop": "Loja",
+		"eggs": "Ovos", "notebook": "Caderno de palavras", "slots": "Vagas e venda", "breeding": "Procriação",
+		"memorial": "Memorial", "game": "Jogo"}
+	for screen: String in titles:
+		texts[screen] = check_screen(main, screen, [], titles[screen], "Voltar")
+	for dragon: Dragon in main.game.dragons:
+		texts["sheet"] = check_screen(main, "sheet", [dragon.id], dragon.name, "Voltar")
+	texts["week"] = check_screen(main, "week", [], "", "Jogo")
+	return texts
+
+
+func test_main_scene_opens_every_screen_of_a_new_game() -> bool:
+	var main := open_main_scene()
+	check(main.game != null and main.game.week == 1, "with no save, the scene starts a new game")
+	var texts := check_every_screen(main)
+	check("Pendências" in texts["week"] and "Passar 1 semana" in texts["week"], "the Week screen shows the pending items and the buttons")
+	main.free()
+	return true
+
+
+func test_main_scene_opens_every_screen_of_a_game_of_many_weeks() -> bool:
+	var game := Game.start(load_rules(), 7)
+	game.money += 100000
+	game.buy_egg(0)
+	game.buy_egg(0)
+	game.start_incubation(game.eggs[0].id)
+	game.enter_championship(game.dragons[0].id)
+	# The birth and the Campeonato match come in other weeks: the report shows the last of each.
+	var events := {"births": [], "championship_matches": []}
+	for i in 15:
+		var week_report := game.advance_week()
+		for key: String in events:
+			if not week_report[key].is_empty():
+				events[key] = week_report[key]
+	check(game.start_incubation(game.eggs[0].id, "MACAS") == "", "the second egg goes to the incubation with a word")
+	var young: Dragon = game.dragons[1]
+	young.age = 75
+	check(game.enter_friendly(young.id, 10) == "", "the young dragon has an Amistoso")
+	var report := game.advance_week()
+	report.merge(events, true)
+	check(not report["championship_matches"].is_empty() and not game.championship_match().is_empty(),
+		"the report has a Campeonato match, and the dragon has a match this week")
+
+	var main := open_main_scene(game, report)
+	check(main.game.week == game.week, "the scene opens the save")
+	var texts := check_every_screen(main)
+	check(texts["week"].any(func(text: String) -> bool: return text.begins_with("Nasceu")), "the Week screen shows the birth card")
+	check(texts["week"].any(func(text: String) -> bool: return text.begins_with("Campeonato:")), "the Week screen shows the match")
+	check("Sua inscrição" in texts["championship"] and texts["championship"].any(func(text: String) -> bool:
+		return text.begins_with("Inscrito na temporada")), "the Campeonato screen shows the Inscrição")
+	check(texts["friendly"].any(func(text: String) -> bool: return text.begins_with(young.name + " contra")),
+		"the Amistoso screen shows the marked Amistoso")
+	check(texts["eggs"].any(func(text: String) -> bool: return text.begins_with("Em incubação")) and "Encantamento: MACAS (base 0esp)" in texts["eggs"],
+		"the Ovos screen shows the Incubação with its word")
+	var rival: int = game.championship_match()["opponent"]
+	var rival_texts := check_screen(main, "rival", [rival], game.championship.rivals[rival].name, "Voltar")
+	check(rival_texts.any(func(text: String) -> bool: return text.begins_with("Temperamento")), "the Rival screen shows the temperament")
+	main.free()
 	return true
