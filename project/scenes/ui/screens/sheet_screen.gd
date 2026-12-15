@@ -11,6 +11,8 @@ var draft_default_meal: int = Dragon.Meal.NORMAL
 
 ## The weeks of the grid of the sheet (vault/llm/Fluxo de telas.md, Ficha do monstro).
 const GRID_WEEKS := 12
+## The width of the right column (grid and routine) for 1 of the left column.
+const RIGHT_COLUMN_RATIO := 1.25
 
 
 ## The plan of the next GRID_WEEKS weeks of a dragon with these steps of the list: [{"week" (absolute), "age" (week
@@ -85,6 +87,8 @@ func draw(dragon_id: int) -> void:
 	content.add_child(columns)
 	var left := add_column(columns, "Left")
 	var right := add_column(columns, "Right")
+	# The grid needs more width than the state bars: its events wrap by word, not letter by letter.
+	right.size_flags_stretch_ratio = RIGHT_COLUMN_RATIO
 
 	add_label(dragon.name, 28, left)
 	add_label("%s — %s, semana %d de vida — vitórias %d" % [SEX_NAMES[dragon.sex],

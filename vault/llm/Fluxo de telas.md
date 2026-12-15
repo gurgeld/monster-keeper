@@ -39,6 +39,7 @@ Decidido numa sessão de perguntas com o Daniel (grill), em 2026-12-15. Spec: is
   - Esquerda: resumo (nome, sexo, fase e idade, vitórias, Poder, Vitalidade, gestação), barras de estado, stats e resistências, histórico de lutas.
   - Direita: **grade de 12 semanas** e, logo abaixo, a rotina (lista, regras e refeição). A grade mostra só o plano da lista e os torneios; as regras podem mudar a ação na semana.
   - No fim: Renomear e Vender. Vender fica separado e vermelho.
+  - A coluna da direita é mais larga (1,25 : 1). Em 1280×720, a coluna dos eventos da grade quebra por palavra ("Partida de / competição"), não letra por letra. Numa coluna estreita, o texto da barra de estado também quebra em 2 linhas.
   **Por quê:** o jogador vê o dragão e a rotina ao mesmo tempo. Quando ele muda a rotina, a grade logo acima muda.
 - **Preparação da luta:** na tela do Campeonato, o histórico do dragão e o do Rival ficam lado a lado, em painéis iguais.
 - **Boas-vindas:** na Semana 1 de um jogo novo, um cartão explica o ciclo em 3 frases. O cartão some depois da primeira semana.

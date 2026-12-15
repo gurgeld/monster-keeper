@@ -143,11 +143,16 @@ static func card(parent: Node, kind := Kind.NEUTRAL) -> VBoxContainer:
 
 ## A state attribute as a row: the text (for example "Fadiga 52 · Cansada"), a bar from min_value to
 ## max_value in the colour of the kind, and the change of the week (for example "▲12"). Returns the row.
+## The text and the bar share the width of the row (2 : 1), so the bars of a column line up; in a narrow
+## column the text wraps.
 static func state_bar(parent: Node, text: String, value: int, min_value: int, max_value: int, kind: Kind,
 		change: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	parent.add_child(row)
-	label(row, text).custom_minimum_size.x = 400
+	var text_label := label(row, text)
+	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_label.size_flags_stretch_ratio = 2
 	var bar := ProgressBar.new()
 	bar.min_value = min_value
 	bar.max_value = max_value
@@ -155,7 +160,7 @@ static func state_bar(parent: Node, text: String, value: int, min_value: int, ma
 	bar.show_percentage = false
 	# The hint of the row shows over the bar too.
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.custom_minimum_size = Vector2(200, 20)
+	bar.custom_minimum_size = Vector2(80, 20)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	# The colours of the bar are the colours of the texts of the same kind in the theme. The row finds them in
@@ -165,7 +170,7 @@ static func state_bar(parent: Node, text: String, value: int, min_value: int, ma
 	bar.add_theme_stylebox_override("background", _bar_style(Color(text_colour, 0.15)))
 	bar.add_theme_stylebox_override("fill", _bar_style(fill_colour))
 	row.add_child(bar)
-	label(row, change).custom_minimum_size.x = 100
+	label(row, change).custom_minimum_size.x = 64
 	return row
 
 

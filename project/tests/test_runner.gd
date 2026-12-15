@@ -301,6 +301,7 @@ func _initialize() -> void:
 		"test_week_report_shows_the_important_items_first",
 		"test_state_bar_has_the_colour_of_its_kind",
 		"test_training_names_follow_the_trainings",
+		"test_state_bar_can_shrink_so_the_sheet_has_room_for_the_grid",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -6357,4 +6358,21 @@ func test_training_names_follow_the_trainings() -> bool:
 	check(Screen.TRAINING_NAMES == ["Golpe", "Mordida", "Fogo", "Geral", "Velocidade", "Precisão", "Inteligência"],
 		"the names are in the order of TrainingRules.Training (got %s)" % [Screen.TRAINING_NAMES])
 	check(Screen.TRAINING_NAMES.size() == TrainingRules.Training.size(), "each training has a name")
+	return true
+
+
+## At 1280×720 the sheet has about 590 px per column. A state bar that needs more pushes the grid of the
+## right column, and its events wrap letter by letter (review of spec #115).
+func test_state_bar_can_shrink_so_the_sheet_has_room_for_the_grid() -> bool:
+	var box := VBoxContainer.new()
+	var row := Components.state_bar(box, "Motivação -49 · Desanimada", -49, -100, 100, Components.Kind.WARNING, "▼100")
+	var width := row.get_combined_minimum_size().x
+	check(width <= 300, "the longest state bar needs 300 px or less (got %d)" % width)
+	box.free()
+	var main := open_main_scene()
+	main.open_screen("sheet", [main.game.dragons[0].id])
+	var left: Control = main.content.find_child("Left", true, false)
+	var right: Control = main.content.find_child("Right", true, false)
+	check(right.size_flags_stretch_ratio > left.size_flags_stretch_ratio, "the grid column of the sheet is the wider one")
+	main.free()
 	return true
