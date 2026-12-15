@@ -4637,9 +4637,9 @@ func test_work_from_the_list_gives_money_and_no_stat() -> bool:
 	var stats := dragon.stats.duplicate()
 	var money := game.money
 	var report := game.advance_week()
-	check(work_entry(report)["action"] == Routine.WORK and work_entry(report)["money"] == 10,
+	check(work_entry(report)["action"] == Routine.WORK and work_entry(report)["money"] == 30,
 		"the report tells the work and its money (got %s)" % [work_entry(report)])
-	check(game.money == money + 10 - 5 - report["admin_fee"], "+10 of the work, −5 of the normal meal, − the gasto administrativo (got %d)" % (game.money - money))
+	check(game.money == money + 30 - 5 - report["admin_fee"], "+30 of the work, −5 of the normal meal, − the gasto administrativo (got %d)" % (game.money - money))
 	check(dragon.stats == stats and work_entry(report)["gains"] == [0, 0, 0, 0, 0, 0], "the work gives no stat")
 	check([dragon.fatigue, dragon.tension, dragon.hunger] == [46, 17, -1],
 		"Fadiga 50 + 15 − 19, Tensão 20 + 5 − 8, Fome 0 + 5 − 11 + 5 (got %s)" % [[dragon.fatigue, dragon.tension, dragon.hunger]])
@@ -4656,7 +4656,7 @@ func test_work_from_a_rule_decides_the_week() -> bool:
 	var money := game.money
 	var report := game.advance_week()
 	check(actions_of(report) == [Routine.WORK], "the true rule makes the dragon work")
-	check(game.money == money + 5 - report["admin_fee"], "the work by rule also pays 10")
+	check(game.money == money + 25 - report["admin_fee"], "the work by rule also pays 30")
 	return true
 
 
