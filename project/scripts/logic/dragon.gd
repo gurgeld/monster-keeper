@@ -43,6 +43,8 @@ var placements: Array[Dictionary] = []
 ## changes them; with no change, the dragon repeats the choice of its last fight (vault/llm/Batalha.md).
 var focus := Duelist.FREE
 var guard := Duelist.OPEN
+## The last fights and the counts of the season (vault/llm/Batalha.md, Histórico das escolhas).
+var history := FightHistory.new()
 ## Only a mother: the week of the gestation (1 to 9), or 0 with no gestation (vault/llm/Procriação.md).
 var gestation_week := 0
 ## Only a mother: the egg of the gestation, fixed at the conception. null with no gestation.
@@ -73,6 +75,8 @@ func duelist() -> Duelist:
 	var duelist := Duelist.new(stats.duplicate(), resistances, age)
 	duelist.focus = focus
 	duelist.guard = guard
+	duelist.name = name
+	duelist.history = history
 	return duelist
 
 
@@ -115,6 +119,7 @@ func to_dict() -> Dictionary:
 		"recovery_weeks": recovery_weeks,
 		"focus": focus,
 		"guard": guard,
+		"history": history.to_dict(),
 	}
 
 
@@ -142,6 +147,7 @@ static func from_dict(data: Dictionary) -> Dragon:
 	dragon.recovery_weeks = int(data.get("recovery_weeks", 0))
 	dragon.focus = int(data["focus"])
 	dragon.guard = int(data["guard"])
+	dragon.history = FightHistory.from_dict(data["history"])
 	return dragon
 
 

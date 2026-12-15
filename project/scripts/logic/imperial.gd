@@ -100,8 +100,10 @@ func play_week(week_of_year: int, player: Duelist = null, player_vitality := 0.0
 			bout["result"] = FightRules.Y_WINS if a == Championship.PLAYER else FightRules.X_WINS
 			bout["walkover"] = true
 		else:
-			bout["result"] = FightRules.fight(player if a == Championship.PLAYER else _duelist(a),
-				player if b == Championship.PLAYER else _duelist(b), championship.game_rules.fight_balance)
+			var x := player if a == Championship.PLAYER else _duelist(a)
+			var y := player if b == Championship.PLAYER else _duelist(b)
+			bout["result"] = FightRules.fight(x, y, championship.game_rules.fight_balance)
+			FightHistory.record(x, y, bout["result"])
 		bout["winner"] = a if bout["result"] == FightRules.X_WINS else b
 		if bout["result"] == FightRules.DRAW:
 			var vitality_a := player_vitality if a == Championship.PLAYER else FightRules.vitality(_duelist(a))

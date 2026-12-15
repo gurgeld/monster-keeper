@@ -23,6 +23,9 @@ var age_weeks: int
 ## The choice for the fight: Foco (STRIKE, BITE, FIRE or FREE) and Guarda (STRIKE, BITE, FIRE or OPEN).
 var focus := FREE
 var guard := OPEN
+## The name and the history of the dragon: the fight goes in it (vault/llm/Batalha.md, Histórico das escolhas).
+var name := ""
+var history: FightHistory
 
 
 func _init(stats_: Array[int], resistances_: Array[float], age_weeks_: int) -> void:

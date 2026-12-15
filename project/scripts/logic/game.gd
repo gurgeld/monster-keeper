@@ -173,6 +173,8 @@ func advance_week() -> Dictionary:
 	week += 1
 	if Calendar.date(week)["week_of_year"] == 1:
 		championship.start_season(Calendar.date(week)["year"], imperial.rival_ids())
+		for dragon in dragons:
+			dragon.history.restart_counts()
 	if week_of_year == rules.championship_rules.entry_last_week:
 		championship.close_entries(championship_entry.get("season", -1) == championship.year)
 	report["shop_refreshed"] = week >= shop_refresh_week
@@ -1092,8 +1094,9 @@ func _run_friendlies(motivation_changes: Dictionary) -> Array[Dictionary]:
 		var player := dragon.duelist()
 		player.stats = rules.state_rules.fight_stats(player.stats, dragon.fatigue, dragon.tension)
 		var rival: Rival = championship.rivals[friendly["rival"]]
-		var result := FightRules.fight(player, rival.duelist(rules.championship_rules.rival_age),
-			rules.fight_balance)
+		var opponent := rival.duelist(rules.championship_rules.rival_age)
+		var result := FightRules.fight(player, opponent, rules.fight_balance)
+		FightHistory.record(player, opponent, result)
 		motivation_changes[dragon.id] = motivation_changes.get(dragon.id, 0) \
 			+ rules.state_rules.match_motivation(result, dragon.encounter_with(rival.id))
 		dragon.record_encounter(rival.id, result)
@@ -1507,6 +1510,8 @@ static func _is_dragon(dragon: Variant) -> bool:
 		return false
 	if not (_has_whole_numbers(dragon, ["focus", "guard"]) and int(dragon["focus"]) in range(Duelist.FREE + 1)
 			and int(dragon["guard"]) in range(Duelist.OPEN + 1)):
+		return false
+	if not FightHistory.is_valid(dragon.get("history")):
 		return false
 	var routine: Variant = dragon.get("routine")
 	return routine is Dictionary and _is_routine_lists(routine) and _is_whole_number(routine.get("next_step"))

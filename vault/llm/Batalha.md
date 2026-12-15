@@ -69,6 +69,14 @@ Decidido na revisão das mudanças da v0.5 (`vault/human/changes-v0-5.md`). Os v
 - **Ficha do dragão do jogador:** a mesma informação, para o jogador ver o que os Rivais veem dele.
 - **Tela de inscrição e preparação da luta:** o histórico do dragão do jogador e o do Rival da semana, lado a lado.
 
+*Implementação (ticket #112):*
+
+- Cada luta do histórico guarda: o nome do oponente, o Foco, a Guarda, o resultado e os **ataques com a chance maior**. Com Foco, é o ataque do Foco. Com Livre, são os ataques com o maior stat (depois das perdas pela Fadiga e pela Tensão); com empate no maior stat, são 2 ou 3 ataques. O temperamento (ver [[Rivais]]) lê este valor para "Livre conta como o ataque que recebeu a chance maior".
+- As contagens têm 4 valores para o Foco (Golpe, Mordida, Fogo, Livre) e 4 para a Guarda (Golpe, Mordida, Fogo, Aberta).
+- Uma luta por W.O. não entra no histórico dos 2 lados, porque não houve luta.
+- As contagens recomeçam no início da semana 1, também nas temporadas escondidas do mundo inicial. As últimas 5 lutas continuam.
+- O save guarda o histórico (versão 10). Um save mais antigo recebe o histórico vazio.
+
 **Por quê guardar só isto:** as telas mostram 5 lutas, e os temperamentos leem 3. Com cerca de 96 Rivais e 20 temporadas escondidas, guardar tudo deixaria o save grande.
 
 ### Simulação antes da implementação

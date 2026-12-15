@@ -200,6 +200,12 @@ func _initialize() -> void:
 		"test_guard_of_the_player_changes_the_friendly_the_championship_and_the_imperial",
 		"test_save_keeps_the_fight_choice",
 		"test_version_8_save_gets_free_and_open",
+		"test_friendly_goes_in_the_history_of_the_2_dragons",
+		"test_championship_and_imperial_fights_go_in_the_history_also_between_rivals",
+		"test_defeat_by_walkover_does_not_go_in_the_history",
+		"test_history_keeps_5_fights_and_the_counts_restart_in_week_1",
+		"test_save_keeps_the_history_of_the_dragons_and_the_rivals",
+		"test_version_9_save_gets_an_empty_history",
 		"test_friendly_entry_refusals",
 		"test_refusal_turns_a_friendly_into_a_defeat_by_walkover",
 		"test_1_competition_per_dragon_per_week",
@@ -4009,6 +4015,166 @@ func test_version_8_save_gets_free_and_open() -> bool:
 	check(parsed["status"] == SaveFormat.Status.OK, "a version 8 save opens")
 	var loaded: Dragon = Game.from_dict(parsed["data"]["game"], load_rules()).dragons[0]
 	check(loaded.focus == Duelist.FREE and loaded.guard == Duelist.OPEN, "the migration gives Livre and Aberta")
+	return true
+
+
+func test_friendly_goes_in_the_history_of_the_2_dragons() -> bool:
+	var game := game_with_friendly_world(560, 520, [[["", 300]]], [])
+	var rival: Rival = game.championship.rivals[east_rival(game, 0, 0)]
+	make_golpe_rival(rival)
+	advance_to(game, 9)
+	var dragon: Dragon = game.dragons[0]
+	game.enter_friendly(dragon.id, 100)
+	game.set_fight_choice(dragon.id, Duelist.FIRE, Duelist.STRIKE)
+	var result: int = game.advance_week()["friendlies"][0]["result"]
+	check(dragon.history.recent == [{"opponent": rival.name, "focus": Duelist.FIRE, "guard": Duelist.STRIKE,
+		"attacks": [Duelist.FIRE], "result": result}], "the dragon keeps the fight (got %s)" % [dragon.history.recent])
+	# The Rival fights with Livre: the attack with the highest chance is Golpe, its highest stat.
+	check(rival.history.recent == [{"opponent": dragon.name, "focus": Duelist.FREE, "guard": Duelist.OPEN,
+		"attacks": [Duelist.STRIKE], "result": -result}], "the Rival keeps the fight (got %s)" % [rival.history.recent])
+	check(dragon.history.focus_counts == [0, 0, 1, 0] and dragon.history.guard_counts == [1, 0, 0, 0],
+		"the dragon counts its Foco and its Guarda")
+	check(rival.history.focus_counts == [0, 0, 0, 1] and rival.history.guard_counts == [0, 0, 0, 1],
+		"the Rival counts Livre and Aberta")
+	return true
+
+
+## The last fight in the history of this Rival or dragon.
+func last_fight(history: FightHistory) -> Dictionary:
+	return history.recent[0] if not history.recent.is_empty() else {}
+
+
+func test_championship_and_imperial_fights_go_in_the_history_also_between_rivals() -> bool:
+	var game := game_in_championship(561, all_stats(520))
+	var dragon: Dragon = game.dragons[0]
+	game.enter_championship(dragon.id)
+	advance_to(game, 13)
+	var rival: Rival = game.championship.rivals[game.championship_match()["opponent"]]
+	game.set_fight_choice(dragon.id, Duelist.BITE, Duelist.FIRE)
+	var result: int = game.advance_week()["championship_matches"][0]["result"]
+	check(last_fight(dragon.history) == {"opponent": rival.name, "focus": Duelist.BITE, "guard": Duelist.FIRE,
+		"attacks": [Duelist.BITE], "result": result}, "Campeonato: the dragon keeps the fight (got %s)" % [last_fight(dragon.history)])
+	check(last_fight(rival.history).get("opponent") == dragon.name and last_fight(rival.history).get("result") == -result,
+		"Campeonato: the Rival keeps the fight against the dragon")
+	var bout: Dictionary = game.championship.results.filter(func(played: Dictionary) -> bool:
+		return played["a"] != Championship.PLAYER and played["b"] != Championship.PLAYER)[-1]
+	var a: Rival = game.championship.rivals[bout["a"]]
+	var b: Rival = game.championship.rivals[bout["b"]]
+	check(last_fight(a.history).get("opponent") == b.name and last_fight(a.history).get("result") == bout["result"]
+		and last_fight(b.history).get("opponent") == a.name and last_fight(b.history).get("result") == -bout["result"],
+		"Campeonato: a fight between 2 Rivais goes in the 2 histories")
+
+	game = game_in_imperial(562, all_stats(520))
+	dragon = game.dragons[0]
+	advance_to(game, 53)
+	rival = game.championship.rivals[game.imperial_match()["opponent"]]
+	result = game.advance_week()["imperial_matches"][0]["result"]
+	check(last_fight(dragon.history).get("opponent") == rival.name and last_fight(dragon.history).get("result") == result,
+		"Torneio Imperial: the dragon keeps the fight")
+	check(last_fight(rival.history).get("opponent") == dragon.name, "Torneio Imperial: the Rival keeps the fight")
+	for imperial_bout: Dictionary in game.imperial.results:
+		if imperial_bout["a"] != Championship.PLAYER and imperial_bout["b"] != Championship.PLAYER:
+			a = game.championship.rivals[imperial_bout["a"]]
+			b = game.championship.rivals[imperial_bout["b"]]
+			check(last_fight(a.history).get("opponent") == b.name and last_fight(b.history).get("opponent") == a.name,
+				"Torneio Imperial: a fight between 2 Rivais goes in the 2 histories")
+	return true
+
+
+func test_defeat_by_walkover_does_not_go_in_the_history() -> bool:
+	var game := game_in_championship(563, all_stats(520))
+	var dragon: Dragon = game.dragons[0]
+	game.enter_championship(dragon.id)
+	advance_to(game, 13)
+	var rival: Rival = game.championship.rivals[game.championship_match()["opponent"]]
+	var rival_fights := rival.history.recent.duplicate()
+	var rival_counts := rival.history.focus_counts.duplicate()
+	without_motivation_decay(game)
+	dragon.motivation = -100
+	check(game.advance_week()["championship_matches"][0]["walkover"], "the match is a W.O.")
+	check(dragon.history.recent.is_empty() and dragon.history.focus_counts == [0, 0, 0, 0], "the W.O. is not in the history of the dragon")
+	check(rival.history.recent == rival_fights and rival.history.focus_counts == rival_counts,
+		"the W.O. is not in the history of the Rival")
+	return true
+
+
+func test_history_keeps_5_fights_and_the_counts_restart_in_week_1() -> bool:
+	var game := game_in_championship(564, all_stats(520))
+	var dragon: Dragon = game.dragons[0]
+	game.enter_championship(dragon.id)
+	advance_to(game, 30)
+	var id: int = game.championship.tables[0][0].filter(func(label: int) -> bool: return label != Championship.PLAYER)[0]
+	var rival: Rival = game.championship.rivals[id]
+	var fights := 0
+	for bout: Dictionary in game.championship.results + game.imperial.results:
+		if bout["a"] == id or bout["b"] == id:
+			fights += 1
+	var counted := func(counts: Array[int]) -> int: return counts.reduce(func(sum: int, n: int) -> int: return sum + n, 0)
+	check(fights > FightHistory.SIZE and rival.history.recent.size() == FightHistory.SIZE,
+		"the history keeps the last 5 fights (%d fights, got %d)" % [fights, rival.history.recent.size()])
+	check(counted.call(rival.history.focus_counts) == fights and counted.call(rival.history.guard_counts) == fights,
+		"the counts have every fight of the season")
+	check(counted.call(dragon.history.focus_counts) > FightHistory.SIZE, "the dragon counts its matches")
+	advance_to(game, 53)
+	check(rival.history.focus_counts == [0, 0, 0, 0] and rival.history.guard_counts == [0, 0, 0, 0],
+		"the counts of the Rival restart in week 1")
+	check(dragon.history.focus_counts == [0, 0, 0, 0] and dragon.history.guard_counts == [0, 0, 0, 0],
+		"the counts of the dragon restart in week 1")
+	check(rival.history.recent.size() == FightHistory.SIZE and dragon.history.recent.size() == FightHistory.SIZE,
+		"the last fights stay in week 1")
+	return true
+
+
+func test_save_keeps_the_history_of_the_dragons_and_the_rivals() -> bool:
+	var game := game_in_championship(565, all_stats(520))
+	var dragon: Dragon = game.dragons[0]
+	game.enter_championship(dragon.id)
+	game.set_fight_choice(dragon.id, Duelist.BITE, Duelist.FIRE)
+	advance_to(game, 20)
+	var data := SaveFormat.make(game, {})
+	var parsed := SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a save with histories opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	var loaded_dragon: Dragon = loaded.dragons[0]
+	check(loaded_dragon.history.recent == dragon.history.recent and loaded_dragon.history.focus_counts == dragon.history.focus_counts
+		and loaded_dragon.history.guard_counts == dragon.history.guard_counts, "the history of the dragon survives the save")
+	var all_same := true
+	for id: int in game.championship.rivals:
+		var history: FightHistory = game.championship.rivals[id].history
+		var loaded_history: FightHistory = loaded.championship.rivals[id].history
+		all_same = all_same and loaded_history.recent == history.recent and loaded_history.focus_counts == history.focus_counts \
+			and loaded_history.guard_counts == history.guard_counts
+	check(all_same, "the histories of the Rivais survive the save")
+	check(loaded_dragon.history.recent[0]["result"] is int and loaded_dragon.history.recent[0]["attacks"][0] is int,
+		"the numbers of the history are whole numbers after the save")
+	data["game"]["dragons"][0]["history"]["recent"][0].erase("guard")
+	check(SaveFormat.parse(JSON.stringify(data))["status"] == SaveFormat.Status.INVALID, "a fight with no Guarda is invalid")
+	data = SaveFormat.make(game, {})
+	data["game"]["championship"]["rivals"][0]["history"]["focus_counts"] = [0, 0, 0]
+	check(SaveFormat.parse(JSON.stringify(data))["status"] == SaveFormat.Status.INVALID, "counts with no Livre are invalid")
+	data = SaveFormat.make(game, {})
+	data["game"]["dragons"][0].erase("history")
+	check(SaveFormat.parse(JSON.stringify(data))["status"] == SaveFormat.Status.INVALID, "a dragon with no history is invalid")
+	return true
+
+
+func test_version_9_save_gets_an_empty_history() -> bool:
+	check(SaveFormat.CURRENT_VERSION >= 10, "the history changes the save version")
+	var game := game_in_championship(566, all_stats(520))
+	game.enter_championship(game.dragons[0].id)
+	advance_to(game, 20)
+	var data := SaveFormat.make(game, {})
+	data["save_version"] = 9
+	data["game"]["dragons"][0].erase("history")
+	for rival: Dictionary in data["game"]["championship"]["rivals"]:
+		rival.erase("history")
+	var parsed := SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a version 9 save opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.dragons[0].history.recent.is_empty() and loaded.dragons[0].history.focus_counts == [0, 0, 0, 0]
+		and loaded.dragons[0].history.guard_counts == [0, 0, 0, 0], "the dragon gets an empty history")
+	check(loaded.championship.rivals.values().all(func(rival: Rival) -> bool:
+		return rival.history.recent.is_empty() and rival.history.focus_counts == [0, 0, 0, 0]), "the Rivais get an empty history")
 	return true
 
 
