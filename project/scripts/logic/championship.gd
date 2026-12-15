@@ -175,16 +175,22 @@ func play_week(week_of_year: int, player: Duelist = null) -> Array[Dictionary]:
 				else:
 					var x := player if a == PLAYER else _duelist(a)
 					var y := player if b == PLAYER else _duelist(b)
-					var week_id := absolute_week(year, week_of_year)
-					if a != PLAYER:
-						rivals[a].choose(x, y, week_id, Game.event_seed(game_seed, week_id, a, "championship_choice"))
-					if b != PLAYER:
-						rivals[b].choose(y, x, week_id, Game.event_seed(game_seed, week_id, b, "championship_choice"))
-					bout["result"] = FightRules.fight(x, y, game_rules.fight_balance)
-					FightHistory.record(x, y, bout["result"], week_id)
+					bout["result"] = fight(a, x, b, y, absolute_week(year, week_of_year), "championship_choice")
 				played.append(bout)
 	results.append_array(played)
 	return played
+
+
+## One fight of a and b (x and y their Duelists): the Rivais choose Foco and Guarda, then the fight
+## goes in the history of both. choice_kind is the kind of the seed of the choice (Game.event_seed).
+func fight(a: int, x: Duelist, b: int, y: Duelist, week_id: int, choice_kind: String) -> int:
+	if a != PLAYER:
+		rivals[a].choose(x, y, week_id, Game.event_seed(game_seed, week_id, a, choice_kind))
+	if b != PLAYER:
+		rivals[b].choose(y, x, week_id, Game.event_seed(game_seed, week_id, b, choice_kind))
+	var result := FightRules.fight(x, y, game_rules.fight_balance)
+	FightHistory.record(x, y, result, week_id)
+	return result
 
 
 func _duelist(id: int) -> Duelist:
