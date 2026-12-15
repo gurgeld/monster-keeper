@@ -45,7 +45,7 @@ func take_action(fatigue: int, tension: int) -> int:
 	return action
 
 
-## The meal of the week with this Fome (the Fome after the match): the first true meal rule, or the "senão".
+## The meal of the week with this Fome (the Fome of the start of the week): the first true meal rule, or the "senão".
 func meal_for(hunger: int) -> int:
 	for rule in meal_rules:
 		if _compare(hunger, rule["comparator"], rule["threshold"]):
