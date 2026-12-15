@@ -116,6 +116,7 @@ func _initialize() -> void:
 		"test_rounds_to_die_follows_the_spreadsheet_and_the_order_of_size",
 		"test_fight_result_draws_inside_the_5_percent_band",
 		"test_fight_with_no_damage_stays_finite",
+		"test_guard_multiplies_the_resistances_of_the_defender",
 		"test_genome_text_is_canonical_and_has_no_repeated_gene",
 		"test_genome_alpha_and_beta_halves",
 		"test_genetic_bonus_of_trainable_stats_and_resistances",
@@ -1305,16 +1306,16 @@ func spreadsheet_duelists() -> Array[Duelist]:
 
 func test_fight_damage_and_chances_follow_the_spreadsheet() -> bool:
 	var pair := spreadsheet_duelists()
-	check(FightRules.attack_damages(pair[0], pair[1]) == [25, 38, 60], "X damages: ROUND(attack × resistance / 10)")
-	check(FightRules.attack_damages(pair[1], pair[0]) == [60, 37, 47], "Y damages: ROUND(attack × resistance / 10)")
+	check(FightRules.attack_damages(pair[0], pair[1], fight_balance()) == [25, 38, 60], "X damages: ROUND(attack × resistance / 10)")
+	check(FightRules.attack_damages(pair[1], pair[0], fight_balance()) == [60, 37, 47], "Y damages: ROUND(attack × resistance / 10)")
 	var chances := FightRules.attack_chances([25, 38, 60], 598)
 	check(is_equal_approx(chances[2], 0.732) and is_equal_approx(chances[0], 0.134) and is_equal_approx(chances[1], 0.134),
 		"Intelligence 598: highest damage 73.2%, others 13.4%")
 	check(FightRules.attack_chances([10, 20, 30], 1000) == [0.0, 0.0, 1.0], "Intelligence 1000 always uses the best attack")
 	check(FightRules.attack_chances([10, 20, 30], 1500) == [0.0, 0.0, 1.0],
 		"Intelligence above 1000 counts as 1000: the lower chance is 0, never negative")
-	check(absf(FightRules.average_damage(pair[0], pair[1]) - 43.9148) < 0.001, "X average damage ≈ 43.915")
-	check(absf(FightRules.average_damage(pair[1], pair[0]) - 49.0014) < 0.001, "Y average damage ≈ 49.001")
+	check(absf(FightRules.average_damage(pair[0], pair[1], fight_balance()) - 43.9148) < 0.001, "X average damage ≈ 43.915")
+	check(absf(FightRules.average_damage(pair[1], pair[0], fight_balance()) - 49.0014) < 0.001, "Y average damage ≈ 49.001")
 	return true
 
 
@@ -1325,7 +1326,7 @@ func test_fight_tie_on_the_highest_damage_gives_both_the_highest_chance() -> boo
 	# (30 × 2/3 + 30 × 2/3 + 10 × 1/6) / (3/2) = 27.78.
 	var attacker := Duelist.new([300, 300, 100, 100, 200, 500], [1.0, 1.0, 1.0], 100)
 	var defender := Duelist.new([100, 100, 100, 100, 100, 100], [1.0, 1.0, 1.0], 100)
-	check(absf(FightRules.average_damage(attacker, defender) - 27.7778 * 0.98) < 0.001,
+	check(absf(FightRules.average_damage(attacker, defender, fight_balance()) - 27.7778 * 0.98) < 0.001,
 		"average damage stays a weighted mean with the tie")
 	return true
 
@@ -1350,15 +1351,15 @@ func test_vitality_is_the_mean_of_6_stats_times_age_factor() -> bool:
 
 func test_rounds_to_die_follows_the_spreadsheet_and_the_order_of_size() -> bool:
 	var pair := spreadsheet_duelists()
-	check(absf(FightRules.rounds_to_die(pair[0], pair[1]) - 10.5133) < 0.001, "spreadsheet X: 515.17 ÷ 49.00 ≈ 10.51")
-	check(absf(FightRules.rounds_to_die(pair[1], pair[0]) - 13.2150) < 0.001, "spreadsheet Y: 580.33 ÷ 43.91 ≈ 13.21")
+	check(absf(FightRules.rounds_to_die(pair[0], pair[1], fight_balance()) - 10.5133) < 0.001, "spreadsheet X: 515.17 ÷ 49.00 ≈ 10.51")
+	check(absf(FightRules.rounds_to_die(pair[1], pair[0], fight_balance()) - 13.2150) < 0.001, "spreadsheet Y: 580.33 ÷ 43.91 ≈ 13.21")
 	# Batalha.md "Ordem de grandeza": 6 equal stats, age factor 1.
 	for stat: int in [100, 500, 900]:
 		var stats: Array[int] = [stat, stat, stat, stat, stat, stat]
 		var full := Duelist.new(stats, [1.0, 1.0, 1.0], 75)
 		var lowest := Duelist.new(stats, [1.0 / 1.7, 1.0 / 1.7, 1.0 / 1.7], 75)
-		var r_full := FightRules.rounds_to_die(full, full)
-		var r_lowest := FightRules.rounds_to_die(lowest, lowest)
+		var r_full := FightRules.rounds_to_die(full, full, fight_balance())
+		var r_lowest := FightRules.rounds_to_die(lowest, lowest, fight_balance())
 		check(r_full > 16.0 and r_full < 18.0, "stats %d, resistance 100%%: Rounds2die ≈ 17 (%.2f)" % [stat, r_full])
 		check(r_lowest > 27.0 and r_lowest < 30.0, "stats %d, resistance ≈ 59%%: Rounds2die ≈ 28 (%.2f)" % [stat, r_lowest])
 	return true
@@ -1375,7 +1376,7 @@ func test_fight_result_draws_inside_the_5_percent_band() -> bool:
 	check(FightRules.result(0.0, 0.0, band) == FightRules.DRAW, "0 and 0 is a draw")
 	check(FightRules.result(7.0, 7.0, 0.0) == FightRules.DRAW, "equal values are a draw, also with band 0")
 	var pair := spreadsheet_duelists()
-	check(FightRules.fight(pair[0], pair[1], band) == FightRules.Y_WINS, "spreadsheet: Y lasts 13.2 rounds, X 10.5: Y wins")
+	check(FightRules.fight(pair[0], pair[1], fight_balance()) == FightRules.Y_WINS, "spreadsheet: Y lasts 13.2 rounds, X 10.5: Y wins")
 	return true
 
 
@@ -1383,12 +1384,31 @@ func test_fight_with_no_damage_stays_finite() -> bool:
 	var stats: Array[int] = [100, 100, 100, 100, 100, 100]
 	var normal := Duelist.new(stats, [1.0, 1.0, 1.0], 75)
 	var untouchable := Duelist.new(stats, [0.0, 0.0, 0.0], 75)
-	var r_untouchable := FightRules.rounds_to_die(untouchable, normal)
+	var r_untouchable := FightRules.rounds_to_die(untouchable, normal, fight_balance())
 	check(is_finite(r_untouchable) and r_untouchable == FightRules.NO_DAMAGE_ROUNDS,
 		"a dragon that takes no damage lasts NO_DAMAGE_ROUNDS, not INF (got %s)" % r_untouchable)
-	check(FightRules.fight(untouchable, normal, 0.05) == FightRules.X_WINS, "the dragon that takes no damage wins")
-	var r_both := FightRules.rounds_to_die(untouchable, untouchable)
+	check(FightRules.fight(untouchable, normal, fight_balance()) == FightRules.X_WINS, "the dragon that takes no damage wins")
+	var r_both := FightRules.rounds_to_die(untouchable, untouchable, fight_balance())
 	check(FightRules.result(r_both, r_both, 0.05) == FightRules.DRAW, "2 dragons that take no damage draw")
+	return true
+
+
+func fight_balance() -> FightBalance:
+	return load("res://data/fight_balance.tres") as FightBalance
+
+
+func test_guard_multiplies_the_resistances_of_the_defender() -> bool:
+	var balance := fight_balance()
+	check(is_equal_approx(balance.guarded_resistance, 0.8) and is_equal_approx(balance.other_resistance, 1.1),
+		"the Guarda multipliers in the data are 0.8 and 1.1")
+	var pair := spreadsheet_duelists()
+	check(FightRules.attack_damages(pair[0], pair[1], balance) == [25, 38, 60], "Aberta: the resistances do not change")
+	pair[1].guard = Duelist.FIRE
+	# Fogo 598 × 1.0 × 0.8 = 47.8; Golpe 508 × 0.5 × 1.1 = 27.9; Mordida 508 × 0.75 × 1.1 = 41.9.
+	check(FightRules.attack_damages(pair[0], pair[1], balance) == [28, 42, 48],
+		"Guarda Fogo: Fogo × 0.8, Golpe and Mordida × 1.1 (got %s)" % [FightRules.attack_damages(pair[0], pair[1], balance)])
+	pair[1].guard = Duelist.STRIKE
+	check(FightRules.attack_damages(pair[0], pair[1], balance) == [20, 42, 66], "Guarda Golpe: Golpe × 0.8, the others × 1.1")
 	return true
 
 

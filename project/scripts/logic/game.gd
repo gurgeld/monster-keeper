@@ -1080,7 +1080,7 @@ func _run_friendlies(motivation_changes: Dictionary) -> Array[Dictionary]:
 		player.stats = rules.state_rules.fight_stats(player.stats, dragon.fatigue, dragon.tension)
 		var rival: Rival = championship.rivals[friendly["rival"]]
 		var result := FightRules.fight(player, rival.duelist(rules.championship_rules.rival_age),
-			rules.fight_balance.draw_band)
+			rules.fight_balance)
 		motivation_changes[dragon.id] = motivation_changes.get(dragon.id, 0) \
 			+ rules.state_rules.match_motivation(result, dragon.encounter_with(rival.id))
 		dragon.record_encounter(rival.id, result)

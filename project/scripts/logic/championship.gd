@@ -171,7 +171,7 @@ func play_week(week_of_year: int, player: Duelist = null) -> Array[Dictionary]:
 					bout["walkover"] = true
 				else:
 					bout["result"] = FightRules.fight(player if a == PLAYER else _duelist(a),
-						player if b == PLAYER else _duelist(b), game_rules.fight_balance.draw_band)
+						player if b == PLAYER else _duelist(b), game_rules.fight_balance)
 				played.append(bout)
 	results.append_array(played)
 	return played

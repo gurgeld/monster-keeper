@@ -4,3 +4,6 @@ extends Resource
 
 ## Draw if the 2 Rounds2die differ by less than this fraction of their mean.
 @export var draw_band: float
+## Guarda: the resistance to the guarded attack × guarded_resistance; the 2 others × other_resistance.
+@export var guarded_resistance: float
+@export var other_resistance: float

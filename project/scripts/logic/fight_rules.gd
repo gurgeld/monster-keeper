@@ -13,11 +13,15 @@ static func hit_chance(precision: int, speed: int) -> float:
 
 
 
-## Damage of Golpe, Mordida, Fogo: ROUND(attack × resistance of the defender / 10).
-static func attack_damages(attacker: Duelist, defender: Duelist) -> Array[int]:
+## Damage of Golpe, Mordida, Fogo: ROUND(attack × resistance of the defender / 10). The Guarda of
+## the defender multiplies its resistances.
+static func attack_damages(attacker: Duelist, defender: Duelist, balance: FightBalance) -> Array[int]:
 	var damages: Array[int] = []
 	for attack: int in [Duelist.STRIKE, Duelist.BITE, Duelist.FIRE]:
-		damages.append(roundi(attacker.stats[attack] * defender.resistances[attack] / 10.0))
+		var multiplier := 1.0
+		if defender.guard != Duelist.OPEN:
+			multiplier = balance.guarded_resistance if attack == defender.guard else balance.other_resistance
+		damages.append(roundi(attacker.stats[attack] * defender.resistances[attack] * multiplier / 10.0))
 	return damages
 
 
@@ -37,8 +41,8 @@ static func attack_chances(damages: Array[int], intelligence: int) -> Array[floa
 
 
 ## Dano Médio: mean of the damages weighted by the chances, × hit chance.
-static func average_damage(attacker: Duelist, defender: Duelist) -> float:
-	var damages := attack_damages(attacker, defender)
+static func average_damage(attacker: Duelist, defender: Duelist, balance: FightBalance) -> float:
+	var damages := attack_damages(attacker, defender, balance)
 	var chances := attack_chances(damages, attacker.stats[Duelist.INTELLIGENCE])
 	var weighted := 0.0
 	var chance_sum := 0.0
@@ -85,8 +89,8 @@ const NO_DAMAGE_ROUNDS := 1000000.0
 
 
 ## Rounds the duelist lasts: its Vitality ÷ the average damage of the opponent.
-static func rounds_to_die(duelist: Duelist, opponent: Duelist) -> float:
-	var damage := average_damage(opponent, duelist)
+static func rounds_to_die(duelist: Duelist, opponent: Duelist, balance: FightBalance) -> float:
+	var damage := average_damage(opponent, duelist, balance)
 	if damage <= 0.0:
 		return NO_DAMAGE_ROUNDS
 	return vitality(duelist) / damage
@@ -104,5 +108,6 @@ static func result(r_x: float, r_y: float, draw_band: float) -> int:
 	return X_WINS if r_x > r_y else Y_WINS
 
 
-static func fight(x: Duelist, y: Duelist, draw_band: float) -> int:
-	return result(rounds_to_die(x, y), rounds_to_die(y, x), draw_band)
+## Each duelist fights with its Foco and its Guarda.
+static func fight(x: Duelist, y: Duelist, balance: FightBalance) -> int:
+	return result(rounds_to_die(x, y, balance), rounds_to_die(y, x, balance), balance.draw_band)
