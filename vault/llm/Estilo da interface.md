@@ -67,6 +67,8 @@ Um cartão é um painel com uma borda da cor do tipo. Há 4 tipos:
 - Fim do Torneio Imperial: bom no 1º lugar, senão neutro.
 - Os avisos de save (save com defeito, save antigo) ficam num cartão de atenção.
 - As ações comuns da semana ficam numa seção fechada, como antes.
+- Ordem do relatório: o importante primeiro. Perigo, depois atenção, depois bom, depois neutro; dentro do mesmo tipo, a ordem do relatório. Os avisos de "Avançar até um aviso" ficam juntos, no lugar do aviso mais grave. A seção fechada das ações comuns fica no fim do relatório.
+- Uma partida por W.O. é sempre uma derrota do jogador no jogo, então é de atenção. O tipo de uma partida segue o resultado.
 - Na Semana, cada dragão tem um cartão. Na Loja, cada ovo tem um cartão.
 
 **Por quê:** na v0.5, o relatório era uma lista de linhas, e uma vitória tinha o mesmo peso que a Fome perto de 100. Com a cor do tipo, o jogador vê primeiro o que é importante.

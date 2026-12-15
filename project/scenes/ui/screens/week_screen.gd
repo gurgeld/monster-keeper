@@ -5,6 +5,12 @@ extends Screen
 
 ## The time of the fade of the report cards, in seconds. The fade does not block the input.
 const FADE_SECONDS := 0.2
+## The order of the report cards: the important first (spec #115, story 14). The closed actions of the
+## week come after all of them.
+const KIND_ORDER: Array[Components.Kind] = [Components.Kind.DANGER, Components.Kind.WARNING, Components.Kind.GOOD,
+	Components.Kind.NEUTRAL]
+## The rank of the actions of the week: after every kind of KIND_ORDER.
+const ACTIONS_RANK := 4
 
 ## The cards of the report. They fade in when the Week opens after the player passes weeks.
 var report_box: VBoxContainer
@@ -73,6 +79,7 @@ func open() -> void:
 			add_report_line("shop_refreshed", true, "A loja trocou os ovos.")
 		if last_report.get("free_egg", false):
 			add_report_line("free_egg", true, "Sem dragão, sem ovo e sem dinheiro: você recebeu um ovo grátis.")
+		sort_report()
 		if fade_report:
 			fade_report = false
 			fade_in(report_box)
@@ -133,7 +140,8 @@ func open_pending(item: Dictionary) -> void:
 func add_report_actions(actions: Array) -> void:
 	if actions.is_empty():
 		return
-	var box := Components.card(report_box, ReportKind.of("actions", actions))
+	var box := report_card(ReportKind.of("actions", actions))
+	box.get_parent().set_meta(&"report_rank", ACTIONS_RANK)
 	var lines := VBoxContainer.new()
 	lines.visible = false
 	var toggle := Button.new()
@@ -168,9 +176,15 @@ func add_report_actions(actions: Array) -> void:
 func add_report_stop(report: Dictionary) -> void:
 	match report.get("stop", ""):
 		"alert":
-			add_label("Avisos", 20, report_box)
+			# The Avisos stay together, in the place of the most important one.
+			var alerts := VBoxContainer.new()
+			report_box.add_child(alerts)
+			add_label("Avisos", 20, alerts)
+			var rank := KIND_ORDER.size()
 			for alert: Dictionary in report["alerts"]:
-				add_report_line("alerts", alert, alert["text"])
+				add_report_line("alerts", alert, alert["text"], alerts)
+				rank = mini(rank, KIND_ORDER.find(ReportKind.of("alerts", alert)))
+			alerts.set_meta(&"report_rank", rank)
 		"limit":
 			add_report_line("stop", "limit", "Nenhum aviso em %d semanas." % int(report["weeks"]))
 		"empty_ranch":
@@ -178,9 +192,27 @@ func add_report_stop(report: Dictionary) -> void:
 
 
 ## 1 item of the report in a card with the colour of its kind (ReportKind).
-func add_report_line(key: String, entry: Variant, text: String) -> Label:
+func add_report_line(key: String, entry: Variant, text: String, parent: Node = report_box) -> Label:
 	var kind := ReportKind.of(key, entry, game.rules.championship_rules)
-	return Components.kind_label(Components.card(report_box, kind), text, kind)
+	return Components.kind_label(report_card(kind, parent), text, kind)
+
+
+## A card of the report. Its kind gives its place in the report (sort_report). Returns its column.
+func report_card(kind: Components.Kind, parent: Node = report_box) -> VBoxContainer:
+	var box := Components.card(parent, kind)
+	box.get_parent().set_meta(&"report_rank", KIND_ORDER.find(kind))
+	return box
+
+
+## Puts the cards of the report in the order of KIND_ORDER. Inside a kind, the cards keep their order.
+func sort_report() -> void:
+	var cards := report_box.get_children()
+	var order := {}
+	for i in cards.size():
+		order[cards[i]] = cards[i].get_meta(&"report_rank") * cards.size() + i
+	cards.sort_custom(func(a: Node, b: Node) -> bool: return order[a] < order[b])
+	for i in cards.size():
+		report_box.move_child(cards[i], i)
 
 
 ## A short fade from transparent. It changes only the look: the cards take clicks at once.
@@ -223,7 +255,7 @@ func add_birth_card(dragon_id: int) -> void:
 	var dragon := game.dragon_of(dragon_id)
 	if dragon == null:
 		return
-	var box := Components.card(report_box, ReportKind.of("births", dragon_id))
+	var box := report_card(ReportKind.of("births", dragon_id))
 	add_label("Nasceu %s! (%s)" % [dragon.name, SEX_NAMES[dragon.sex]], 24, box)
 	var name_row := HBoxContainer.new()
 	box.add_child(name_row)
@@ -244,14 +276,14 @@ func add_death_card(dragon_id: int) -> void:
 	var record := game.memorial_of(dragon_id)
 	if record.is_empty():
 		return
-	var box := Components.card(report_box, ReportKind.of("deaths", dragon_id))
+	var box := report_card(ReportKind.of("deaths", dragon_id))
 	add_label("%s morreu na semana %d de vida." % [record["name"], game.rules.life_weeks], 24, box)
 	add_memorial_record(record, box)
 
 
 ## The place, the prize and the egg of the player at the end of the season.
 func add_season_end_card(end: Dictionary) -> void:
-	var box := Components.card(report_box, ReportKind.of("championship_end", end, game.rules.championship_rules))
+	var box := report_card(ReportKind.of("championship_end", end, game.rules.championship_rules))
 	add_label("Fim da temporada %d do Campeonato: %dº lugar na Divisão %s" % [int(end["year"]), int(end["place"]) + 1,
 		game.rules.championship_rules.division_names[int(end["division"])]], 24, box)
 	var prize := "Prêmio: %d" % int(end["prize"]) if int(end["prize"]) > 0 else "Sem prêmio."
@@ -262,7 +294,7 @@ func add_season_end_card(end: Dictionary) -> void:
 
 ## The place, the prize and the egg of the player at the end of the participation.
 func add_imperial_end_card(end: Dictionary) -> void:
-	var box := Components.card(report_box, ReportKind.of("imperial_end", end))
+	var box := report_card(ReportKind.of("imperial_end", end))
 	add_label("Torneio Imperial do ano %d: %s" % [int(end["year"]), Game.imperial_place_text(int(end["place"]))], 24, box)
 	var prize := "Prêmio: %d" % int(end["prize"]) if int(end["prize"]) > 0 else "Sem prêmio."
 	if int(end["egg"]) > 0:

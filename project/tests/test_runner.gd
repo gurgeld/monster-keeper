@@ -298,6 +298,7 @@ func _initialize() -> void:
 		"test_competition_terms_have_hints",
 		"test_a_new_screen_opens_at_the_top_and_a_redraw_keeps_the_scroll",
 		"test_rename_refusal_on_the_week_shows_at_the_top_once",
+		"test_week_report_shows_the_important_items_first",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -6294,5 +6295,42 @@ func test_rename_refusal_on_the_week_shows_at_the_top_once() -> bool:
 	check(texts.count("O nome não pode ficar vazio.") == 1, "the refusal shows once (got %s)" % [texts])
 	main.open_screen("week")
 	check(not "O nome não pode ficar vazio." in screen_texts(main.content), "the refusal does not come back")
+	main.free()
+	return true
+
+
+## The index of the first text that has this part, or -1.
+func index_of_text(texts: Array[String], part: String) -> int:
+	for i in texts.size():
+		if texts[i].contains(part):
+			return i
+	return -1
+
+
+## The report shows the important items first (spec #115, story 14): danger, warning, good, then neutral, in
+## the order of the report inside each kind. The Avisos stay together. The closed actions of the week are last.
+func test_week_report_shows_the_important_items_first() -> bool:
+	var game := Game.start(load_rules(), 3)
+	var dragon: Dragon = game.dragons[0]
+	var report := game.advance_week()
+	report["births"] = [dragon.id]
+	report["limits"] = [{"dragon": dragon.id, "attribute": Routine.Attribute.FATIGUE, "value": 80}]
+	report["hunger_limits"] = [{"dragon": dragon.id, "value": 80}]
+	report["refusals"] = [dragon.id]
+	report["prestige_change"] = 5
+	report["shop_refreshed"] = true
+	report["stop"] = "alert"
+	report["weeks"] = 1
+	report["alerts"] = [{"kind": "hunger", "text": "Aviso de Fome"}, {"kind": "fatigue", "text": "Aviso de Fadiga"}]
+	var main := open_main_scene(game, report)
+	var texts := screen_texts(main.content)
+	var expected := ["chegou a Fome", "Avisos", "Aviso de Fome", "Aviso de Fadiga", "chegou a Fadiga", "recusou a ação",
+		"Nasceu", "Prestígio", "Gasto administrativo", "A loja trocou", "Ações da semana", "Pendências"]
+	var indexes: Array[int] = []
+	for part: String in expected:
+		indexes.append(index_of_text(texts, part))
+	var sorted := indexes.duplicate()
+	sorted.sort()
+	check(not -1 in indexes and indexes == sorted, "the report shows %s in this order (got %s)" % [expected, texts])
 	main.free()
 	return true
