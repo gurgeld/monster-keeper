@@ -76,16 +76,26 @@ Casos sem dados:
 
 **Por quê:** se o jogador repete sempre o mesmo Foco, o Rival Estudioso aprende e se protege. O jogador precisa variar e estudar o Rival.
 
+### Detalhes da contagem e dos empates (ticket #113)
+
+- **Livre com ataques empatados** (*decisão do Daniel*): numa luta Livre em que 2 ou 3 ataques empataram na chance maior, cada ataque empatado conta 1 uso.
+- **Luta com Foco:** conta só o ataque do Foco. *Decisão da LLM:* também quando a Inteligência 0 dá a mesma chance aos 3 ataques.
+- **Empate na contagem que vem da mesma luta** (o Foco usado por último é uma luta Livre com 2 ataques empatados): conta o 1º na ordem Golpe, Mordida, Fogo. *Decisão da LLM, a confirmar.*
+- **Empate no maior stat ou no maior dano** (Teimoso, Estudioso, Esperto, e o 2º ataque de maior dano do Esperto): conta o 1º na ordem Golpe, Mordida, Fogo. *Decisão da LLM, a confirmar.*
+- **Menos de 3 lutas no histórico:** o Estudioso e o Esperto usam as lutas que existem. O Esperto troca de Foco só com 2 Guardas contra o 1º ataque.
+- **"Até a semana anterior":** um Rival que luta 2 vezes na mesma semana (o Amistoso e o Campeonato, ou o Amistoso e o Torneio Imperial) já tem a 1ª luta no histórico. O oponente da 2ª luta não vê essa luta: ele escolhe com as lutas das semanas anteriores.
+- **Seed:** a seed de cada escolha vem da seed do jogo, da semana, do Rival e da competição. O Imprevisível sorteia o Foco e a Guarda com ela. A seed de cada Rival sorteia o temperamento, também na migração do save (versão 11).
+
 **Depois (fora da v0.5):** scout: pagar para ver o temperamento e o histórico atualizado dos Rivais.
 
 ## Força em regime
 
-**A rever (v0.5):** a fórmula do treino mudou (100, fator de idade, arredondamento para baixo, sem teto). *Decisão do Daniel:* rodar a [[Simulação do Campeonato]] de novo e aceitar o resultado. Os números abaixo são da fórmula antiga.
-
-Medido na [[Simulação do Campeonato]], com a fórmula do treino com 200:
+Medido na [[Simulação do Campeonato]], com a fórmula do treino da v0.5 (ticket #109):
 
 | Divisão | Stat médio dos Rivais | 10% mais fracos | 10% mais fortes |
 |---|---|---|---|
-| A | 748 | 607 | 820 |
-| B | 689 | 585 | 779 |
-| C | 571 | 442 | 710 |
+| A | 466 | 359 | 543 |
+| B | 408 | 344 | 478 |
+| C | 331 | 258 | 406 |
+
+*Mudança (v0.5), decisão do Daniel:* a fórmula do treino mudou (100, fator de idade, arredondamento para baixo, sem teto), e o Daniel aceitou o resultado. Com a fórmula com 200, os números eram A 748 (607 a 820), B 689 (585 a 779) e C 571 (442 a 710).

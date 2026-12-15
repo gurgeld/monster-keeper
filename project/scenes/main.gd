@@ -24,8 +24,15 @@ const RESISTANCE_NAMES: Array[String] = ["Res. Golpe", "Res. Mordida", "Res. Fog
 var TRAINING_NAMES: Array[String] = _training_names()
 ## In the order of Routine.Attribute.
 const ATTRIBUTE_NAMES: Array[String] = ["Fadiga", "Tensão"]
+## Index = StateRules FATIGUE, TENSION, MOTIVATION, HUNGER.
+const STATE_NAMES: Array[String] = ["Fadiga", "Tensão", "Motivação", "Fome"]
 ## In the order of Dragon.Meal.
 const MEAL_NAMES: Array[String] = ["Pobre", "Normal", "Rica"]
+## Index = Duelist.STRIKE, BITE, FIRE, then FREE or OPEN.
+const FOCUS_NAMES: Array[String] = ["Golpe", "Mordida", "Fogo", "Livre"]
+const GUARD_NAMES: Array[String] = ["Golpe", "Mordida", "Fogo", "Aberta"]
+## Key = FightRules result seen from the dragon.
+const RESULT_NAMES := {FightRules.X_WINS: "vitória", FightRules.DRAW: "empate", FightRules.Y_WINS: "derrota"}
 const SEX_NAMES := {Dragon.Sex.MALE: "Macho", Dragon.Sex.FEMALE: "Fêmea"}
 
 const EXPORT_FILE_NAME := "monster-keeper-save.json"
@@ -82,6 +89,15 @@ func _ready() -> void:
 ## "v0.4": the version in the project settings (application/config/version).
 static func version_text() -> String:
 	return "v%s" % ProjectSettings.get_setting("application/config/version")
+
+
+## "Fadiga 40 → 52 — Tensão …": each state attribute at the start of the week and before the match of
+## the week, the value the fight uses (vault/llm/Treino semanal.md, Ordem da semana (v0.5)).
+static func state_change_text(state: Array, match_state: Array) -> String:
+	var parts: Array[String] = []
+	for i in STATE_NAMES.size():
+		parts.append("%s %d → %d" % [STATE_NAMES[i], state[i], match_state[i]])
+	return " — ".join(parts)
 
 
 ## The version in the bottom-right corner. It is not in the content, so it stays on every screen.
@@ -152,10 +168,6 @@ func power_text(genome: Genome) -> String:
 # --- Week ---
 
 func show_week() -> void:
-	# The choice of the starting egg comes before the Week and the shop (vault/llm/Ovo.md, Ovo inicial).
-	if not game.starting_egg_chosen:
-		show_starting_eggs()
-		return
 	clear_content()
 	add_label(Calendar.text(game.week), 28)
 	show_save_warnings()
@@ -180,7 +192,7 @@ func show_week() -> void:
 				int(limit["value"]), game.rules.state_rules.starvation_hunger]) \
 				.add_theme_color_override("font_color", Color.ORANGE)
 		for dragon_id: Variant in last_report.get("refusals", []):
-			add_label("%s está com Motivação %d e recusou a ação: descansou (uma partida da semana é derrota por W.O.)."
+			add_label("%s estava com Motivação %d no início da semana e recusou a ação: descansou."
 				% [dragon_name(int(dragon_id)), game.rules.state_rules.refusal_motivation]) \
 				.add_theme_color_override("font_color", Color.ORANGE)
 		for dragon_id: Variant in last_report.get("meal_falls", []):
@@ -229,8 +241,9 @@ func show_week() -> void:
 		content.add_child(row)
 		var plan := game.week_plan(dragon.id)
 		var played: String = action_name(plan["match"]) + " + " if plan["match"] != 0 else ""
-		add_wrapping_label("%s (%s) — %s — Vitalidade %d — esta semana: %s%s" % [dragon.name, SEX_NAMES[dragon.sex],
-			power_text(dragon.genome), roundi(dragon.vitality()), played, action_name(plan["action"])], row)
+		add_wrapping_label("%s (%s) — %s — Vitalidade %d — esta semana: %s%s — %s" % [dragon.name, SEX_NAMES[dragon.sex],
+			power_text(dragon.genome), roundi(dragon.vitality()), played, action_name(plan["action"]),
+			state_change_text(plan["state"], plan["match_state"])], row)
 		add_button("Ficha", show_sheet.bind(dragon.id), row)
 
 	var buttons := HBoxContainer.new()
@@ -401,30 +414,6 @@ func add_egg(egg: Egg, title: String) -> void:
 		var role := "Pai" if parent == egg.father else "Mãe"
 		add_label("%s: %s — %s" % [role, power_text(parent), bonus_text(parent)])
 		add_label("      %s" % resistance_text(parent))
-
-
-## The first screen of a new game: 3 starting eggs. Here the player sees the bonus of the genome of
-## the egg, because with no parents there is no other information (vault/llm/Ovo.md, Ovo inicial).
-func show_starting_eggs() -> void:
-	clear_content()
-	add_label("Escolha o ovo inicial", 28)
-	add_label("Escolha 1 ovo. Ele vai para os ovos guardados, sem custo. Os outros 2 somem.")
-	show_refusal()
-	var offered := game.starting_eggs()
-	for i in offered.size():
-		var egg := offered[i]
-		add_label("Ovo %s — %s" % [String.chr(65 + i), SEX_NAMES[egg.sex]], 20)
-		add_label("Pai: —   Mãe: —")
-		add_label("%s — %s" % [power_text(egg.genome), bonus_text(egg.genome)])
-		add_label("      %s" % resistance_text(egg.genome))
-		add_button("Escolher o ovo %s" % String.chr(65 + i), on_choose_starting_egg.bind(i))
-
-
-func on_choose_starting_egg(index: int) -> void:
-	refusal = game.choose_starting_egg(index)
-	if refusal == "":
-		save_now()
-	show_week()
 
 
 func on_buy_egg(shop_index: int) -> void:
@@ -613,8 +602,9 @@ func draw_sheet(dragon_id: int) -> void:
 	show_refusal()
 
 	add_label("Estado", 22)
-	add_label("Fadiga %d — Tensão %d — Motivação %d — Fome %d" % [dragon.fatigue, dragon.tension,
-		dragon.motivation, dragon.hunger])
+	var plan := game.week_plan(dragon_id)
+	add_label("Esta semana: %s. O efeito em cada atributo de estado (a partida usa o 2º valor):" % action_name(plan["action"]))
+	add_label(state_change_text(plan["state"], plan["match_state"]))
 	add_routine_editor(dragon_id)
 
 	add_label("Genoma", 22)
@@ -627,6 +617,7 @@ func draw_sheet(dragon_id: int) -> void:
 		add_label("%s %d — Bônus %d%%" % [STAT_NAMES[stat], dragon.stats[stat], roundi(dragon.bonus(stat) * 100)])
 	add_label("Resistências", 22)
 	add_label(resistance_text(dragon.genome))
+	add_history(dragon.name, dragon.history)
 
 	var name_row := HBoxContainer.new()
 	content.add_child(name_row)
@@ -647,6 +638,57 @@ func add_options(names: Array[String], selected: int, parent: Node) -> OptionBut
 	options.select(selected)
 	parent.add_child(options)
 	return options
+
+
+## The Foco and the Guarda of the next fights of the dragon (vault/llm/Batalha.md, Foco e Guarda).
+## The player can change them until the click that passes the week of the fight.
+func add_fight_choice(dragon_id: int, redraw: Callable) -> void:
+	var dragon := game.dragon_of(dragon_id)
+	var row := HBoxContainer.new()
+	content.add_child(row)
+	add_label("Foco de %s:" % dragon.name, 16, row)
+	var focus := add_options(FOCUS_NAMES, dragon.focus, row)
+	add_label("Guarda:", 16, row)
+	var guard := add_options(GUARD_NAMES, dragon.guard, row)
+	var on_change := func(_index: int) -> void:
+		refusal = game.set_fight_choice(dragon_id, focus.selected, guard.selected)
+		if refusal == "":
+			save_now()
+		redraw.call()
+	focus.item_selected.connect(on_change)
+	guard.item_selected.connect(on_change)
+
+
+## The last fights and the counts of the season of a dragon or a Rival (vault/llm/Batalha.md,
+## Histórico das escolhas).
+func add_history(title: String, history: FightHistory, parent: Node = content) -> void:
+	add_label("Histórico de %s" % title, 20, parent)
+	if history.recent.is_empty():
+		add_label("Nenhuma luta.", 14, parent)
+	for fight: Dictionary in history.recent:
+		add_label("Contra %s: Foco %s, Guarda %s — %s" % [fight["opponent"], FOCUS_NAMES[fight["focus"]],
+			GUARD_NAMES[fight["guard"]], RESULT_NAMES[fight["result"]]], 14, parent)
+	add_label("Na temporada — Foco: %s" % counts_text(FOCUS_NAMES, history.focus_counts), 14, parent)
+	add_label("Guarda: %s" % counts_text(GUARD_NAMES, history.guard_counts), 14, parent)
+
+
+func counts_text(names: Array[String], counts: Array[int]) -> String:
+	var parts := PackedStringArray()
+	for index in names.size():
+		parts.append("%s %d" % [names[index], counts[index]])
+	return ", ".join(parts)
+
+
+## The history of the dragon and the one of its opponent, side by side (vault/llm/Batalha.md).
+func add_histories(dragon_id: int, rival: Rival) -> void:
+	var dragon := game.dragon_of(dragon_id)
+	var row := HBoxContainer.new()
+	content.add_child(row)
+	for side: Array in [[dragon.name, dragon.history], [rival.name, rival.history]]:
+		var box := VBoxContainer.new()
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(box)
+		add_history(side[0], side[1], box)
 
 
 ## The list (up to 8 steps), the rules (up to 3) on Fadiga or Tensão, and the meal rules (up to 3) on
@@ -885,8 +927,7 @@ func on_conceive(father_id: int, mother_id: int) -> void:
 
 func start_new_game() -> void:
 	# The game seed is rolled with no choice by the player.
-	game = Game.new(load(RULES_PATH) as GameRules, randi())
-	game.create_world()
+	game = Game.start(load(RULES_PATH) as GameRules, randi())
 	last_report = {}
 	save_now()
 	show_week()
@@ -1121,12 +1162,17 @@ func show_championship(kingdom := championship_kingdom) -> void:
 		var table := championship.standings(championship_kingdom, division)
 		for place in table.size():
 			var row: Dictionary = table[place]
-			var label := add_label("%dº  C%d  %s — %d pts (%dV %dE %dD) — Vitalidade %d" % [place + 1, row["label"] + 1,
-				competitor_name(row["rival"]), row["points"], row["wins"], row["draws"], row["losses"], roundi(row["vitality"])])
+			var line := HBoxContainer.new()
+			content.add_child(line)
+			var label := add_wrapping_label("%dº  C%d  %s — %d pts (%dV %dE %dD) — Vitalidade %d" % [place + 1,
+				row["label"] + 1, competitor_name(row["rival"]), row["points"], row["wins"], row["draws"], row["losses"],
+				roundi(row["vitality"])], line)
 			if row["rival"] == Championship.PLAYER:
 				label.add_theme_color_override("font_color", Color.GOLD)
 			else:
-				add_label("    %s" % rival_stats_text(championship.rivals[row["rival"]]), 14)
+				add_button("Ver Rival", show_rival.bind(row["rival"]), line)
+				add_label("    %s — %s" % [power_text(championship.rivals[row["rival"]].genome),
+					rival_stats_text(championship.rivals[row["rival"]])], 14)
 				add_label("    %s" % resistance_text(championship.rivals[row["rival"]].genome), 14)
 	add_label("Resultados", 22)
 	var any := false
@@ -1142,6 +1188,20 @@ func show_championship(kingdom := championship_kingdom) -> void:
 	if not any:
 		add_label("Nenhuma partida desta temporada ainda.")
 	add_button("Voltar", show_week).grab_focus()
+
+
+## The screen of a Rival: its Poder, Vitalidade, stats and resistances (vault/llm/Rivais.md).
+func show_rival(id: int) -> void:
+	var rival: Rival = game.championship.rivals[id]
+	clear_content()
+	add_label(rival.name, 28)
+	add_label("%s — Vitalidade %d" % [power_text(rival.genome),
+		roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age)))], 20)
+	add_label(rival_stats_text(rival))
+	add_label(resistance_text(rival.genome))
+	add_label("Temperamento: %s" % RivalChoice.NAMES[rival.temperament])
+	add_history(rival.name, rival.history)
+	add_button("Voltar", show_championship.bind(championship_kingdom)).grab_focus()
 
 
 func rival_stats_text(rival: Rival) -> String:
@@ -1165,12 +1225,16 @@ func add_championship_entry() -> void:
 	if not entry.is_empty():
 		var dragon: String = dragon_name(entry["dragon"]) if entry["dragon"] != 0 else "nenhum (escolha um substituto)"
 		add_label("Inscrito na temporada %d: %s (taxa paga %d)." % [entry["season"], dragon, entry["fee"]])
+		if entry["dragon"] != 0:
+			add_fight_choice(entry["dragon"], show_championship)
 		if game.championship_window_open():
 			add_button("Cancelar inscrição (devolve %d)" % entry["fee"], func() -> void:
 				on_championship_command(game.cancel_championship_entry()))
 	var match := game.championship_match()
 	if not match.is_empty():
 		add_label("Partida nesta semana contra %s." % competitor_name(match["opponent"]))
+		if entry.get("dragon", 0) != 0:
+			add_histories(entry["dragon"], championship.rivals[match["opponent"]])
 	var can_pick: bool = entry.is_empty() or entry["dragon"] == 0 or game.championship_window_open()
 	if not can_pick or game.dragons.is_empty():
 		return
@@ -1294,9 +1358,13 @@ func add_imperial_entry() -> void:
 		return
 	add_label("Sua participação", 22)
 	add_label("Dragão: %s." % (dragon_name(entry["dragon"]) if entry["dragon"] != 0 else "nenhum (escolha um substituto)"))
+	if entry["dragon"] != 0:
+		add_fight_choice(entry["dragon"], show_imperial)
 	var match := game.imperial_match()
 	if not match.is_empty():
 		add_label("Partida nesta semana contra %s." % imperial_competitor_name(match["opponent"]))
+		if entry["dragon"] != 0:
+			add_histories(entry["dragon"], game.championship.rivals[match["opponent"]])
 	if entry["dragon"] != 0 or game.dragons.is_empty():
 		return
 	var names: Array[String] = []
@@ -1369,8 +1437,8 @@ func show_friendly(dragon_id := 0) -> void:
 			else game.friendly_opponent(friendly["dragon"])
 		var opponent := "nenhum Rival no Reino do Leste"
 		if rival != null:
-			opponent = ("" if friendly.has("rival") else "oponente provável ") + "%s (Vitalidade %d)" % [rival.name,
-				roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age)))]
+			opponent = ("" if friendly.has("rival") else "oponente provável ") + "%s (Vitalidade %d, %s)" % [rival.name,
+				roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age))), power_text(rival.genome)]
 		add_wrapping_label("%s contra %s — aposta %d" % [dragon_name(friendly["dragon"]), opponent, friendly["bet"]], row)
 		if not in_week:
 			add_button("Cancelar", func() -> void:
@@ -1381,6 +1449,9 @@ func show_friendly(dragon_id := 0) -> void:
 		if rival != null:
 			add_label("    %s" % rival_stats_text(rival), 14)
 			add_label("    %s" % resistance_text(rival.genome), 14)
+		add_fight_choice(friendly["dragon"], show_friendly.bind(dragon_id))
+		if rival != null:
+			add_histories(friendly["dragon"], rival)
 	var free := game.dragons.filter(func(dragon: Dragon) -> bool: return game.friendly_of(dragon.id).is_empty())
 	if free.is_empty():
 		add_label("Nenhum dragão livre para o Amistoso.")
@@ -1396,15 +1467,17 @@ func show_friendly(dragon_id := 0) -> void:
 	picker.item_selected.connect(func(selected: int) -> void: show_friendly(free[selected].id))
 	add_label("    %s" % dragon_stats_text(dragon.stats), 14)
 	add_label("    %s" % resistance_text(dragon.genome), 14)
+	add_fight_choice(dragon.id, show_friendly.bind(dragon.id))
 	var rival := game.friendly_opponent(dragon.id)
 	if rival == null:
 		add_label("O Reino do Leste não tem Rival para o Amistoso.")
 		add_button("Voltar", show_week).grab_focus()
 		return
-	add_label("%s: %s — Vitalidade %d" % ["Oponente" if in_week else "Oponente provável", rival.name,
-		roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age)))], 20)
+	add_label("%s: %s — Vitalidade %d — %s" % ["Oponente" if in_week else "Oponente provável", rival.name,
+		roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age))), power_text(rival.genome)], 20)
 	add_label("    %s" % rival_stats_text(rival), 14)
 	add_label("    %s" % resistance_text(rival.genome), 14)
+	add_histories(dragon.id, rival)
 	var row := HBoxContainer.new()
 	content.add_child(row)
 	add_label("Aposta:", 16, row)

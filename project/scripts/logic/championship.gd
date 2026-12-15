@@ -79,6 +79,7 @@ func new_rival() -> Rival:
 	_train(rival, rng.randi_range(rules.entry_weeks_min, rules.entry_weeks_max))
 	rival.career = rng.randi_range(rules.career_min, rules.career_max)
 	rival.name = _new_name(rival_seed)
+	rival.temperament = Rival.roll_temperament(game_seed, rival.id)
 	rivals[rival.id] = rival
 	return rival
 
@@ -111,13 +112,13 @@ func _new_name(rival_seed: int) -> String:
 func _train(rival: Rival, weeks: int) -> void:
 	var bonus := rival.bonus()
 	for i in weeks:
-		var gains := game_rules.training_rules.gains(RIVAL_TRAININGS[i % RIVAL_TRAININGS.size()], rival.stats, bonus, 1.0)
+		var gains := game_rules.training_rules.gains(RIVAL_TRAININGS[i % RIVAL_TRAININGS.size()], rival.stats, bonus, 1.0, 1.0)
 		for stat in gains.size():
 			rival.stats[stat] += gains[stat]
 
 
 ## Week 1 of a year: the Rivais that left go away (except the kept ones: the Rivais of the Torneio
-## Imperial), each Rival trains, and the seed draws the labels.
+## Imperial), the counts of the history restart, each Rival trains, and the seed draws the labels.
 func start_season(new_year: int, kept: Array[int] = []) -> void:
 	year = new_year
 	var members := {}
@@ -130,6 +131,8 @@ func start_season(new_year: int, kept: Array[int] = []) -> void:
 	for id: int in rivals.keys():
 		if not members.has(id):
 			rivals.erase(id)
+		else:
+			rivals[id].history.restart_counts()
 	tables = []
 	for kingdom in divisions.size():
 		tables.append([])
@@ -170,15 +173,33 @@ func play_week(week_of_year: int, player: Duelist = null) -> Array[Dictionary]:
 					bout["result"] = FightRules.Y_WINS if a == PLAYER else FightRules.X_WINS
 					bout["walkover"] = true
 				else:
-					bout["result"] = FightRules.fight(player if a == PLAYER else _duelist(a),
-						player if b == PLAYER else _duelist(b), game_rules.fight_balance.draw_band)
+					var x := player if a == PLAYER else _duelist(a)
+					var y := player if b == PLAYER else _duelist(b)
+					bout["result"] = fight(a, x, b, y, absolute_week(year, week_of_year), "championship_choice")
 				played.append(bout)
 	results.append_array(played)
 	return played
 
 
+## One fight of a and b (x and y their Duelists): the Rivais choose Foco and Guarda, then the fight
+## goes in the history of both. choice_kind is the kind of the seed of the choice (Game.event_seed).
+func fight(a: int, x: Duelist, b: int, y: Duelist, week_id: int, choice_kind: String) -> int:
+	if a != PLAYER:
+		rivals[a].choose(x, y, week_id, Game.event_seed(game_seed, week_id, a, choice_kind), game_rules.fight_balance)
+	if b != PLAYER:
+		rivals[b].choose(y, x, week_id, Game.event_seed(game_seed, week_id, b, choice_kind), game_rules.fight_balance)
+	var result := FightRules.fight(x, y, game_rules.fight_balance)
+	FightHistory.record(x, y, result, week_id, game_rules.fight_balance)
+	return result
+
+
 func _duelist(id: int) -> Duelist:
 	return rivals[id].duelist(rules.rival_age)
+
+
+## The absolute week of a week of the year (Calendar): the hidden seasons give weeks below 1.
+static func absolute_week(year_of_week: int, week_of_year: int) -> int:
+	return (year_of_week - 1) * Calendar.WEEKS_PER_YEAR + week_of_year
 
 
 func _vitality(id: int) -> float:
@@ -373,7 +394,9 @@ static func dict_error(data: Variant) -> String:
 static func _is_rival(rival: Variant) -> bool:
 	return Game._has_whole_numbers(rival, ["id", "career", "seasons"]) and rival.get("name") is String \
 		and Genome.is_valid_text(rival.get("genome")) \
-		and Game._is_list_of(rival.get("stats"), Game._is_whole_number) and rival["stats"].size() == TrainingRules.Stat.size()
+		and Game._is_list_of(rival.get("stats"), Game._is_whole_number) and rival["stats"].size() == TrainingRules.Stat.size() \
+		and FightHistory.is_valid(rival.get("history")) \
+		and Game._has_whole_numbers(rival, ["temperament"]) and int(rival["temperament"]) in range(RivalChoice.NAMES.size())
 
 
 static func from_dict(data: Dictionary, rules_of_game: GameRules, seed_of_game: int) -> Championship:

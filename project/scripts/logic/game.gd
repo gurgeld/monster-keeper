@@ -7,8 +7,8 @@ extends RefCounted
 ## (vault/llm/Procriação.md). The other actions are Routine actions.
 const CONCEPTION := -2
 ## Only in reports of saves from before v0.4, when a match was the action of the week: a match of the
-## Campeonato or of the Torneio Imperial, and an Amistoso. Now the match comes before the action
-## (vault/llm/Treino semanal.md, Ordem da semana (v0.4)).
+## Campeonato or of the Torneio Imperial, and an Amistoso. Now the match comes after the action
+## (vault/llm/Treino semanal.md, Ordem da semana (v0.5)).
 const TOURNAMENT := -3
 const FRIENDLY := -4
 
@@ -59,8 +59,6 @@ var friendlies: Array[Dictionary] = []
 var templates: Array[Dictionary] = []
 ## The prestige of the player, 0 to rules.max_prestige (vault/llm/Prestígio.md).
 var prestige := 0
-## A new game starts with the choice of 1 of the starting eggs (vault/llm/Ovo.md, Ovo inicial).
-var starting_egg_chosen := false
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -71,6 +69,26 @@ func _init(game_rules: GameRules, new_game_seed: int) -> void:
 	championship = Championship.new(rules, game_seed)
 	imperial = Imperial.new(championship)
 	_refresh_shop()
+
+
+## A new game: the world of the Rivais and the starting dragon in the ranch (vault/llm/Ovo.md, Dragão inicial).
+static func start(game_rules: GameRules, new_game_seed: int) -> Game:
+	var game := Game.new(game_rules, new_game_seed)
+	game.create_world()
+	game.dragons.append(starting_dragon(game_rules, game.new_entity_id()))
+	return game
+
+
+## The starting dragon with this ID. Its state attributes are 0 and its routine is the one of a new dragon.
+static func starting_dragon(game_rules: GameRules, dragon_id: int) -> Dragon:
+	var dragon := Dragon.new()
+	dragon.id = dragon_id
+	dragon.name = game_rules.starting_dragon_name
+	dragon.sex = Dragon.Sex.FEMALE
+	dragon.genome = Genome.parse(game_rules.starting_dragon_genome)
+	dragon.stats = game_rules.starting_dragon_stats.duplicate()
+	dragon.age = game_rules.starting_dragon_age
+	return dragon
 
 
 ## The world of the Rivais for a new game: the hidden seasons, then the season of year 1
@@ -109,40 +127,44 @@ func advance_week() -> Dictionary:
 	var start := {}
 	for dragon in dragons:
 		start[dragon.id] = [dragon.fatigue, dragon.tension, dragon.hunger]
-	# 1. A refusal first (vault/llm/Atributos de estado.md, Motivação): the dragon rests, and its match is
-	# a defeat by W.O.
+	# The order of the week (vault/llm/Treino semanal.md, Ordem da semana (v0.5)): the action from Monday
+	# to Saturday, the match on Sunday.
+	# 1. Start of the week: a dragon with a Motivação of refusal rests (vault/llm/Atributos de estado.md,
+	# Motivação). Then each dragon's action, with the values of the start of the week: the refusal, then
+	# a marked conception, then the routine. The conception does not move the routine.
 	report["refusals"] = _refuse_actions()
-	# 2. The matches, with the values of the start of the week (vault/llm/Treino semanal.md, Ordem da
-	# semana (v0.4)). A dragon that fought has a key in motivation_changes; a W.O. has none.
+	var decided: Array[int] = []
+	for dragon in dragons:
+		decided.append(_decide_week(dragon, report["refusals"].has(dragon.id), true))
+	# 2. Monday to Saturday: the actions (the gain uses the values of the start of the week), then the meal
+	# and the natural decay give the values before the match.
+	var starts := {}
+	for dragon in dragons:
+		var state: Array[int] = [dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger]
+		starts[dragon.id] = state
+	report["actions"] = _run_actions(decided, starts)
+	_do_conceptions()
+	_prepare_for_matches(report["actions"])
+	# 3. Sunday: the matches, with the values before the match. A dragon with a Motivação of refusal now
+	# loses by W.O. A dragon that fought has a key in motivation_changes; a W.O. has none.
+	var walkovers := _sunday_walkovers()
 	var motivation_changes := {}
 	report["friendlies"] = _run_friendlies(motivation_changes)
 	var week_of_year: int = Calendar.date(week)["week_of_year"]
-	report["championship_matches"] = _play_championship_week(week_of_year, report["refusals"], motivation_changes)
-	report["imperial_matches"] = _play_imperial_week(week_of_year, report["refusals"], motivation_changes)
+	report["championship_matches"] = _play_championship_week(week_of_year, walkovers, motivation_changes)
+	report["imperial_matches"] = _play_imperial_week(week_of_year, walkovers, motivation_changes)
 	report["imperial_end"] = _end_imperial_participation()
 	report["championship_end"] = []
 	if week_of_year == rules.championship_rules.last_match_week():
 		report["championship_end"] = _end_championship_season()
-	# 3. Decide each dragon's action with the values after the match: the refusal, then a marked
-	# conception, then the routine. The conception does not move the routine.
-	var states := {}
-	var decided: Array[int] = []
-	for dragon in dragons:
-		var decision := _decide_week(dragon, report["refusals"].has(dragon.id), motivation_changes.has(dragon.id),
-			motivation_changes.get(dragon.id, 0), true)
-		states[dragon.id] = decision["state"]
-		decided.append(decision["action"])
-	# 4. Run the actions. The gain uses the values after the match.
-	report["actions"] = _run_actions(decided, states)
-	_do_conceptions()
 	# 5. Age:
 	_advance_ages(report)
 	# 6. Breeding:
 	report["ranch_eggs"] = _advance_gestations()
 	# 7. Incubation:
 	report["births"] = _advance_incubations()
-	# 8. World: the meal and the account of the week (with the natural decay, 1 time), then the death by hunger.
-	report["meal_falls"] = _feed_dragons(report["actions"], motivation_changes, states)
+	# 8. World: the payment of the meals and the effects of the matches, then the death by hunger.
+	report["meal_falls"] = _feed_dragons(report["actions"], motivation_changes, starts)
 	report["admin_fee"] = _charge_admin_fee(week_of_year)
 	report["deaths"].append_array(_starve())
 	report["limits"] = _limits_reached(start)
@@ -151,6 +173,8 @@ func advance_week() -> Dictionary:
 	week += 1
 	if Calendar.date(week)["week_of_year"] == 1:
 		championship.start_season(Calendar.date(week)["year"], imperial.rival_ids())
+		for dragon in dragons:
+			dragon.history.restart_counts()
 	if week_of_year == rules.championship_rules.entry_last_week:
 		championship.close_entries(championship_entry.get("season", -1) == championship.year)
 	report["shop_refreshed"] = week >= shop_refresh_week
@@ -166,39 +190,47 @@ func advance_week() -> Dictionary:
 	return report
 
 
-## The match and the action of this dragon in the week to play, as advance_week decides them:
-## {"match": TOURNAMENT, FRIENDLY or 0 (no match), "action"}. A dragon that refuses has no match: it
-## rests and loses its match by W.O. The routine reads the Fadiga and the Tensão after the match, and
-## the change of the Motivação of the match does not change them.
+## The match, the action and the state of this dragon in the week to play, as advance_week decides them:
+## {"match": TOURNAMENT, FRIENDLY or 0 (no match), "action", "state" (the [Fadiga, Tensão, Motivação, Fome] of
+## the start of the week), "match_state" (the values before the match: the fight uses them)}. The routine
+## reads the values of the start of the week. A dragon with a Motivação of refusal on Sunday has no match: it
+## loses its match by W.O. The match_state has the meal the routine chooses, also when the money cannot pay it.
 func week_plan(dragon_id: int) -> Dictionary:
 	var dragon := dragon_of(dragon_id)
-	var refused := rules.state_rules.refuses_action(dragon.motivation)
+	var state: Array[int] = [dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger]
+	var action := _decide_week(dragon, rules.state_rules.refuses_action(dragon.motivation), false)
+	var match_state := rules.state_rules.before_match(state, _state_action(action),
+		dragon.routine.meal_for(dragon.hunger))
+	var refused := rules.state_rules.refuses_action(match_state[StateRules.MOTIVATION])
 	var competition := 0
 	if not refused and competes_this_week(dragon_id):
 		competition = TOURNAMENT
 	elif not refused and is_friendly_week() and not friendly_of(dragon_id).is_empty():
 		competition = FRIENDLY
-	return {"match": competition, "action": _decide_week(dragon, refused, competition != 0, 0, false)["action"]}
+	return {"match": competition, "action": action, "state": state, "match_state": match_state}
 
 
-## The values after the match and the action of the week of a dragon (vault/llm/Treino semanal.md, Ordem
-## da semana (v0.4)): the refusal, then a marked conception, then the routine. The conception does not
-## move the routine; move_list moves it when the list decides. Returns {"state" ([Fadiga, Tensão,
-## Motivação, Fome] after the match), "action"}.
-func _decide_week(dragon: Dragon, refused: bool, played_match: bool, motivation_change: int, move_list: bool) -> Dictionary:
-	var state: Array[int] = [dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger]
-	if played_match:
-		state = rules.state_rules.after_match(state, motivation_change)
-	var action: int
-	if refused:
-		action = Routine.REST
-	elif not conception_of(dragon.id).is_empty():
-		action = CONCEPTION
-	elif move_list:
-		action = dragon.routine.take_action(state[StateRules.FATIGUE], state[StateRules.TENSION])
-	else:
-		action = dragon.routine.action_for(state[StateRules.FATIGUE], state[StateRules.TENSION])
-	return {"state": state, "action": action}
+## The action of the week of a dragon, with the values of the start of the week (vault/llm/Treino
+## semanal.md, Ordem da semana (v0.5)): the refusal, then a marked conception, then the routine. The
+## conception does not move the routine; move_list moves it when the list decides.
+func _decide_week(dragon: Dragon, refused: bool, move_list: bool) -> int:
+	# The Filhote always rests, and its list does not move (vault/llm/Treino semanal.md).
+	if refused or rules.is_filhote(dragon.age):
+		return Routine.REST
+	if not conception_of(dragon.id).is_empty():
+		return CONCEPTION
+	if move_list:
+		return dragon.routine.take_action(dragon.fatigue, dragon.tension)
+	return dragon.routine.action_for(dragon.fatigue, dragon.tension)
+
+
+## The effect on the state attributes of an action of the week (a Routine action or CONCEPTION).
+static func _state_action(action: int) -> StateRules.Action:
+	if action == Routine.WORK:
+		return StateRules.Action.WORK
+	if action >= 0:
+		return StateRules.Action.TRAINING
+	return StateRules.Action.NONE
 
 
 ## Plays weeks until an alert, the limit of weeks, or a ranch with no dragon and no egg in
@@ -326,32 +358,6 @@ func _has_ready_pair() -> bool:
 			if breeding_block(father.id, mother.id) == "":
 				return true
 	return false
-
-
-## The starting eggs the player can choose, or none after the choice. Each one has its own seed.
-func starting_eggs() -> Array[Egg]:
-	var offered: Array[Egg] = []
-	if starting_egg_chosen:
-		return offered
-	for i in rules.starting_egg_genomes.size():
-		offered.append(Egg.from_fixed_genome(Genome.parse(rules.starting_egg_genomes[i]),
-			event_seed(game_seed, 0, i, "starting_egg")))
-	return offered
-
-
-## Stores the starting egg at this position, with no cost. The other ones are gone.
-## Returns "" on success, or the reason for the refusal.
-func choose_starting_egg(index: int) -> String:
-	if starting_egg_chosen:
-		return "O ovo inicial já foi escolhido."
-	var offered := starting_eggs()
-	if index < 0 or index >= offered.size():
-		return "Este ovo inicial não existe."
-	var egg := offered[index]
-	egg.id = new_entity_id()
-	eggs.append(egg)
-	starting_egg_chosen = true
-	return ""
 
 
 ## Buys the egg at this position in the shop. The egg gets its ID and its genome now.
@@ -511,6 +517,19 @@ func rename(dragon_id: int, new_name: String) -> String:
 	return ""
 
 
+## The Foco (Duelist.STRIKE, BITE, FIRE or FREE) and the Guarda (STRIKE, BITE, FIRE or OPEN) of the next
+## fights of a dragon, until the player changes them. Returns "" on success, or the reason for the refusal.
+func set_fight_choice(dragon_id: int, focus: int, guard: int) -> String:
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	if not Duelist.is_valid_choice(focus, guard):
+		return "Escolha um Foco e uma Guarda da lista."
+	dragon.focus = focus
+	dragon.guard = guard
+	return ""
+
+
 ## Replaces the routine of a dragon. steps are TrainingRules.Training values, Routine.REST or Routine.WORK; each rule
 ## is {"attribute": Routine.Attribute, "comparator": Routine.Comparator, "threshold": int, "action": int}. A new list starts again at
 ## step 1; new rules alone keep the step. Returns "" on success, or the reason for the refusal.
@@ -635,6 +654,8 @@ func enter_championship(dragon_id: int) -> String:
 	var dragon := dragon_of(dragon_id)
 	if dragon == null:
 		return "Este dragão não está no rancho."
+	if rules.is_filhote(dragon.age):
+		return _filhote_refusal(dragon)
 	if championship_entry.get("dragon", -1) == 0:
 		# 1 competition per week (vault/llm/Amistoso.md).
 		if not friendly_of(dragon_id).is_empty() and not _player_pair(next_friendly_week()).is_empty():
@@ -705,8 +726,8 @@ func competes_this_week(dragon_id: int, at_week := week) -> bool:
 	return dragon != null and dragon.id == dragon_id and not imperial_match(at_week).is_empty()
 
 
-## The matches of the Campeonato in this week. The entered dragon fights with the state attributes of
-## the start of the week; a refusal, or no dragon, is a defeat by W.O. A fight changes the Motivação
+## The matches of the Campeonato in this week. The entered dragon fights with the state attributes before
+## the match; a W.O. (in refusals), or no dragon, is a defeat by W.O. A fight changes the Motivação
 ## (in motivation_changes, by dragon ID) and the history of encounters. Returns the match of the player:
 ## [{"week" (of the year), "dragon" (0 = none), "opponent" (Rival ID), "result" (seen from the player),
 ## "walkover"}], or [].
@@ -797,6 +818,11 @@ func imperial_match(at_week := week) -> Dictionary:
 	return {}
 
 
+## The refusal of a Filhote in a competition (vault/llm/Vida do dragão.md, Fases de idade).
+func _filhote_refusal(dragon: Dragon) -> String:
+	return "%s é filhote (semana %d de vida): o filhote não luta." % [dragon.name, dragon.age]
+
+
 ## For example "3º lugar" or "eliminado nas quartas".
 static func imperial_place_text(place: int) -> String:
 	return "eliminado nas quartas" if place == Imperial.QUARTERS_PLACE else "%dº lugar" % (place + 1)
@@ -810,6 +836,8 @@ func choose_imperial_substitute(dragon_id: int) -> String:
 	var dragon := dragon_of(dragon_id)
 	if dragon == null:
 		return "Este dragão não está no rancho."
+	if rules.is_filhote(dragon.age):
+		return _filhote_refusal(dragon)
 	# 1 competition per week (vault/llm/Amistoso.md).
 	if not imperial_match(next_friendly_week()).is_empty() and not friendly_of(dragon_id).is_empty():
 		return "%s está marcado para o próximo Amistoso, numa semana com partida." % dragon.name
@@ -818,7 +846,7 @@ func choose_imperial_substitute(dragon_id: int) -> String:
 
 
 ## The matches of the Imperial in this week. As in the Campeonato, the dragon of the player fights with
-## the state attributes of the start of the week; a refusal, or no dragon, is a defeat by W.O. Returns
+## the state attributes before the match; a W.O. (in refusals), or no dragon, is a defeat by W.O. Returns
 ## the matches of the player, the one place with the result of each match of the player:
 ## [{"week" (of the year), "match" (0 to 7), "dragon" (0 = none), "opponent" (Rival ID), "result" (FightRules,
 ## seen from the player), "won" (a draw goes to the Vitalidade, then the seed), "walkover"}], or [].
@@ -993,9 +1021,12 @@ func enter_friendly(dragon_id: int, bet: int) -> String:
 	if dragon == null:
 		return "Este dragão não está no rancho."
 	# 1 competition per dragon per week (vault/llm/Amistoso.md). The match is not the action of the
-	# week, so a conception can come with it (vault/llm/Treino semanal.md, Ordem da semana (v0.4)).
+	# week, so a conception can come with it (vault/llm/Treino semanal.md, Ordem da semana (v0.5)).
 	if next_friendly_week() == 0:
 		return "Não há semana de Amistoso no calendário."
+	var friendly_age := dragon.age + next_friendly_week() - week
+	if rules.is_filhote(friendly_age):
+		return "%s ainda é filhote na semana do Amistoso (semana %d de vida): o filhote não luta." % [dragon.name, friendly_age]
 	if not friendly_of(dragon_id).is_empty():
 		return "Este dragão já está marcado para o próximo Amistoso."
 	if competes_this_week(dragon_id, next_friendly_week()):
@@ -1044,10 +1075,10 @@ func friendly_of(dragon_id: int) -> Dictionary:
 	return {}
 
 
-## Plays the Amistosos of the week. The dragon fights with the Fadiga and the Tensão of the start of
-## the week; the Rival has no state attributes. A win pays double the bet, a draw gives it back. The
-## change of the Motivação goes in the account of the week (in motivation_changes, by dragon ID). A dragon that refuses loses by W.O.: no
-## fight, and the bet is lost. Returns one result per Amistoso:
+## Plays the Amistosos of the week. The dragon fights with the Fadiga and the Tensão before the match;
+## the Rival has no state attributes. A win pays double the bet, a draw gives it back. The
+## change of the Motivação goes in the account of the week (in motivation_changes, by dragon ID). A dragon with a Motivação of refusal on
+## Sunday loses by W.O.: no fight, and the bet is lost. Returns one result per Amistoso:
 ## {"dragon", "rival", "bet", "result" (FightRules, seen from the dragon), "payout", "walkover"}.
 func _run_friendlies(motivation_changes: Dictionary) -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
@@ -1063,8 +1094,10 @@ func _run_friendlies(motivation_changes: Dictionary) -> Array[Dictionary]:
 		var player := dragon.duelist()
 		player.stats = rules.state_rules.fight_stats(player.stats, dragon.fatigue, dragon.tension)
 		var rival: Rival = championship.rivals[friendly["rival"]]
-		var result := FightRules.fight(player, rival.duelist(rules.championship_rules.rival_age),
-			rules.fight_balance.draw_band)
+		var opponent := rival.duelist(rules.championship_rules.rival_age)
+		rival.choose(opponent, player, week, event_seed(game_seed, week, rival.id, "friendly_choice"), rules.fight_balance)
+		var result := FightRules.fight(player, opponent, rules.fight_balance)
+		FightHistory.record(player, opponent, result, week, rules.fight_balance)
 		motivation_changes[dragon.id] = motivation_changes.get(dragon.id, 0) \
 			+ rules.state_rules.match_motivation(result, dragon.encounter_with(rival.id))
 		dragon.record_encounter(rival.id, result)
@@ -1085,7 +1118,7 @@ static func _mean(values: Array[float]) -> float:
 
 
 ## Runs the decided action of each dragon (in the order of dragons). The gain uses states: the
-## [Fadiga, Tensão, Motivação, Fome] after the match, by dragon ID. Returns one entry per dragon:
+## [Fadiga, Tensão, Motivação, Fome] of the start of the week, by dragon ID. Returns one entry per dragon:
 ## {"dragon", "action", "gains"}; a rest has 6 zero gains. A work has 6 zero gains and "money", the money it gave.
 func _run_actions(decided: Array[int], states: Dictionary) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
@@ -1109,7 +1142,7 @@ func _training_gains(dragon: Dragon, training: int, state: Array[int]) -> Array[
 		bonus.append(dragon.bonus(stat))
 	var factor := rules.training_rules.general_factor(state[StateRules.FATIGUE], state[StateRules.TENSION],
 		state[StateRules.MOTIVATION], state[StateRules.HUNGER])
-	return rules.training_rules.gains(training, dragon.stats, bonus, factor)
+	return rules.training_rules.gains(training, dragon.stats, bonus, factor, FightRules.age_factor(dragon.age))
 
 
 ## The Fadiga and Tensão that got to the alert value in this week. start has the [Fadiga, Tensão, Fome]
@@ -1136,9 +1169,8 @@ func _hunger_limits_reached(start: Dictionary) -> Array[Dictionary]:
 	return limits
 
 
-## A dragon with a Motivação of refusal rests by force: its conception mark of this week ends, and
-## its match or Amistoso of this week is a defeat by W.O., with no fight and no bet back
-## (vault/llm/Atributos de estado.md, Motivação). Returns the IDs of the dragons that refuse.
+## At the start of the week, a dragon with a Motivação of refusal rests by force: its conception mark
+## of this week ends (vault/llm/Atributos de estado.md, Motivação). Returns the IDs of the dragons that refuse.
 func _refuse_actions() -> Array[int]:
 	var refusals: Array[int] = []
 	for dragon in dragons:
@@ -1146,42 +1178,59 @@ func _refuse_actions() -> Array[int]:
 			continue
 		refusals.append(dragon.id)
 		conceptions.erase(conception_of(dragon.id))
-		if is_friendly_week() and not friendly_of(dragon.id).is_empty():
-			friendly_of(dragon.id)["walkover"] = true
 	return refusals
 
 
-## Each dragon that had an action this week pays its meal, in the order of the actions, and then
-## its state attributes follow the account of the week (vault/llm/Atributos de estado.md).
-## The routine chooses the meal with the Fome after the match (states, by dragon ID, as in _run_actions).
+## Monday to Saturday: each dragon that had an action this week gets the values before the match, with
+## the meal its routine chooses with the Fome of the start of the week (vault/llm/Atributos de estado.md,
+## A conta da semana). The payment of the meal comes at the end of the week (see _feed_dragons).
+func _prepare_for_matches(actions: Array) -> void:
+	for entry: Dictionary in actions:
+		var dragon := dragon_of(entry["dragon"])
+		var state := rules.state_rules.before_match([dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger],
+			_state_action(entry["action"]), dragon.routine.meal_for(dragon.hunger))
+		dragon.set_state(state)
+
+
+## On Sunday, a dragon with a Motivação of refusal loses its match or Amistoso of this week by W.O., with
+## no fight and no bet back. Returns the IDs of these dragons.
+func _sunday_walkovers() -> Array[int]:
+	var walkovers: Array[int] = []
+	for dragon in dragons:
+		if not rules.state_rules.refuses_action(dragon.motivation):
+			continue
+		walkovers.append(dragon.id)
+		if is_friendly_week() and not friendly_of(dragon.id).is_empty():
+			friendly_of(dragon.id)["walkover"] = true
+	return walkovers
+
+
+## Each dragon that had an action this week pays its meal, in the order of the actions, and then the
+## effects of its matches enter its state attributes (vault/llm/Atributos de estado.md). The routine
+## chose the meal with the Fome of the start of the week (starts, by dragon ID, as in _run_actions).
 ## A dragon whose meal the money cannot pay has no meal in this week: it pays nothing, and its Fome
-## has no meal (decision of Daniel, v0.4); the money never goes below 0. motivation_changes has the change of the matches of the week by dragon
-## ID; a dragon with a key fought a match, and its account has the effect of the match. Returns the IDs of the dragons whose meal was not paid.
-func _feed_dragons(actions: Array, motivation_changes: Dictionary, states: Dictionary) -> Array[int]:
+## has no meal (decision of Daniel, v0.4); the money never goes below 0. motivation_changes has the change
+## of the matches of the week by dragon ID; a dragon with a key fought a match. Returns the IDs of the
+## dragons whose meal was not paid.
+func _feed_dragons(actions: Array, motivation_changes: Dictionary, starts: Dictionary) -> Array[int]:
 	var state_rules := rules.state_rules
 	var falls: Array[int] = []
 	for entry: Dictionary in actions:
 		var dragon := dragon_of(entry["dragon"])
 		if dragon == null:
 			continue
-		var meal := dragon.routine.meal_for(states[dragon.id][StateRules.HUNGER])
+		var start: Array = starts[dragon.id]
+		var meal := dragon.routine.meal_for(start[StateRules.HUNGER])
 		var cost := state_rules.meal_costs[meal]
 		if money < cost:
 			falls.append(dragon.id)
-			meal = StateRules.NO_MEAL
+			dragon.hunger = state_rules.before_match(start, _state_action(entry["action"]), StateRules.NO_MEAL)[StateRules.HUNGER]
 			cost = 0
 		money -= cost
-		var action := StateRules.Action.NONE
-		if entry["action"] == Routine.WORK:
-			action = StateRules.Action.WORK
-		elif entry["action"] >= 0:
-			action = StateRules.Action.TRAINING
-		var state := state_rules.week_state([dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger],
-			action, meal, motivation_changes.get(dragon.id, 0), motivation_changes.has(dragon.id))
-		dragon.fatigue = state[StateRules.FATIGUE]
-		dragon.tension = state[StateRules.TENSION]
-		dragon.motivation = state[StateRules.MOTIVATION]
-		dragon.hunger = state[StateRules.HUNGER]
+		if motivation_changes.has(dragon.id):
+			var state := state_rules.after_match([dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger],
+				motivation_changes[dragon.id])
+			dragon.set_state(state)
 	return falls
 
 
@@ -1360,7 +1409,6 @@ func to_dict() -> Dictionary:
 		"imperial_entry": imperial_entry.duplicate(),
 		"templates": templates.duplicate(true),
 		"prestige": prestige,
-		"starting_egg_chosen": starting_egg_chosen,
 	}
 
 
@@ -1408,9 +1456,6 @@ static func dict_error(data: Dictionary) -> String:
 	# A game dict with no "prestige" (as the old saves of the migration tests) has prestige 0.
 	if not _is_whole_number(data.get("prestige", 0)):
 		return "O prestígio não é um número inteiro."
-	# A game dict with no "starting_egg_chosen" (as the old saves of the migration tests) has the choice made.
-	if not data.get("starting_egg_chosen", true) is bool:
-		return "O campo \"starting_egg_chosen\" não é verdadeiro ou falso."
 	# A game dict with no "championship" (as the old saves of the migration tests) reads as an empty one.
 	if data.has("championship"):
 		var error := Championship.dict_error(data["championship"])
@@ -1457,6 +1502,10 @@ static func _is_dragon(dragon: Variant) -> bool:
 	if not (_is_whole_number(dragon.get("gestation_week", 0)) and _is_whole_number(dragon.get("recovery_weeks", 0))):
 		return false
 	if dragon.get("pregnancy") != null and not _is_egg(dragon["pregnancy"]):
+		return false
+	if not (_has_whole_numbers(dragon, ["focus", "guard"]) and Duelist.is_valid_choice(int(dragon["focus"]), int(dragon["guard"]))):
+		return false
+	if not FightHistory.is_valid(dragon.get("history")):
 		return false
 	var routine: Variant = dragon.get("routine")
 	return routine is Dictionary and _is_routine_lists(routine) and _is_whole_number(routine.get("next_step"))
@@ -1576,7 +1625,6 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 		game.templates.append({"name": template["name"], "steps": routine.steps, "rules": routine.rules,
 			"meal_rules": routine.meal_rules, "default_meal": routine.default_meal})
 	game.prestige = int(data.get("prestige", 0))
-	game.starting_egg_chosen = data.get("starting_egg_chosen", true)
 	if data.has("championship"):
 		game.championship = Championship.from_dict(data["championship"], game_rules, game.game_seed)
 	game.imperial = Imperial.new(game.championship)

@@ -236,7 +236,7 @@ _Evitar_: slot.
 **Fase (de idade)**: um dos 5 períodos da vida do dragão: filhote, jovem, jovem adulto, adulto e idoso. Ver a definição acima e [[Vida do dragão]].
 _Evitar_: estágio, era.
 
-**Regra de refeição**: condição da rotina, na forma "se a Fome for (`<=`, `<`, `=`, `>=` ou `>`) N, Refeição Y". No máximo 3. Lê a Fome depois da partida da semana. Ver [[Atributos de estado]].
+**Regra de refeição**: condição da rotina, na forma "se a Fome for (`<=`, `<`, `=`, `>=` ou `>`) N, Refeição Y". No máximo 3. Lê a Fome do início da semana (v0.5). Ver [[Atributos de estado]].
 
 **Memorial**: tela com o registro dos monstros que morreram. Não tem efeito no jogo. Ver [[Treino semanal]].
 

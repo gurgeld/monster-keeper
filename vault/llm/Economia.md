@@ -108,7 +108,7 @@ As regras que limitam a venda ficam em [[Progressão]], seção "Venda".
 
 ## Riscos a testar
 
-- **Renda apertada (changes-v3):** só 1 dragão do jogador joga o Campeonato por ano. Na [[Simulação do Campeonato]], um dragão da 1ª geração rende cerca de 4300 em prêmios em 4 temporadas, e a refeição normal custa cerca de 260 por dragão por ano. O protótipo deve medir se o jogador consegue pagar refeições, vagas e ovos.
+- **Renda apertada (changes-v3):** só 1 dragão do jogador joga o Campeonato por ano. Na [[Simulação do Campeonato]], um dragão da 1ª geração rende cerca de 4700 em prêmios (v0.5; antes, 4300) em 4 temporadas, e a refeição normal custa cerca de 260 por dragão por ano. O protótipo deve medir se o jogador consegue pagar refeições, vagas e ovos.
 - **Amistoso sem risco (changes-v3):** ver [[Amistoso]], "Risco a testar".
 - **Os riscos abaixo vêm do modelo antigo dos torneios.** Os números deles não valem mais.
 

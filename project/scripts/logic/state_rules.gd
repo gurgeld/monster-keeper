@@ -5,9 +5,9 @@ extends Resource
 
 ## The effect of the action of the week. A rest and a conception have no effect of their own.
 enum Action { NONE, TRAINING, MATCH, WORK }
-## Indexes of the 4 values of week_state.
+## Indexes of the 4 values of a state: [Fadiga, Tensão, Motivação, Fome].
 enum { FATIGUE, TENSION, MOTIVATION, HUNGER }
-## The meal of week_state of a dragon with no meal in the week: no change of the Fome.
+## The meal of before_match of a dragon with no meal in the week: no change of the Fome.
 const NO_MEAL := -1
 
 @export_group("Actions")
@@ -54,12 +54,11 @@ const NO_MEAL := -1
 @export var upset_motivation: int = -6
 
 
-## The account of the week: value + effect of the match (when played_match) + effect of the action +
-## effect of the meal (only the Fome) + natural decay. The values go in the range only at the end.
-## state = [Fadiga, Tensão, Motivação, Fome]; motivation_change is the change of the results of the
-## matches of the week.
-func week_state(state: Array, action: Action, meal: int, motivation_change := 0, played_match := false) -> Array[int]:
-	var value := _with_match(state, motivation_change, played_match)
+## The values before the match of the week (vault/llm/Atributos de estado.md, A conta da semana):
+## value + effect of the action + effect of the meal (only the Fome) + natural decay, in the range only at
+## the end. The fight uses them. state = [Fadiga, Tensão, Motivação, Fome] of the start of the week.
+func before_match(state: Array, action: Action, meal: int) -> Array[int]:
+	var value: Array[int] = [state[FATIGUE], state[TENSION], state[MOTIVATION], state[HUNGER]]
 	value[MOTIVATION] -= clampi(value[MOTIVATION], -motivation_decay, motivation_decay)
 	value[FATIGUE] += action_fatigue[action] - fatigue_decay
 	value[TENSION] += action_tension[action] - tension_decay
@@ -67,18 +66,12 @@ func week_state(state: Array, action: Action, meal: int, motivation_change := 0,
 	return _in_range(value)
 
 
-## The values after the match of the week, in the range: the routine decides the action with them, and
-## the gain of the training uses them (vault/llm/Treino semanal.md, Ordem da semana (v0.4)).
-## state = [Fadiga, Tensão, Motivação, Fome].
+## The new values after a match: the values before the match + the effect of the match + the change of
+## the Motivação of its result, in the range. state = [Fadiga, Tensão, Motivação, Fome] before the match.
 func after_match(state: Array, motivation_change: int) -> Array[int]:
-	return _in_range(_with_match(state, motivation_change, true))
-
-
-## The values + the change of the Motivação + the effect of the match (when played_match), not in the range.
-func _with_match(state: Array, motivation_change: int, played_match: bool) -> Array[int]:
-	var effect := Action.MATCH if played_match else Action.NONE
-	return [state[FATIGUE] + action_fatigue[effect], state[TENSION] + action_tension[effect],
-		state[MOTIVATION] + motivation_change, state[HUNGER] + action_hunger[effect]]
+	var effect := Action.MATCH
+	return _in_range([state[FATIGUE] + action_fatigue[effect], state[TENSION] + action_tension[effect],
+		state[MOTIVATION] + motivation_change, state[HUNGER] + action_hunger[effect]])
 
 
 static func _in_range(value: Array[int]) -> Array[int]:
@@ -90,8 +83,8 @@ static func _in_range(value: Array[int]) -> Array[int]:
 	]
 
 
-## The stats of the dragon of the player for a fight, with the Fadiga and the Tensão of the start of
-## the week: Precisão and Velocidade lose up to fatigue_max_loss, Inteligência up to tension_max_loss.
+## The stats of the dragon of the player for a fight, with the Fadiga and the Tensão before the match
+## (v0.5): Precisão and Velocidade lose up to fatigue_max_loss, Inteligência up to tension_max_loss.
 func fight_stats(stats: Array[int], fatigue: int, tension: int) -> Array[int]:
 	var result := stats.duplicate()
 	var fatigue_loss := fatigue_max_loss * maxi(0, fatigue - fight_threshold) / (100.0 - fight_threshold)

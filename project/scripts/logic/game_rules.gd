@@ -5,8 +5,12 @@ extends Resource
 
 @export var starting_money: int = 1000
 @export var starting_slots: int = 3
-## The fixed genomes of the 3 starting eggs, always females with no parents (vault/llm/Ovo.md, Ovo inicial).
-@export var starting_egg_genomes: Array[String] = []
+## The dragon of a new game, always the same female with no parents (vault/llm/Ovo.md, Dragão inicial).
+@export var starting_dragon_name: String = ""
+@export var starting_dragon_genome: String = ""
+## The 6 trainable stats, in the order of TrainingRules.Stat.
+@export var starting_dragon_stats: Array[int] = []
+@export var starting_dragon_age: int = 0
 ## The price of each slot after the starting ones, in order. The last one is the maximum
 ## (vault/llm/Economia.md, Vagas).
 @export var slot_prices: Array[int] = []
@@ -68,9 +72,9 @@ extends Resource
 @export_group("Age")
 ## The dragon dies in this week of life, after its action (vault/llm/Vida do dragão.md).
 @export var life_weeks: int = 300
-## Last week of life of each phase but the last: Filhote, Auge (vault/llm/Vida do dragão.md).
-@export var phase_last_weeks: Array[int] = [50, 100]
-@export var phase_names: Array[String] = ["Filhote", "Auge", "Velhice"]
+## Last week of life of each phase but the last: Filhote, Jovem, Jovem adulto, Adulto (vault/llm/Vida do dragão.md).
+@export var phase_last_weeks: Array[int] = [14, 50, 100, 200]
+@export var phase_names: Array[String] = ["Filhote", "Jovem", "Jovem adulto", "Adulto", "Idoso"]
 ## The alert "faltam N semanas de vida" comes once, when this many weeks of life are left.
 @export var last_weeks_alert: int = 8
 
@@ -152,9 +156,14 @@ func new_meal_rule() -> Dictionary:
 	return {"comparator": Routine.Comparator.GE, "threshold": new_meal_rule_hunger, "meal": new_meal_rule_meal}
 
 
-## Phase index for a week of life: 0 Filhote, 1 Auge, 2 Velhice.
+## Phase index for a week of life: 0 Filhote, 1 Jovem, 2 Jovem adulto, 3 Adulto, 4 Idoso.
 func phase_of(age: int) -> int:
 	for phase in phase_last_weeks.size():
 		if age <= phase_last_weeks[phase]:
 			return phase
 	return phase_last_weeks.size()
+
+
+## The Filhote does not train, work or fight (vault/llm/Vida do dragão.md, Fases de idade).
+func is_filhote(age: int) -> bool:
+	return phase_of(age) == 0

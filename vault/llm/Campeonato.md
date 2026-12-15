@@ -96,7 +96,7 @@ Valores iniciais. O 1º lugar recebe também um ovo, com pais fictícios da rari
 
 As 3 raridades são as dos antigos ovos de prêmio do Regional, do Nacional e do Mundial.
 
-**Por quê estes prêmios:** só 1 dragão do jogador joga por ano, e o Campeonato é a fonte principal de renda. A refeição normal custa cerca de 260 por dragão por ano (ver [[Economia]]). Na [[Simulação do Campeonato]], um dragão da 1ª geração rende cerca de 4300 em prêmios nas 4 temporadas em que joga (C, C, B, A), menos 650 de taxas. A refeição de 3 dragões custa cerca de 780 por ano. A renda fica apertada, e isso é um risco a testar.
+**Por quê estes prêmios:** só 1 dragão do jogador joga por ano, e o Campeonato é a fonte principal de renda. A refeição normal custa cerca de 260 por dragão por ano (ver [[Economia]]). Na [[Simulação do Campeonato]], um dragão da 1ª geração rende cerca de 4700 em prêmios (v0.5; antes, 4300) nas 4 temporadas em que joga (C, C, B, A), menos 650 de taxas. A refeição de 3 dragões custa cerca de 780 por ano. A renda fica apertada, e isso é um risco a testar.
 
 ## Decisões da implementação (ticket #84)
 

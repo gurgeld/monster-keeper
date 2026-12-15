@@ -44,6 +44,8 @@ Decidido na revisão das mudanças da v0.5 (`vault/human/changes-v0-5.md`). Os v
 - O jogador pode mudar o Foco e a Guarda até o clique que passa a semana da luta.
 - Se o jogador não muda nada, o jogo repete as escolhas da última luta do dragão. Na 1ª luta do dragão, o Foco é **Livre** e a Guarda é **Aberta**.
 - Os Rivais escolhem pelo temperamento (ver [[Rivais]], "Temperamento").
+  *Mudança (ticket #113):* a regra provisória do ticket #111 (os Rivais lutam com Livre e Aberta) saiu. O temperamento entrou.
+- A escolha fica no dragão e no save. Um save de antes da v0.5 recebe Livre e Aberta.
 - Por enquanto, sem scout: o jogador vê todas as informações dos Rivais, também o temperamento. **Risco aceito:** o jogador pode calcular a escolha de um Rival Teimoso, Estudioso ou Esperto. A tela não mostra uma previsão.
 
 ### Foco
@@ -67,6 +69,14 @@ Decidido na revisão das mudanças da v0.5 (`vault/human/changes-v0-5.md`). Os v
 - **Ficha do dragão do jogador:** a mesma informação, para o jogador ver o que os Rivais veem dele.
 - **Tela de inscrição e preparação da luta:** o histórico do dragão do jogador e o do Rival da semana, lado a lado.
 
+*Implementação (ticket #112):*
+
+- Cada luta do histórico guarda: o nome do oponente, o Foco, a Guarda, o resultado e os **ataques com a chance maior**. Com Foco, é o ataque do Foco. Com Livre, são os ataques com o maior stat (depois das perdas pela Fadiga e pela Tensão); com empate no maior stat, são 2 ou 3 ataques. O temperamento (ver [[Rivais]]) lê este valor para "Livre conta como o ataque que recebeu a chance maior".
+- As contagens têm 4 valores para o Foco (Golpe, Mordida, Fogo, Livre) e 4 para a Guarda (Golpe, Mordida, Fogo, Aberta).
+- Uma luta por W.O. não entra no histórico dos 2 lados, porque não houve luta.
+- As contagens recomeçam no início da semana 1, também nas temporadas escondidas do mundo inicial. As últimas 5 lutas continuam.
+- O save guarda o histórico (versão 10). Um save mais antigo recebe o histórico vazio.
+
 **Por quê guardar só isto:** as telas mostram 5 lutas, e os temperamentos leem 3. Com cerca de 96 Rivais e 20 temporadas escondidas, guardar tudo deixaria o save grande.
 
 ### Simulação antes da implementação
@@ -79,6 +89,35 @@ Antes da implementação, um protótipo fora do jogo simula muitas lutas, com a 
 - Com **20% a mais** em todos os stats, o dragão vence pelo menos **85%** das lutas, com qualquer escolha.
 
 Se um critério falha, o protótipo ajusta 0,8 e 1,1.
+
+#### Resultado (ticket #110)
+
+Protótipo: `etc/sim/v05_focus_guard.gd`. Ele usa o Rival novo e o treino do jogo (fórmula da v0.5) e o cálculo da luta do jogo. Só o Foco e a Guarda estão no script.
+
+Como o protótipo mede (suposições minhas, para o Daniel confirmar):
+
+- 3000 pares. O dragão e o Rival vêm do mesmo sorteio: um Rival novo (20 a 45 semanas), e depois de 0 a 100 semanas a mais, iguais para os 2. Fator de idade 1, sem Fadiga e sem Tensão. Stat médio: 301 (10% mais fracos) a 647 (10% mais fortes).
+- Uma **luta** é 1 par e 1 escolha do Rival. O Rival escolhe ao acaso entre as 16 combinações.
+- **Pontos** = % de vitórias + metade dos empates.
+- C1: uma combinação é "a melhor" quando dá o melhor resultado (vitória, empate ou derrota) contra a escolha do Rival. Com empate no melhor resultado, todas as combinações empatadas contam.
+- C4: o dragão tem os 6 stats × 1,2. Conta só vitória. Vale o mínimo entre as 16 escolhas do dragão.
+
+Medido com 0,8 e 1,1:
+
+| Critério | Alvo | Medido | Passa |
+|---|---|---|---|
+| C1: cada combinação é a melhor | ≥ 5% | mínimo 66,0% (Fogo + Aberta) | sim |
+| C2: escolha aleatória − Livre e Aberta | ±2 | −3,0 (50,3 contra 53,3) | **não** |
+| C3: melhor resposta − Livre e Aberta | +10 a +25 | +19,5 (72,8) | sim |
+| C4: +20% em todos os stats vence | ≥ 85% | mínimo 89,6% (Fogo + Fogo) | sim |
+
+- A escolha muda o resultado em 51% das lutas. Nas outras, as 16 escolhas dão o mesmo resultado. Por isso o C1 fica alto. Só nas lutas em que a escolha muda o resultado, o mínimo é 33,9%.
+- **Por quê o C2 falha:** o Foco. Só a Guarda ao acaso (com Livre) dá +0,2. Só o Foco ao acaso (com Aberta) dá −3,3. O Livre dá a chance maior ao maior stat. Um Foco ao acaso escolhe um ataque mais fraco em cerca de 2 de 3 lutas.
+- **Os multiplicadores não corrigem o C2.** A busca testou a Guarda de 0,50 a 0,98 (os outros 2 com a soma 3,0). O C2 fica de −1,8 a −3,5. Com a Guarda abaixo de 0,60, o C2 passa, mas o C3 passa de +25 e o C4 fica abaixo de 85%.
+- **Nenhum par passa os 4 critérios.** O par mais perto é **0,74 e 1,13**: C1 61,9%, C2 −2,6, C3 +24,4, C4 88,6%.
+- Observação: com a soma 3,0, a Guarda Aberta nunca dá **menos** dano esperado que a melhor Guarda. Se "a melhor" fosse a de maior margem (e não o melhor resultado), a Aberta nunca seria a melhor, e o Livre só empataria com o Foco no maior stat. O C1 só faz sentido com o resultado da luta.
+
+**Valores finais:** **0,8 e 1,1**. *Decisão do Daniel (2026-12-15):* aceitar o C2 em −3. Os outros 3 critérios passam com folga, e nenhum par de multiplicadores corrige o C2, porque o Foco causa a falha. Os critérios não mudaram.
 
 ## Vencedor e empate
 
@@ -169,7 +208,8 @@ Decidido no ticket "Torneio: formato, oponentes, calendário e empate" do mapa d
 
 ### Idade
 
-- **Não há idade mínima** para lutar. *Decisão do Daniel:* a curva de Vitalidade já castiga quem inscreve um filhote.
+- **Idade mínima (v0.5):** um filhote (semanas 0 a 14) não luta (ver acima).
+  *Mudança (v0.5):* antes, não havia idade mínima, porque a curva de Vitalidade já castigava quem inscrevia um filhote.
 - A luta usa a idade do início da semana, porque a idade muda depois das ações.
 
 ### Inscrição

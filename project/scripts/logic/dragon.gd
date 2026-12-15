@@ -39,6 +39,12 @@ var wins := 0
 ## The places of the dragon in the competitions: {"competition" ("championship"), "year", "division",
 ## "place" (0 = 1st)} each. The memorial shows them.
 var placements: Array[Dictionary] = []
+## The Foco and the Guarda of the next fight (Duelist.STRIKE, BITE, FIRE, or FREE and OPEN). The player
+## changes them; with no change, the dragon repeats the choice of its last fight (vault/llm/Batalha.md).
+var focus := Duelist.FREE
+var guard := Duelist.OPEN
+## The last fights and the counts of the season (vault/llm/Batalha.md, Histórico das escolhas).
+var history := FightHistory.new()
 ## Only a mother: the week of the gestation (1 to 9), or 0 with no gestation (vault/llm/Procriação.md).
 var gestation_week := 0
 ## Only a mother: the egg of the gestation, fixed at the conception. null with no gestation.
@@ -61,12 +67,25 @@ func power() -> float:
 	return genome.power()
 
 
+## Fadiga, Tensão, Motivação and Fome from a state array of StateRules (StateRules.FATIGUE...).
+func set_state(state: Array) -> void:
+	fatigue = state[StateRules.FATIGUE]
+	tension = state[StateRules.TENSION]
+	motivation = state[StateRules.MOTIVATION]
+	hunger = state[StateRules.HUNGER]
+
+
 ## The values a fight uses: stats, resistances and age (vault/llm/Batalha.md).
 func duelist() -> Duelist:
 	var resistances: Array[float] = []
 	for index in Genome.RESISTANCE_COUNT:
 		resistances.append(resistance(index))
-	return Duelist.new(stats.duplicate(), resistances, age)
+	var duelist := Duelist.new(stats.duplicate(), resistances, age)
+	duelist.focus = focus
+	duelist.guard = guard
+	duelist.name = name
+	duelist.history = history
+	return duelist
 
 
 ## Mean of the 6 trainable stats × age factor (vault/llm/Batalha.md, Vitalidade).
@@ -106,6 +125,9 @@ func to_dict() -> Dictionary:
 		"gestation_week": gestation_week,
 		"pregnancy": pregnancy.to_dict() if pregnancy != null else null,
 		"recovery_weeks": recovery_weeks,
+		"focus": focus,
+		"guard": guard,
+		"history": history.to_dict(),
 	}
 
 
@@ -131,6 +153,9 @@ static func from_dict(data: Dictionary) -> Dragon:
 	if data.get("pregnancy") != null:
 		dragon.pregnancy = Egg.from_dict(data["pregnancy"])
 	dragon.recovery_weeks = int(data.get("recovery_weeks", 0))
+	dragon.focus = int(data["focus"])
+	dragon.guard = int(data["guard"])
+	dragon.history = FightHistory.from_dict(data["history"])
 	return dragon
 
 

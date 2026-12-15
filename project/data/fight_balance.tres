@@ -5,3 +5,7 @@
 [resource]
 script = ExtResource("1")
 draw_band = 0.05
+guarded_resistance = 0.8
+other_resistance = 1.1
+history_size = 5
+rival_last_fights = 3

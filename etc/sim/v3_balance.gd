@@ -4,7 +4,6 @@
 extends SceneTree
 
 # ---- Parameters under test ----
-const BASE_GAIN := 200.0
 var ENTRY_WEEKS_MIN := 20          # training weeks of a new Rival when it enters Division C
 var ENTRY_WEEKS_MAX := 60
 var SEASON_WEEKS := 20             # training weeks a Rival gains at the start of each season
@@ -14,6 +13,8 @@ const BURN_IN := 20
 const SAMPLED_SEASONS := 40
 const PLAYERS := 200
 const FATIGUE_REST_AT := 50          # player policy: rest when Fadiga >= this
+const FILHOTE_WEEKS := 15            # ages 0-14: the dragon always rests
+const BALANCE := preload("res://data/fight_balance.tres")  # Livre and Aberta
 
 var rules: GameRules
 var tr: TrainingRules
@@ -28,7 +29,6 @@ const OPP := [0, 1, 2, 4, 5, 6]      # fixed routine of a Rival (no Geral)
 func _init() -> void:
 	rules = load("res://data/rules.tres")
 	tr = rules.training_rules
-	tr.base_gain = BASE_GAIN
 	rng.seed = 12345
 	var args := OS.get_cmdline_user_args()
 	if args.size() == 3:
@@ -37,8 +37,8 @@ func _init() -> void:
 	rival_rarity = rules.shop_rarity
 	var world := _steady_world()
 	_print_world(world)
-	var tiers := {"loja": rules.shop_rarity, "ovo_premio_C": load("res://data/rarities/tournament_egg_regional.tres"),
-		"ovo_premio_A": load("res://data/rarities/tournament_egg_mundial.tres")}
+	var tiers := {"loja": rules.shop_rarity, "ovo_premio_C": load("res://data/rarities/championship_egg_c.tres"),
+		"ovo_premio_A": load("res://data/rarities/championship_egg_a.tres")}
 	for tier: String in tiers:
 		_measure_player(tier, tiers[tier], world)
 	quit()
@@ -67,7 +67,7 @@ func _bonus(genome: Genome) -> Array[float]:
 func _train_rival(rival: Dictionary, weeks: int) -> void:
 	var b := _bonus(rival.genome)
 	for i in weeks:
-		var g := tr.gains(OPP[i % 6], rival.stats, b, 1.0)
+		var g := tr.gains(OPP[i % 6], rival.stats, b, 1.0, 1.0)
 		for s in 6:
 			rival.stats[s] += g[s]
 
@@ -90,7 +90,7 @@ func _season_points(duelists: Array) -> Array[float]:
 	pts.fill(0.0)
 	for i in duelists.size():
 		for j in range(i + 1, duelists.size()):
-			var r := FightRules.fight(duelists[i], duelists[j], 0.05)
+			var r := FightRules.fight(duelists[i], duelists[j], BALANCE)
 			if r == 1: pts[i] += 6
 			elif r == -1: pts[j] += 6
 			else:
@@ -194,11 +194,11 @@ func _player_life(genome: Genome) -> Dictionary:
 			dF = 30; dT = 12; dH = 7
 		else:
 			var next_is_match := year >= 2 and wy >= 12 and wy <= 38 and wy % 2 == 0
-			if F >= FATIGUE_REST_AT or (next_is_match and F > 30):
-				pass  # rest
+			if age < FILHOTE_WEEKS or F >= FATIGUE_REST_AT or (next_is_match and F > 30):
+				pass  # rest (a filhote always rests)
 			else:
 				var factor := tr.general_factor(F, T, 0, H)
-				var g := tr.gains([0, 1, 2, 4, 5, 6][step % 6], stats, b, factor)
+				var g := tr.gains([0, 1, 2, 4, 5, 6][step % 6], stats, b, factor, FightRules.age_factor(age))
 				step += 1
 				for k in 6: stats[k] += g[k]
 				dF = 26; dT = 10; dH = 5
@@ -229,7 +229,7 @@ func _measure_player(tier: String, rarity: EggRarity, snaps: Array) -> void:
 				var k := 0
 				for i in 7:
 					for leg in 2:
-						var r := FightRules.fight(life[year][k], ods[i], 0.05)
+						var r := FightRules.fight(life[year][k], ods[i], BALANCE)
 						k += 1
 						if r == 1:
 							mine += 3; prest += PRESTIGE[d]
