@@ -22,18 +22,18 @@ func open() -> void:
 		add_report_actions(last_report.get("actions", []))
 		for limit: Dictionary in last_report.get("limits", []):
 			add_label("%s chegou a %s %d." % [dragon_name(int(limit["dragon"])), ATTRIBUTE_NAMES[int(limit["attribute"])],
-				int(limit["value"])]).add_theme_color_override("font_color", Color.ORANGE)
+				int(limit["value"])]).theme_type_variation = &"WarningLabel"
 		for limit: Dictionary in last_report.get("hunger_limits", []):
 			add_label("%s chegou a Fome %d. Com Fome %d, o dragão morre." % [dragon_name(int(limit["dragon"])),
 				int(limit["value"]), game.rules.state_rules.starvation_hunger]) \
-				.add_theme_color_override("font_color", Color.ORANGE)
+				.theme_type_variation = &"WarningLabel"
 		for dragon_id: Variant in last_report.get("refusals", []):
 			add_label("%s estava com Motivação %d no início da semana e recusou a ação: descansou."
 				% [dragon_name(int(dragon_id)), game.rules.state_rules.refusal_motivation]) \
-				.add_theme_color_override("font_color", Color.ORANGE)
+				.theme_type_variation = &"WarningLabel"
 		for dragon_id: Variant in last_report.get("meal_falls", []):
 			add_label("Sem dinheiro para a refeição de %s: ficou sem comida nesta semana." % dragon_name(int(dragon_id))) \
-				.add_theme_color_override("font_color", Color.ORANGE)
+				.theme_type_variation = &"WarningLabel"
 		var admin_fee := int(last_report.get("admin_fee", 0))
 		if admin_fee > 0:
 			add_label("Gasto administrativo: %d." % admin_fee)
@@ -65,7 +65,7 @@ func open() -> void:
 	for item: Dictionary in game.pending():
 		var label := Components.label_button_row(content, item["text"], item["button"], open_pending.bind(item))
 		if item.get("highlight", false):
-			label.add_theme_color_override("font_color", Color.GOLD)
+			label.theme_type_variation = &"WarningLabel"
 
 	if not game.dragons.is_empty():
 		add_label("Dragões", 22)
@@ -137,7 +137,7 @@ func add_report_stop(report: Dictionary) -> void:
 		"alert":
 			add_label("Avisos", 20)
 			for alert: Dictionary in report["alerts"]:
-				add_label(alert["text"]).add_theme_color_override("font_color", Color.GOLD)
+				add_label(alert["text"]).theme_type_variation = &"WarningLabel"
 		"limit":
 			add_label("Nenhum aviso em %d semanas." % int(report["weeks"]))
 		"empty_ranch":

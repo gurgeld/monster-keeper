@@ -238,10 +238,10 @@ func counts_text(names: Array[String], counts: Array[int]) -> String:
 ## Shows the refusal (or the result) of the last command once.
 func show_refusal() -> void:
 	if refusal != "":
-		add_label(refusal).add_theme_color_override("font_color", Color.ORANGE_RED)
+		add_label(refusal).theme_type_variation = &"WarningLabel"
 		refusal = ""
 	if result_text != "":
-		add_label(result_text).add_theme_color_override("font_color", Color.LIGHT_GREEN)
+		add_label(result_text).theme_type_variation = &"GoodLabel"
 		result_text = ""
 
 
@@ -255,7 +255,7 @@ func show_save_warnings() -> void:
 
 func add_warning(text: String) -> void:
 	var label := add_label(text)
-	label.add_theme_color_override("font_color", Color.ORANGE)
+	label.theme_type_variation = &"WarningLabel"
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 

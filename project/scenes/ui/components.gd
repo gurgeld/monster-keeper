@@ -1,6 +1,18 @@
 ## The common pieces of the screens. They have no game rules and do not read the game.
+## The look comes from the theme (res://ui/theme.tres): a piece picks a type variation of it.
 class_name Components
 extends RefCounted
+
+## The meaning of a card or a text: green = good, orange = warning, red = danger.
+enum Kind { NEUTRAL, GOOD, WARNING, DANGER }
+## Kind → type variation of PanelContainer in the theme.
+const CARD_VARIATIONS := {Kind.NEUTRAL: &"CardNeutral", Kind.GOOD: &"CardGood", Kind.WARNING: &"CardWarning",
+	Kind.DANGER: &"CardDanger"}
+## Kind → type variation of Label in the theme. A neutral text has the normal colour.
+const LABEL_VARIATIONS := {Kind.NEUTRAL: &"", Kind.GOOD: &"GoodLabel", Kind.WARNING: &"WarningLabel",
+	Kind.DANGER: &"DangerLabel"}
+## The labels of this size or more (titles) are bold.
+const HEADER_FONT_SIZE := 18
 
 ## All font sizes are 2× the sizes of the prototype, and the button height too (vault/llm/Fluxo de telas.md, v0.4).
 const FONT_SCALE := 2
@@ -11,10 +23,19 @@ static func label(parent: Node, text: String, font_size := 16) -> Label:
 	var new_label := Label.new()
 	new_label.text = text
 	new_label.add_theme_font_size_override("font_size", font_size * FONT_SCALE)
+	if font_size >= HEADER_FONT_SIZE:
+		new_label.theme_type_variation = &"HeaderLabel"
 	# With the 2× font, a long line wraps instead of going out of the screen.
 	if parent is VBoxContainer:
 		new_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(new_label)
+	return new_label
+
+
+## A label with the colour of its kind, for example a warning in orange.
+static func kind_label(parent: Node, text: String, kind: Kind, font_size := 16) -> Label:
+	var new_label := label(parent, text, font_size)
+	new_label.theme_type_variation = LABEL_VARIATIONS[kind]
 	return new_label
 
 
@@ -32,6 +53,20 @@ static func button(parent: Node, text: String, on_pressed: Callable) -> Button:
 	new_button.custom_minimum_size.y = BUTTON_MIN_HEIGHT
 	new_button.pressed.connect(on_pressed)
 	parent.add_child(new_button)
+	return new_button
+
+
+## The most visible button of a screen (green), for example "Passar 1 semana".
+static func primary_button(parent: Node, text: String, on_pressed: Callable) -> Button:
+	var new_button := button(parent, text, on_pressed)
+	new_button.theme_type_variation = &"PrimaryButton"
+	return new_button
+
+
+## A red button for an action that cannot be undone, for example "Vender".
+static func danger_button(parent: Node, text: String, on_pressed: Callable) -> Button:
+	var new_button := button(parent, text, on_pressed)
+	new_button.theme_type_variation = &"DangerButton"
 	return new_button
 
 
@@ -55,8 +90,10 @@ static func options(parent: Node, names: Array[String], selected: int) -> Option
 
 
 ## A panel with a column inside. Returns the column, where the content of the card goes.
-static func card(parent: Node) -> VBoxContainer:
+## A card of a kind has its colour (bom / atenção / perigo); a neutral card is light wood.
+static func card(parent: Node, kind := Kind.NEUTRAL) -> VBoxContainer:
 	var panel := PanelContainer.new()
+	panel.theme_type_variation = CARD_VARIATIONS[kind]
 	parent.add_child(panel)
 	var box := VBoxContainer.new()
 	panel.add_child(box)

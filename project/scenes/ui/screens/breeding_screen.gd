@@ -16,7 +16,7 @@ func open() -> void:
 	show_refusal()
 	for pair: Array in game.conceptions:
 		add_label("Concepção marcada nesta semana: %s e %s." % [game.dragon_of(pair[0]).name,
-			game.dragon_of(pair[1]).name]).add_theme_color_override("font_color", Color.GOLD)
+			game.dragon_of(pair[1]).name]).theme_type_variation = &"GoodLabel"
 	var father := add_parent_choice("Pai", Dragon.Sex.MALE, father_id)
 	var mother := add_parent_choice("Mãe", Dragon.Sex.FEMALE, mother_id)
 	father_id = father.id if father != null else 0
@@ -26,7 +26,7 @@ func open() -> void:
 		if block == "":
 			add_button("Conceber nesta semana", on_conceive.bind(father.id, mother.id))
 		else:
-			add_label(block).add_theme_color_override("font_color", Color.ORANGE)
+			add_label(block).theme_type_variation = &"WarningLabel"
 	add_button("Voltar", show_week).grab_focus()
 
 

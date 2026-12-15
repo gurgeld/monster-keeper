@@ -37,7 +37,7 @@ func open(kingdom := kingdom_shown) -> void:
 				row["label"] + 1, competitor_name(row["rival"]), row["points"], row["wins"], row["draws"], row["losses"],
 				roundi(row["vitality"])], line)
 			if row["rival"] == Championship.PLAYER:
-				label.add_theme_color_override("font_color", Color.GOLD)
+				label.theme_type_variation = &"GoodLabel"
 			else:
 				add_button("Ver Rival", main.open_screen.bind("rival", [row["rival"]]), line)
 				add_label("    %s — %s" % [power_text(championship.rivals[row["rival"]].genome),
