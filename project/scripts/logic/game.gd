@@ -190,7 +190,8 @@ func _decide_week(dragon: Dragon, refused: bool, played_match: bool, motivation_
 	if played_match:
 		state = rules.state_rules.after_match(state, motivation_change)
 	var action: int
-	if refused:
+	# The Filhote always rests, and its list does not move (vault/llm/Treino semanal.md).
+	if refused or rules.is_filhote(dragon.age):
 		action = Routine.REST
 	elif not conception_of(dragon.id).is_empty():
 		action = CONCEPTION

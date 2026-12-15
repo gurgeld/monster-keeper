@@ -158,3 +158,8 @@ func phase_of(age: int) -> int:
 		if age <= phase_last_weeks[phase]:
 			return phase
 	return phase_last_weeks.size()
+
+
+## The Filhote does not train, work or fight (vault/llm/Vida do dragão.md, Fases de idade).
+func is_filhote(age: int) -> bool:
+	return phase_of(age) == 0

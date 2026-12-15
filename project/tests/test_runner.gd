@@ -75,6 +75,7 @@ func _initialize() -> void:
 		"test_routine_rule_on_fatigue_decides_the_week",
 		"test_routine_rule_comparators_at_the_limit",
 		"test_routine_list_starts_again_only_when_the_list_changes",
+		"test_filhote_always_rests_and_its_list_does_not_move",
 		"test_invalid_routine_is_refused",
 		"test_routine_template_copies_list_and_rules_and_starts_at_step_1",
 		"test_routine_template_and_dragons_do_not_change_each_other",
@@ -284,10 +285,11 @@ func hatch_first_egg(game: Game) -> Dragon:
 	return game.dragon_of(egg_id)
 
 
-## A game with 1 hatched dragon, no egg, and the starting money minus the egg.
+## A game with 1 hatched dragon, no egg, and the starting money minus the egg. The dragon is a Jovem
+## (week 15 of life), so it can train, work and fight.
 func game_with_dragon(game_seed: int) -> Game:
 	var game := game_with_eggs(game_seed, 1)
-	hatch_first_egg(game)
+	hatch_first_egg(game).age = 15
 	return game
 
 
@@ -660,7 +662,7 @@ func test_dragons_only_rest_and_get_older() -> bool:
 	for i in 10:
 		game.advance_week()
 	check(dragon.stats == stats, "a resting dragon keeps its stats")
-	check(dragon.age == 10, "the dragon gets 1 week older each week")
+	check(dragon.age == 25, "the dragon gets 1 week older each week")
 	return true
 
 
@@ -838,7 +840,8 @@ func test_advance_until_alert_stops_when_the_ranch_is_empty() -> bool:
 
 
 func test_life_alerts_come_once_each_until_the_death() -> bool:
-	var game := game_with_dragon(78)
+	var game := game_with_eggs(78, 1)
+	hatch_first_egg(game)
 	# Money for the meals of the whole life: with no meal, the dragon would starve first.
 	game.money += 100000
 	var dragon: Dragon = game.dragons[0]
@@ -1038,6 +1041,9 @@ func test_one_cycle_buy_hatch_train_fight_breed() -> bool:
 	var father: Dragon = game.dragons.filter(func(d: Dragon) -> bool: return d.sex == Dragon.Sex.MALE)[0]
 	var mother: Dragon = game.dragons.filter(func(d: Dragon) -> bool: return d.sex == Dragon.Sex.FEMALE)[0]
 
+	# Past the Filhote, so the dragons can train and fight.
+	father.age = 15
+	mother.age = 15
 	var stats := father.stats.duplicate()
 	check(game.set_routine(father.id, [GOLPE_TRAINING] as Array[int], [] as Array[Dictionary]) == "", "set a training")
 	game.advance_week()
@@ -1715,11 +1721,32 @@ func test_routine_list_starts_again_only_when_the_list_changes() -> bool:
 	return true
 
 
+func test_filhote_always_rests_and_its_list_does_not_move() -> bool:
+	var game := game_with_dragon(87)
+	var dragon: Dragon = game.dragons[0]
+	var mordida := TrainingRules.Training.MORDIDA
+	var work_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 0, "action": Routine.WORK}]
+	var steps: Array[int] = [GOLPE_TRAINING, mordida, Routine.REST]
+	game.set_routine(dragon.id, steps, work_rule)
+	dragon.age = 13
+	check(game.week_plan(dragon.id)["action"] == Routine.REST, "the plan of a Filhote is rest, also with a rule that works")
+	check(actions_of(game.advance_week()) == [Routine.REST], "a Filhote in week 13 of life rests, also with a rule that works")
+	game.set_routine(dragon.id, steps, [])
+	dragon.age = 13
+	check(actions_of(game.advance_week()) == [Routine.REST], "a Filhote in week 13 of life rests")
+	check(actions_of(game.advance_week()) == [Routine.REST], "a Filhote in week 14 of life rests")
+	check(game.week_plan(dragon.id)["action"] == GOLPE_TRAINING, "the plan of the Jovem is step 1 of the list")
+	check(actions_of(game.advance_week()) == [GOLPE_TRAINING], "the list did not move: in week 15 of life the Jovem does step 1")
+	return true
+
+
 func test_routine_template_copies_list_and_rules_and_starts_at_step_1() -> bool:
 	var game := game_with_eggs(88, 2)
 	hatch_first_egg(game)
 	var source: Dragon = hatch_first_egg(game)
 	var target: Dragon = game.dragons[0]
+	# Past the Filhote, so the list of the target moves.
+	target.age = 15
 	var mordida := TrainingRules.Training.MORDIDA
 	var steps: Array[int] = [GOLPE_TRAINING, mordida, Routine.REST]
 	var fatigue_rule: Array[Dictionary] = [{"attribute": Routine.Attribute.FATIGUE, "comparator": Routine.Comparator.GE, "threshold": 70, "action": Routine.REST}]
@@ -2075,8 +2102,7 @@ func test_admin_fee_comes_after_the_meals_and_never_makes_debt() -> bool:
 	check(report["admin_fee"] == 0 and game.money == 0, "with no money the fee is 0 and the money never goes below 0")
 	var totals := game_with_dragon(93)
 	totals.money = 1000
-	# A Jovem from the start: the click stops at the Jovem adulto, in week 51 of life.
-	totals.dragons[0].age = 15
+	# The Jovem of game_with_dragon: the click stops at the Jovem adulto, in week 51 of life.
 	var total := totals.advance_until_alert()
 	check(total["week"] == 5 and total["last_week"] == 40 and total["admin_fee"] == 9 * 25,
 		"advancing weeks 5 to 40 adds 9 fees: weeks 5, 9, …, 37 (got %d in weeks %d to %d)"
