@@ -37,6 +37,7 @@ func _initialize() -> void:
 		"test_dragons_only_rest_and_get_older",
 		"test_dragon_dies_in_week_300_and_goes_to_the_memorial",
 		"test_dragon_vitality_follows_the_age",
+		"test_age_phases_are_5",
 		"test_rename_and_name_roll",
 		"test_pending_buttons_of_shop_and_eggs",
 		"test_no_free_egg_with_incubation_or_dragon",
@@ -694,6 +695,16 @@ func test_dragon_vitality_follows_the_age() -> bool:
 	return true
 
 
+func test_age_phases_are_5() -> bool:
+	var rules := load_rules()
+	var expected := {0: "Filhote", 14: "Filhote", 15: "Jovem", 50: "Jovem", 51: "Jovem adulto", 100: "Jovem adulto",
+		101: "Adulto", 200: "Adulto", 201: "Idoso", 300: "Idoso"}
+	for age: int in expected:
+		check(rules.phase_names[rules.phase_of(age)] == expected[age],
+			"week %d of life is in the phase %s (got %s)" % [age, expected[age], rules.phase_names[rules.phase_of(age)]])
+	return true
+
+
 func test_rename_and_name_roll() -> bool:
 	var game := game_with_dragon(15)
 	var dragon: Dragon = game.dragons[0]
@@ -810,7 +821,7 @@ func test_advance_until_alert_stops_at_hatch() -> bool:
 
 func test_advance_until_alert_stops_at_60_weeks() -> bool:
 	var game := game_with_dragon(76)
-	# In the Velhice, far from the alert of the last weeks: no life alert in 60 weeks.
+	# In the Adulto, far from the next phase and the alert of the last weeks: no life alert in 60 weeks.
 	game.dragons[0].age = 110
 	var report := game.advance_until_alert()
 	check(report["stop"] == "limit" and report["weeks"] == 60 and report["week"] == 5 and report["last_week"] == 64
@@ -843,9 +854,11 @@ func test_life_alerts_come_once_each_until_the_death() -> bool:
 			texts.append(alert["text"])
 		if not game.dragons.has(dragon):
 			break
-	check(stops == [[51, ["phase"]], [101, ["phase"]], [161, []], [221, []], [281, []], [292, ["last_weeks"]], [300, ["death"]]],
-		"alerts: Auge at 51, Velhice at 101, 8 weeks left at 292, death at 300, 1 time each (got %s)" % [stops])
-	check(texts == ["%s entrou na fase Auge." % name, "%s entrou na fase Velhice." % name,
+	check(stops == [[15, ["phase"]], [51, ["phase"]], [101, ["phase"]], [161, []], [201, ["phase"]], [261, []],
+		[292, ["last_weeks"]], [300, ["death"]]],
+		"alerts: Jovem at 15, Jovem adulto at 51, Adulto at 101, Idoso at 201, 8 weeks left at 292, death at 300, 1 time each (got %s)" % [stops])
+	check(texts == ["%s entrou na fase Jovem." % name, "%s entrou na fase Jovem adulto." % name,
+		"%s entrou na fase Adulto." % name, "%s entrou na fase Idoso." % name,
 		"Faltam 8 semanas de vida para %s." % name, "%s morreu." % name], "alert texts (got %s)" % [texts])
 	return true
 
@@ -2062,9 +2075,11 @@ func test_admin_fee_comes_after_the_meals_and_never_makes_debt() -> bool:
 	check(report["admin_fee"] == 0 and game.money == 0, "with no money the fee is 0 and the money never goes below 0")
 	var totals := game_with_dragon(93)
 	totals.money = 1000
+	# A Jovem from the start: the click stops at the Jovem adulto, in week 51 of life.
+	totals.dragons[0].age = 15
 	var total := totals.advance_until_alert()
-	check(total["week"] == 5 and total["last_week"] == 55 and total["admin_fee"] == 13 * 25,
-		"advancing weeks 5 to 55 adds 13 fees: weeks 5, 9, …, 49 and 53 (got %d in weeks %d to %d)"
+	check(total["week"] == 5 and total["last_week"] == 40 and total["admin_fee"] == 9 * 25,
+		"advancing weeks 5 to 40 adds 9 fees: weeks 5, 9, …, 37 (got %d in weeks %d to %d)"
 		% [total["admin_fee"], total["week"], total["last_week"]])
 	return true
 

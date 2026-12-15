@@ -61,7 +61,7 @@ extends Resource
 @export var career_max: int = 6
 ## Seasons played with no player before year 1, to make the world of the new game.
 @export var hidden_seasons: int = 20
-## The age of a Rival in a fight: any age of the Auge gives the age factor 1.
+## The age of a Rival in a fight: any age of the Jovem adulto gives the age factor 1.
 @export var rival_age: int = 75
 ## A name of a Rival is this many syllables of the list.
 @export var name_syllables: Array[String] = []
