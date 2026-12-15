@@ -8,13 +8,23 @@ Decidido no mapa de design (ticket "Fluxo de telas do ciclo completo"), com um p
 
 Decidido na revisão das mudanças da v0.4 (`vault/human/changes-v0-4.md`). Estas regras valem sobre o resto da nota, que ainda tem partes do design antigo.
 
-- **Novo jogo** → tela do **ovo inicial** (obrigatória) → tela da Semana 1. Ver [[Ovo]], seção "Ovo inicial".
+- **Novo jogo** → tela da Semana 1, com o Dragão inicial no rancho. Ver [[Ovo]], seção "Dragão inicial".
+  *Mudança (v0.5):* antes, havia a tela obrigatória do ovo inicial.
 - **Fonte e botões:** todos os tamanhos de fonte ficam **2×** maiores (16 → 32, e os títulos também). A altura mínima dos botões cresce na mesma proporção.
 - **Versão:** todas as telas mostram a versão do jogo ("v0.4") no canto inferior direito. O número fica nas configurações do projeto.
 - **Tela inicial (Semana):** o resumo de cada dragão mostra a **Vitalidade** da ficha (com o fator de idade, sem o efeito da Fadiga e da Tensão).
 - **Tela do Campeonato:** mostra as 3 resistências de cada Rival como redução de dano ("Res. Fogo: −29%"), como na ficha. Ver [[Genoma]].
 - **Ficha:** a escolha da refeição sai da ficha. As regras de refeição e a linha "senão" ficam na rotina. Ver [[Atributos de estado]].
 - **Amistoso:** o jogador pode marcar o próximo Amistoso em qualquer semana. Ver [[Amistoso]].
+
+## Mudanças da v0.5
+
+Decidido na revisão das mudanças da v0.5 (`vault/human/changes-v0-5.md`).
+
+- **Tela da Semana e ficha:** cada dragão mostra a ação da semana e o efeito dela em cada atributo de estado (por exemplo, "Fadiga 40 → 52"). Ver [[Treino semanal]], "Ordem da semana (v0.5)".
+- **Poder dos Rivais:** na tela do Rival, na tabela do Campeonato e no oponente do Amistoso. Ver [[Rivais]].
+- **Foco e Guarda:** a escolha fica na tela de inscrição e preparação da luta, com o histórico do dragão e o do Rival lado a lado. Ver [[Batalha]], "Foco e Guarda".
+- **Tela do Rival:** temperamento, últimas 5 lutas e contagens da temporada. A ficha do dragão do jogador mostra o mesmo histórico.
 
 ## Ordem
 

@@ -22,6 +22,7 @@ Decidido na revisão das mudanças de dezembro de 2026 (`vault/human/changes-v3.
 - **Cancelamento:** o jogador pode cancelar a marcação até o clique que passa a semana anterior ao Amistoso. A aposta volta.
 - **Dragão perdido:** se o dragão morre ou é vendido antes do Amistoso, a marcação é cancelada e a aposta volta.
 - O jogo recusa a marcação de um dragão que tem partida do [[Campeonato]] na semana do próximo Amistoso.
+- O jogo recusa a marcação de um **filhote** (semanas 0 a 14 na semana do Amistoso). Ver [[Vida do dragão]]. (v0.5)
   - Vitória: o jogador recebe o dobro da aposta.
   - Empate: o jogador recebe a aposta de volta.
   - Derrota: o jogador perde a aposta.
@@ -31,7 +32,7 @@ Decidido na revisão das mudanças de dezembro de 2026 (`vault/human/changes-v3.
 
 Pontos que a nota não fixava. As semanas ficam em `project/data/rules.tres`.
 
-- **V_J** é a Vitalidade da ficha (com o fator de idade), sem o efeito da Fadiga e da Tensão. A luta usa a Fadiga e a Tensão do início da semana.
+- **V_J** é a Vitalidade da ficha (com o fator de idade), sem o efeito da Fadiga e da Tensão. A luta usa a Fadiga e a Tensão de antes da luta (v0.5: depois da ação da semana).
 - ~~**O oponente fica fixo na confirmação.**~~ *Substituído (v0.4):* o oponente é escolhido no início da semana do Amistoso.
 - **Empate na distância:** a seed de cada par (dragão, Rival) naquela semana decide. A ordem dos Rivais na lista não muda o resultado.
 - ~~**Sem cancelamento.**~~ *Substituído (v0.4):* ver "Cancelamento" e "Dragão perdido" acima.

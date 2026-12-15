@@ -56,7 +56,7 @@ _Evitar_: nível (é do torneio), qualidade, tipo.
 
 **Loja**: lugar onde o jogador compra ovos. Mostra 5 ovos e troca os não comprados a cada 4 semanas. Ver [[Economia]].
 
-**Dragão inicial**: o dragão que o jogador recebe no início do jogo. É sempre o mesmo: fêmea, 50 semanas de idade, genoma `0a0h1e1h`, sem pais, já treinado. Substitui o Ovo inicial (v0.5). Ver [[Ovo]].
+**Dragão inicial**: o dragão que o jogador recebe no início do jogo, a Ignis. É sempre a mesma: fêmea, 50 semanas de idade, genoma `0a0h1e1h`, sem pais, já treinado. Substitui o Ovo inicial (v0.5). Ver [[Ovo]].
 
 **Ovo inicial** *(saiu, v0.5)*: um dos 3 ovos à escolha no início do jogo. O Dragão inicial substitui o ovo inicial.
 

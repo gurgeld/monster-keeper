@@ -9,7 +9,8 @@ Fonte: planilha "Monster-keeper", abas [Batalha](https://docs.google.com/spreads
 ## Decidido
 
 - A luta é **1 contra 1** e é um **cálculo**, sem rounds. O mesmo par de dragões, com os mesmos stats e a mesma idade, dá sempre o mesmo resultado.
-- O jogador não escolhe nada. A tela mostra só o resultado: vencedor ou empate.
+- Antes de cada luta, cada dragão escolhe um **Foco** e uma **Guarda** (v0.5). Ver "Foco e Guarda". A tela mostra o resultado: vencedor ou empate.
+  *Mudança (v0.5):* antes, o jogador não escolhia nada.
 - A luta usa os **stats**, as **resistências**, a **idade** e, só para o dragão do jogador, a **Fadiga** e a **Tensão**, que baixam alguns stats acima de 50 (ver [[Atributos de estado]], "Efeito na luta"). A Motivação e a Fome não mudam a luta. A obediência saiu.
   *Mudança (changes-v3):* antes, nenhum atributo de estado mudava a luta. *Decisão do Daniel.*
 - Cada luta começa com a **Vitalidade cheia**. Não há ferimento nem cura entre lutas.
@@ -22,13 +23,62 @@ As fórmulas vêm da aba Batalha. X ataca Y; o cálculo de Y contra X é igual.
    - Se P ≥ V: `acerto = min(98%; 59,4% + 38,6% × (P − V) / V)`
    - Se P < V: `acerto = max(36%; 59,4% − 46,8% × (V − P) / V)`
 2. **Dano de cada ataque** (Golpe, Mordida, Fogo): `dano = ROUND(ataque de X × resistência de Y ao mesmo tipo / 10)`.
-3. **Chance de cada ataque** (Inteligência de X):
-   - O ataque de maior dano: `(1 + 2 × Int / 1000) / 3`.
-   - Cada um dos outros: `(1 − Int / 1000) / 3`.
-   - Se 2 ataques empatam no maior dano, os 2 recebem a chance do maior. A média ponderada abaixo divide pela soma das chances, então o resultado continua válido.
+3. **Chance de cada ataque** (Inteligência de X), com `i = min(1; Int / 1000)`:
+   - O ataque do Foco: `(1 + 2 × i) / 3`.
+   - Cada um dos outros: `(1 − i) / 3`.
+   - Sem Foco ("Livre"), o ataque com o **maior stat** de X (Golpe, Mordida ou Fogo, depois das perdas pela Fadiga e pela Tensão) recebe a chance maior. Ele não olha a resistência do oponente.
+   - Se 2 ataques empatam no maior stat, os 2 recebem a chance do maior.
+   - *Mudança (v0.5):* antes, o ataque de maior dano contra o oponente recebia a chance maior. **Por quê:** o dragão não conhece o oponente; quem estuda o oponente é o treinador.
+   - *Mudança (v0.5):* `i` tem o limite de 1, porque os stats não têm mais teto. Com Inteligência 1000 ou mais, o dragão sempre usa o ataque do Foco. Sem o limite, a chance menor fica negativa. A média ponderada abaixo divide pela soma das chances, então o resultado continua válido.
 4. **Dano Médio** de X = média dos 3 danos, ponderada pelas chances, × acerto.
 5. **Rounds2die** de X = Vitalidade de X ÷ Dano Médio de Y. É o número estimado de rounds que X aguenta.
    - Se o Dano Médio de Y é 0, X não recebe dano: o Rounds2die de X é 1.000.000 (um valor finito, não infinito). Assim X vence quem recebe dano, 2 dragões sem dano empatam, e a margem fica no máximo 2. Com stats a partir de 10, este caso não acontece no jogo; a regra só protege a conta.
+
+## Foco e Guarda
+
+Decidido na revisão das mudanças da v0.5 (`vault/human/changes-v0-5.md`). Os valores são iniciais, para ajustar no balanceamento.
+
+### Escolha antes da luta
+
+- Antes de cada luta, cada dragão escolhe 1 **Foco** e 1 **Guarda**. Vale para o dragão do jogador e para os [[Rivais]], também nas lutas entre Rivais, no [[Campeonato]], no [[Torneio Imperial]] e no [[Amistoso]].
+- O jogador pode mudar o Foco e a Guarda até o clique que passa a semana da luta.
+- Se o jogador não muda nada, o jogo repete as escolhas da última luta do dragão. Na 1ª luta do dragão, o Foco é **Livre** e a Guarda é **Aberta**.
+- Os Rivais escolhem pelo temperamento (ver [[Rivais]], "Temperamento").
+- Por enquanto, sem scout: o jogador vê todas as informações dos Rivais, também o temperamento. **Risco aceito:** o jogador pode calcular a escolha de um Rival Teimoso, Estudioso ou Esperto. A tela não mostra uma previsão.
+
+### Foco
+
+- O jogador escolhe 1 ataque: Golpe, Mordida ou Fogo. O ataque do Foco recebe a chance maior (ver "Cálculo da luta", passo 3).
+- Sem Foco: **Livre**.
+
+### Guarda
+
+- O jogador escolhe 1 ataque para se proteger. A resistência a esse ataque é multiplicada por **0,8** (o dragão recebe menos dano).
+- As resistências aos outros 2 ataques são multiplicadas por **1,1** (o dragão recebe mais dano).
+- A soma dos 3 multiplicadores é 3,0. A Guarda não deixa o dragão mais forte: ela só muda onde ele é forte.
+- Sem Guarda: **Aberta**, com as resistências normais.
+- O dano (passo 2) e o Dano Médio usam as resistências com a Guarda. O resto do cálculo não muda.
+
+### Histórico das escolhas
+
+- Cada luta guarda o Foco e a Guarda dos 2 dragões e o resultado. Vale para todos os dragões, também nas lutas entre Rivais.
+- O jogo guarda, para cada dragão, as **últimas 5 lutas** e as **contagens de cada Foco e Guarda na temporada**. As contagens recomeçam na semana 1. Uma derrota por W.O. não entra.
+- **Tela do Rival:** o temperamento, as últimas 5 lutas (oponente, Foco, Guarda e resultado) e as contagens da temporada.
+- **Ficha do dragão do jogador:** a mesma informação, para o jogador ver o que os Rivais veem dele.
+- **Tela de inscrição e preparação da luta:** o histórico do dragão do jogador e o do Rival da semana, lado a lado.
+
+**Por quê guardar só isto:** as telas mostram 5 lutas, e os temperamentos leem 3. Com cerca de 96 Rivais e 20 temporadas escondidas, guardar tudo deixaria o save grande.
+
+### Simulação antes da implementação
+
+Antes da implementação, um protótipo fora do jogo simula muitas lutas, com a fórmula de treino da v0.5. Os critérios:
+
+- Cada combinação de Foco e Guarda (com Livre e Aberta) é a melhor em pelo menos **5%** das lutas.
+- Uma escolha aleatória fica a **±2 pontos** de "Livre e Aberta" (escolher sem olhar o Rival não dá vantagem).
+- A melhor resposta ao Rival ganha de **+10 a +25 pontos** contra um oponente igual.
+- Com **20% a mais** em todos os stats, o dragão vence pelo menos **85%** das lutas, com qualquer escolha.
+
+Se um critério falha, o protótipo ajusta 0,8 e 1,1.
 
 ## Vencedor e empate
 
@@ -53,14 +103,15 @@ As fórmulas vêm da aba Batalha. X ataca Y; o cálculo de Y contra X é igual.
 |---|---|---|
 | 0 | 0 | 0 |
 | 1–50 | `1 − (1 − s/50)²` | 0,04 → 1 (crescimento) |
-| 51–100 | 1 | 1 (auge) |
+| 51–100 | 1 | 1 (jovem adulto) |
 | 101–150 | `1 − 0,05u²` | 1 → 0,95 |
 | 151–200 | `0,95 − 0,05u − 0,05u²` | 0,95 → 0,85 |
 | 201–250 | `0,85 − 0,15u − 0,05u²` | 0,85 → 0,65 |
 | 251–300 | `0,65 − 0,25u − 0,4u²` | 0,65 → 0 |
 | > 300 | 0 | 0 |
 
-- Consequência aceita: um dragão recém-nascido tem Vitalidade perto de 0 e perde quase toda luta. Não há idade mínima para lutar (ver "Torneio").
+- **Idade mínima (v0.5):** um filhote (semanas 0 a 14) não luta. Ver [[Vida do dragão]].
+  *Mudança (v0.5), decisão do Daniel:* antes, não havia idade mínima, e o recém-nascido perdia quase toda luta.
 - Na semana 300, o dragão morre (ver [[Vida do dragão]]).
 
 **Ordem de grandeza** (não é regra): com os 6 stats iguais e o fator de idade 1, a Vitalidade é igual ao valor do ataque, e o Rounds2die fica perto de `16,8 / resistência`. Com resistência 100%, ≈17; com a resistência mínima (≈59%), ≈28. A escala dos stats quase não muda esta conta.

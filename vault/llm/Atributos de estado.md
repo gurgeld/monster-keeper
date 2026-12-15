@@ -31,7 +31,9 @@ novo valor = valor + efeito da ação + efeito da refeição (só a Fome) + degr
 
 - O jogo soma tudo e **só depois** prende o valor na faixa. Exemplo: um treino com Fadiga 0 dá 0 + 26 − 19 = 7.
 - **Descansar é não fazer nada:** o descanso não tem efeito próprio. Só a degradação natural muda os valores.
-- A luta usa os valores do **início da semana**. O ganho do treino usa os valores **depois da partida** da semana (sem partida, são os mesmos). Ver [[Treino semanal]], "Ordem da semana (v0.4)".
+- **Ordem (v0.5):** o ganho do treino usa os valores do **início da semana**. A luta usa os valores **depois da ação, da refeição e da degradação natural**. Os efeitos da partida entram depois da luta e aparecem na semana seguinte. Ver [[Treino semanal]], "Ordem da semana (v0.5)".
+  - Em fórmula: `antes da luta = prender(valor + ação + refeição + degradação)`; `novo valor = prender(antes da luta + efeito da partida)`.
+  *Mudança (v0.5), decisão do Daniel:* antes, a luta usava os valores do início da semana, e o treino usava os valores depois da partida.
   *Mudança (v0.4):* antes, o treino também usava os valores do início da semana, porque a partida e o treino não aconteciam na mesma semana.
 - A concepção não muda nenhum atributo. Só a degradação natural e a refeição mudam os valores nessa semana.
 
@@ -39,7 +41,7 @@ novo valor = valor + efeito da ação + efeito da refeição (só a Fome) + degr
 
 **Detalhes da implementação** (ticket #81, decisões da LLM, a confirmar com o Daniel):
 
-- A degradação da Motivação usa o valor depois do resultado das partidas. Exemplo: Motivação 2 e uma vitória (+9) dá 11 − 4 = 7.
+- ~~A degradação da Motivação usa o valor depois do resultado das partidas.~~ *Substituído (v0.5):* a degradação entra antes da partida. O resultado da partida entra depois.
 - Um dragão que nasce na semana não paga a refeição e não faz a conta nessa semana. Ele começa a semana seguinte com os 4 valores em 0.
 - Cada dragão paga a refeição na ordem dos dragões, depois da semana inteira (inclusive dos prêmios).
 
@@ -58,7 +60,7 @@ A partida não é uma ação: os efeitos dela somam aos efeitos da ação da mes
 
 ## Efeito na luta
 
-O jogo muda os stats do dragão só para a luta, com os valores do início da semana:
+O jogo muda os stats do dragão só para a luta, com os valores de antes da luta (v0.5: depois da ação da semana):
 
 ```
 perda da Fadiga = 20% × max(0; Fadiga − 50) ÷ 50      → multiplica Precisão e Velocidade por (1 − perda)

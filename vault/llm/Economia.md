@@ -32,7 +32,9 @@ Decidido na revisão das mudanças da v0.4 (`vault/human/changes-v0-4.md`).
 
 ## Início do jogo
 
-- O jogo começa com **2000** de dinheiro e com 1 [[Ovo|ovo inicial]] à escolha. Com este valor, o jogador pode comprar um 2º ovo na loja já no início.
+- O jogo começa com **2000** de dinheiro e com o Dragão inicial, a Ignis (ver [[Ovo]]). Com este valor, o jogador pode comprar um ovo na loja já no início.
+
+*Mudança (v0.5, `vault/human/changes-v0-5.md`), decisão do Daniel:* antes, o jogo começava com 1 ovo inicial à escolha. O dinheiro não mudou.
 
 *Mudança (v0.4, `vault/human/changes-v0-4.md`), decisão do Daniel:* antes, o jogo começava com 1000 e sem ovo inicial. O texto abaixo explica o valor antigo e fica como histórico. O ovo inicial é sempre fêmea, então o 2º ovo da loja é o caminho para ter um par.
 
@@ -84,7 +86,7 @@ Decidido na revisão das mudanças da v0.4 (`vault/human/changes-v0-4.md`).
 
 - **Ovo guardado:** 20% do preço de loja, com o limite de 400 a 900 da fórmula. Assim, ele vale de 80 a 180. A regra é a mesma para toda origem, e o ovo de procriação usa as taxas dos pais.
 - **Dragão:** `preço = 2000 × Poder + 0,5 × Vitalidade`, arredondado para a dezena. Valores iniciais.
-  - Exemplos: um dragão da loja com 1 ano de treino (Poder ≈ 11%, Vitalidade ≈ 540) vale cerca de 490. Um dragão do ovo da Divisão A no auge (Poder ≈ 42%, Vitalidade ≈ 830) vale cerca de 1250.
+  - Exemplos: um dragão da loja com 1 ano de treino (Poder ≈ 11%, Vitalidade ≈ 540) vale cerca de 490. Um dragão do ovo da Divisão A na fase jovem adulto (Poder ≈ 42%, Vitalidade ≈ 830) vale cerca de 1250.
   - A Vitalidade já tem o fator de idade, então o dragão velho vale menos sem regra própria.
   - O jogador não pode vender um dragão inscrito no Campeonato nem um dragão classificado para o Imperial (ver [[Campeonato]] e [[Torneio Imperial]]).
 
