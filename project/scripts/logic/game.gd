@@ -1189,10 +1189,7 @@ func _prepare_for_matches(actions: Array) -> void:
 		var dragon := dragon_of(entry["dragon"])
 		var state := rules.state_rules.before_match([dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger],
 			_state_action(entry["action"]), dragon.routine.meal_for(dragon.hunger))
-		dragon.fatigue = state[StateRules.FATIGUE]
-		dragon.tension = state[StateRules.TENSION]
-		dragon.motivation = state[StateRules.MOTIVATION]
-		dragon.hunger = state[StateRules.HUNGER]
+		dragon.set_state(state)
 
 
 ## On Sunday, a dragon with a Motivação of refusal loses its match or Amistoso of this week by W.O., with
@@ -1233,10 +1230,7 @@ func _feed_dragons(actions: Array, motivation_changes: Dictionary, starts: Dicti
 		if motivation_changes.has(dragon.id):
 			var state := state_rules.after_match([dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger],
 				motivation_changes[dragon.id])
-			dragon.fatigue = state[StateRules.FATIGUE]
-			dragon.tension = state[StateRules.TENSION]
-			dragon.motivation = state[StateRules.MOTIVATION]
-			dragon.hunger = state[StateRules.HUNGER]
+			dragon.set_state(state)
 	return falls
 
 
