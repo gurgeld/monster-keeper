@@ -523,7 +523,7 @@ func set_fight_choice(dragon_id: int, focus: int, guard: int) -> String:
 	var dragon := dragon_of(dragon_id)
 	if dragon == null:
 		return "Este dragão não está no rancho."
-	if focus < Duelist.STRIKE or focus > Duelist.FREE or guard < Duelist.STRIKE or guard > Duelist.OPEN:
+	if not Duelist.is_valid_choice(focus, guard):
 		return "Escolha um Foco e uma Guarda da lista."
 	dragon.focus = focus
 	dragon.guard = guard
@@ -1509,8 +1509,7 @@ static func _is_dragon(dragon: Variant) -> bool:
 		return false
 	if dragon.get("pregnancy") != null and not _is_egg(dragon["pregnancy"]):
 		return false
-	if not (_has_whole_numbers(dragon, ["focus", "guard"]) and int(dragon["focus"]) in range(Duelist.FREE + 1)
-			and int(dragon["guard"]) in range(Duelist.OPEN + 1)):
+	if not (_has_whole_numbers(dragon, ["focus", "guard"]) and Duelist.is_valid_choice(int(dragon["focus"]), int(dragon["guard"]))):
 		return false
 	if not FightHistory.is_valid(dragon.get("history")):
 		return false

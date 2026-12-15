@@ -71,7 +71,7 @@ static func is_valid(data: Variant) -> bool:
 			return false
 	return Game._is_list_of(data.get("recent"), func(fight: Variant) -> bool:
 		return Game._has_whole_numbers(fight, ["focus", "guard", "result"]) and fight.get("opponent") is String \
-			and int(fight["focus"]) in range(Duelist.FREE + 1) and int(fight["guard"]) in range(Duelist.OPEN + 1) \
+			and Duelist.is_valid_choice(int(fight["focus"]), int(fight["guard"])) \
 			and Game._is_list_of(fight.get("attacks"), Game._is_whole_number))
 
 

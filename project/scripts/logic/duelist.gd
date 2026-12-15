@@ -28,6 +28,11 @@ var name := ""
 var history: FightHistory
 
 
+## True when focus is a Foco and guard a Guarda of the lists.
+static func is_valid_choice(focus_: int, guard_: int) -> bool:
+	return focus_ in range(STRIKE, FREE + 1) and guard_ in range(STRIKE, OPEN + 1)
+
+
 func _init(stats_: Array[int], resistances_: Array[float], age_weeks_: int) -> void:
 	stats = stats_
 	resistances = resistances_
