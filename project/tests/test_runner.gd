@@ -297,6 +297,7 @@ func _initialize() -> void:
 		"test_fight_preparation_shows_the_2_histories_side_by_side_in_equal_panels",
 		"test_competition_terms_have_hints",
 		"test_a_new_screen_opens_at_the_top_and_a_redraw_keeps_the_scroll",
+		"test_rename_refusal_on_the_week_shows_at_the_top_once",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -6265,5 +6266,27 @@ func test_a_new_screen_opens_at_the_top_and_a_redraw_keeps_the_scroll() -> bool:
 	check(scroll.scroll_vertical == 40, "a redraw of the sheet keeps the scroll (got %d)" % scroll.scroll_vertical)
 	main.open_screen("week")
 	check(scroll.scroll_vertical == 0, "the Week opens at its top (got %d)" % scroll.scroll_vertical)
+	main.free()
+	return true
+
+
+## The refusal of Renomear on the birth card shows at the top of the Week, as on the sheet, where the
+## player sees it, and only once.
+func test_rename_refusal_on_the_week_shows_at_the_top_once() -> bool:
+	var game := Game.start(load_rules(), 3)
+	var dragon: Dragon = game.dragons[0]
+	var report := game.advance_week()
+	report["births"] = [dragon.id]
+	var main := open_main_scene(game, report)
+	var field: LineEdit = main.content.find_children("*", "LineEdit", true, false)[0]
+	field.text = " "
+	find_button(main.content, "Renomear").pressed.emit()
+	var texts := screen_texts(main.content)
+	var refusal := texts.find("O nome não pode ficar vazio.")
+	check(refusal != -1 and refusal < texts.find("O que aconteceu"),
+		"the refusal shows at the top of the Week, before the report (got %s)" % [texts])
+	check(texts.count("O nome não pode ficar vazio.") == 1, "the refusal shows once (got %s)" % [texts])
+	main.open_screen("week")
+	check(not "O nome não pode ficar vazio." in screen_texts(main.content), "the refusal does not come back")
 	main.free()
 	return true

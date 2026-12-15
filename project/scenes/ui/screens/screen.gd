@@ -378,13 +378,12 @@ func on_study_word(word: String, then: Callable) -> void:
 
 # --- Commands of more than 1 screen ---
 
-## Renames, then redraws the screen that sent the command (with the refusal, if any).
+## Renames, then redraws the screen that sent the command. The screen shows the refusal, if any.
 func on_rename(dragon_id: int, new_name: String, then: Callable) -> void:
 	refusal = game.rename(dragon_id, new_name)
 	if refusal == "":
 		save_now()
 	then.call()
-	show_refusal()
 
 
 ## The sale cannot be undone, so it asks first. then redraws the screen that sent it.

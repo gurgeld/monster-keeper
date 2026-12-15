@@ -14,6 +14,7 @@ var fade_report := false
 func open() -> void:
 	clear_content()
 	add_label(Calendar.text(game.week), 28)
+	show_refusal()
 	show_save_warnings()
 	if game.week == 1 and last_report.is_empty():
 		add_welcome_card()
