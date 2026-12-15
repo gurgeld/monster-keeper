@@ -23,7 +23,7 @@ Decidido na revisão das mudanças de dezembro de 2026 (`vault/human/changes-v3.
 
 **Por quê o Amistoso vale pouco:** o jogador vê o oponente antes (ver [[Amistoso]], "Risco a testar") e pode jogar com vários dragões, em 19 semanas por ano.
 
-**Ordem de grandeza** (da [[Simulação do Campeonato]]): um dragão da 1ª geração termina com cerca de 300 de prestígio depois de 4 temporadas. Um jogador que fica no topo da Divisão A ganha cerca de 400 por ano, mais o Imperial. O valor 1000 chega por volta do ano 8 a 10.
+**Ordem de grandeza** (da [[Simulação do Campeonato]]): um dragão da 1ª geração termina com cerca de 370 de prestígio (v0.5; antes, 300) depois de 4 temporadas. Um jogador que fica no topo da Divisão A ganha cerca de 400 por ano, mais o Imperial. O valor 1000 chega por volta do ano 8 a 10.
 
 ## Ovos da loja
 
