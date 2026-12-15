@@ -1,0 +1,210 @@
+## The sheet of a dragon: its state, its routine, its genome, stats and history
+## (vault/Fluxo de telas.md, Ficha).
+class_name SheetScreen
+extends Screen
+
+## The routine the player edits on the sheet. It goes to the game only with "Salvar rotina".
+var draft_steps: Array[int] = []
+var draft_rules: Array[Dictionary] = []
+var draft_meal_rules: Array[Dictionary] = []
+var draft_default_meal: int = Dragon.Meal.NORMAL
+
+
+## Opens the sheet with a draft equal to the current routine.
+func open(dragon_id: int) -> void:
+	var dragon := game.dragon_of(dragon_id)
+	if dragon == null:
+		show_week()
+		return
+	draft_steps = dragon.routine.steps.duplicate()
+	draft_rules = dragon.routine.rules.duplicate(true)
+	draft_meal_rules = dragon.routine.meal_rules.duplicate(true)
+	draft_default_meal = dragon.routine.default_meal
+	draw(dragon_id)
+
+
+## Draws the sheet and keeps the draft the player is editing.
+func draw(dragon_id: int) -> void:
+	var dragon := game.dragon_of(dragon_id)
+	if dragon == null:
+		show_week()
+		return
+	clear_content()
+	add_label(dragon.name, 28)
+	add_label("%s — %s, semana %d de vida — vitórias %d" % [SEX_NAMES[dragon.sex],
+		game.rules.phase_names[game.rules.phase_of(dragon.age)], dragon.age, dragon.wins])
+	for placement: Dictionary in dragon.placements:
+		add_label(placement_text(placement))
+	var breeding := breeding_state_text(dragon)
+	if breeding != "":
+		add_label(breeding)
+	show_refusal()
+
+	add_label("Estado", 22)
+	var plan := game.week_plan(dragon_id)
+	add_label("Esta semana: %s. O efeito em cada atributo de estado (a partida usa o 2º valor):" % action_name(plan["action"]))
+	add_label(state_change_text(plan["state"], plan["match_state"]))
+	add_routine_editor(dragon_id)
+
+	add_label("Genoma", 22)
+	add_label("%s — %s" % [genome_display(dragon.genome), power_text(dragon.genome)])
+
+	add_label("Stats", 22)
+	add_label("Vitalidade %d (média dos 6 stats × fator de idade %d%%)" % [roundi(dragon.vitality()),
+		roundi(FightRules.age_factor(dragon.age) * 100)])
+	for stat in STAT_NAMES.size():
+		add_label("%s %d — Bônus %d%%" % [STAT_NAMES[stat], dragon.stats[stat], roundi(dragon.bonus(stat) * 100)])
+	add_label("Resistências", 22)
+	add_label(resistance_text(dragon.genome))
+	add_history(dragon.name, dragon.history)
+
+	var name_row := HBoxContainer.new()
+	content.add_child(name_row)
+	var field := LineEdit.new()
+	field.text = dragon.name
+	field.custom_minimum_size.x = 160
+	name_row.add_child(field)
+	add_button("Renomear", func() -> void: on_rename(dragon_id, field.text, draw.bind(dragon_id)), name_row)
+	add_button("Vender por %d" % game.dragon_sale_price(dragon), on_sell_dragon.bind(dragon_id, draw.bind(dragon_id)))
+	add_button("Voltar", show_week).grab_focus()
+
+
+## The list (up to 8 steps), the rules (up to 3) on Fadiga or Tensão, and the meal rules (up to 3) on
+## Fome with the "senão". The game refuses an invalid routine (vault/llm/Treino semanal.md, Semana e rotina).
+func add_routine_editor(dragon_id: int) -> void:
+	add_label("Rotina", 22)
+	add_label("Lista (repete):")
+	var action_names: Array[String] = []
+	for training in TRAINING_NAMES.size():
+		action_names.append(action_name(training))
+	action_names.append(action_name(Routine.REST))
+	action_names.append(action_name(Routine.WORK))
+	for i in draft_steps.size():
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		add_label("%d." % (i + 1), 16, row)
+		add_options(action_names, action_index(draft_steps[i]), row).item_selected.connect(
+			func(index: int) -> void: draft_steps[i] = index_action(index))
+		add_button("Tirar", func() -> void:
+			draft_steps.remove_at(i)
+			draw(dragon_id), row)
+	add_button("+ Passo", func() -> void:
+		draft_steps.append(Routine.REST)
+		draw(dragon_id))
+
+	add_label("Regras (a primeira verdadeira decide):")
+	for i in draft_rules.size():
+		var rule := draft_rules[i]
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		add_label("Se", 16, row)
+		add_options(ATTRIBUTE_NAMES, rule["attribute"], row).item_selected.connect(
+			func(index: int) -> void: rule["attribute"] = index)
+		add_options(Routine.COMPARATOR_TEXTS, rule["comparator"], row).item_selected.connect(
+			func(index: int) -> void: rule["comparator"] = index)
+		var threshold := SpinBox.new()
+		threshold.max_value = Routine.MAX_THRESHOLD
+		threshold.value = rule["threshold"]
+		threshold.value_changed.connect(func(value: float) -> void: rule["threshold"] = int(value))
+		row.add_child(threshold)
+		add_label(":", 16, row)
+		add_options(action_names, action_index(rule["action"]), row).item_selected.connect(
+			func(index: int) -> void: rule["action"] = index_action(index))
+		add_button("Tirar", func() -> void:
+			draft_rules.remove_at(i)
+			draw(dragon_id), row)
+	add_button("+ Regra", func() -> void:
+		draft_rules.append(game.rules.new_routine_rule())
+		draw(dragon_id))
+
+	add_label("Refeição (a primeira regra verdadeira decide, com a Fome depois da partida):")
+	var meal_names: Array[String] = []
+	for meal in MEAL_NAMES.size():
+		meal_names.append("%s (%d por semana)" % [MEAL_NAMES[meal], game.rules.state_rules.meal_costs[meal]])
+	for i in draft_meal_rules.size():
+		var rule := draft_meal_rules[i]
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		add_label("Se a Fome for", 16, row)
+		add_options(Routine.COMPARATOR_TEXTS, rule["comparator"], row).item_selected.connect(
+			func(index: int) -> void: rule["comparator"] = index)
+		var threshold := SpinBox.new()
+		threshold.min_value = Dragon.MIN_HUNGER
+		threshold.max_value = Dragon.MAX_HUNGER
+		threshold.value = rule["threshold"]
+		threshold.value_changed.connect(func(value: float) -> void: rule["threshold"] = int(value))
+		row.add_child(threshold)
+		add_label(":", 16, row)
+		add_options(meal_names, rule["meal"], row).item_selected.connect(
+			func(index: int) -> void: rule["meal"] = index)
+		add_button("Tirar", func() -> void:
+			draft_meal_rules.remove_at(i)
+			draw(dragon_id), row)
+	var else_row := HBoxContainer.new()
+	content.add_child(else_row)
+	add_label("Senão:", 16, else_row)
+	add_options(meal_names, draft_default_meal, else_row).item_selected.connect(
+		func(index: int) -> void: draft_default_meal = index)
+	add_button("+ Regra de refeição", func() -> void:
+		draft_meal_rules.append(game.rules.new_meal_rule())
+		draw(dragon_id))
+	add_button("Salvar rotina", func() -> void: on_save_routine(dragon_id))
+	add_template_editor(dragon_id)
+
+
+## Saved routines: a copy of the list, the rules and the meal, with a name (vault/llm/Treino semanal.md, Rotina salva).
+func add_template_editor(dragon_id: int) -> void:
+	add_label("Modelos de rotina", 22)
+	add_label("O modelo guarda a rotina salva do dragão. Aplicar um modelo copia a lista, as regras e a refeição, e a lista recomeça do passo 1.").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var save_row := HBoxContainer.new()
+	content.add_child(save_row)
+	var name_field := LineEdit.new()
+	name_field.placeholder_text = "Nome do modelo"
+	name_field.custom_minimum_size.x = 160
+	save_row.add_child(name_field)
+	add_button("Salvar como modelo", func() -> void:
+		on_template_command(dragon_id, game.save_template(dragon_id, name_field.text), draw), save_row)
+	for i in game.templates.size():
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		var field := LineEdit.new()
+		field.text = game.templates[i]["name"]
+		field.custom_minimum_size.x = 160
+		row.add_child(field)
+		add_button("Aplicar", func() -> void: on_template_command(dragon_id, game.apply_template(i, dragon_id), open), row)
+		add_button("Renomear", func() -> void: on_template_command(dragon_id, game.rename_template(i, field.text), draw), row)
+		add_button("Apagar", func() -> void: on_template_command(dragon_id, game.delete_template(i), draw), row)
+
+
+## Saves after a template command, then redraws the sheet. Only "Aplicar" uses open, which
+## resets the draft to the new routine; the others keep the draft the player is editing.
+func on_template_command(dragon_id: int, result: String, redraw: Callable) -> void:
+	refusal = result
+	if refusal == "":
+		save_now()
+	redraw.call(dragon_id)
+
+
+## Option index of an action: the 7 trainings first, then rest, then work.
+func action_index(action: int) -> int:
+	if action == Routine.WORK:
+		return TRAINING_NAMES.size() + 1
+	return TRAINING_NAMES.size() if action == Routine.REST else action
+
+
+func index_action(index: int) -> int:
+	if index == TRAINING_NAMES.size() + 1:
+		return Routine.WORK
+	return Routine.REST if index == TRAINING_NAMES.size() else index
+
+
+## Checks the meal first, so a refusal changes nothing.
+func on_save_routine(dragon_id: int) -> void:
+	refusal = Routine.meal_error(draft_meal_rules, draft_default_meal, game.rules.routine_max_meal_rules)
+	if refusal == "":
+		refusal = game.set_routine(dragon_id, draft_steps, draft_rules)
+	if refusal == "":
+		refusal = game.set_meal_routine(dragon_id, draft_meal_rules, draft_default_meal)
+	if refusal == "":
+		save_now()
+	draw(dragon_id)

@@ -5488,11 +5488,10 @@ func test_saved_routine_and_template_accept_the_work() -> bool:
 
 
 func test_screens_show_the_effect_of_the_week_on_each_state_attribute() -> bool:
-	var main := load("res://scenes/main.gd")
-	check(main.state_change_text([40, 20, 10, 0], [52, 22, 6, -1])
+	check(Screen.state_change_text([40, 20, 10, 0], [52, 22, 6, -1])
 		== "Fadiga 40 → 52 — Tensão 20 → 22 — Motivação 10 → 6 — Fome 0 → -1",
 		"the text has each value at the start of the week and before the match (got %s)"
-		% main.state_change_text([40, 20, 10, 0], [52, 22, 6, -1]))
+		% Screen.state_change_text([40, 20, 10, 0], [52, 22, 6, -1]))
 	return true
 
 
