@@ -290,6 +290,7 @@ func _initialize() -> void:
 		"test_top_bar_terms_have_hints",
 		"test_week_terms_have_hints",
 		"test_welcome_card_shows_only_before_the_first_week",
+		"test_fight_preparation_shows_the_2_histories_side_by_side_in_equal_panels",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -5971,7 +5972,10 @@ func test_top_bar_terms_have_hints() -> bool:
 func hinted_terms(node: Node) -> Array[String]:
 	var terms: Array[String] = []
 	for child in node.get_children():
-		if child is Control and not child.is_queued_for_deletion():
+		# A node waiting for queue_free is from the screen before.
+		if child.is_queued_for_deletion():
+			continue
+		if child is Control:
 			for part in hint_of(child).split("\n\n", false):
 				terms.append(part.get_slice(":", 0))
 		terms.append_array(hinted_terms(child))
@@ -6014,3 +6018,71 @@ func test_welcome_card_shows_only_before_the_first_week() -> bool:
 		"the welcome card does not come back when the save opens")
 	main.free()
 	return true
+
+
+# --- Competition screens (spec #115, ticket #122) ---
+
+## A game with a Campeonato match of Ignis this week. Returns the game.
+func game_with_a_championship_match() -> Game:
+	var game := Game.start(load_rules(), 7)
+	game.enter_championship(game.dragons[0].id)
+	while game.championship_match().is_empty() and game.week < 40:
+		game.advance_week()
+	check(not game.championship_match().is_empty(), "Ignis has a Campeonato match this week")
+	return game
+
+
+## The first label with this text under the node, or null.
+func find_label(node: Node, text: String) -> Label:
+	for child in node.get_children():
+		# A node waiting for queue_free is from the screen before.
+		if child.is_queued_for_deletion():
+			continue
+		if child is Label and child.text == text:
+			return child
+		var found := find_label(child, text)
+		if found != null:
+			return found
+	return null
+
+
+## The panel (card) that holds a node, or null.
+func panel_of(node: Node) -> PanelContainer:
+	while node != null and not node is PanelContainer:
+		node = node.get_parent()
+	return node
+
+
+## The 2 histories are in 2 panels of the same row, and the 2 panels have the same width.
+func check_histories_side_by_side(main: Control, screen: String, dragon: String, rival: String) -> void:
+	var dragon_label := find_label(main.content, "Histórico de %s" % dragon)
+	var rival_label := find_label(main.content, "Histórico de %s" % rival)
+	check(dragon_label != null and rival_label != null, "the %s screen shows the 2 histories" % screen)
+	if dragon_label == null or rival_label == null:
+		return
+	var left := panel_of(dragon_label)
+	var right := panel_of(rival_label)
+	check(left != null and right != null and left != right and left.get_parent() == right.get_parent()
+		and left.get_parent() is HBoxContainer, "on the %s screen the 2 histories are panels side by side" % screen)
+	if left == null or right == null:
+		return
+	check(left.size_flags_horizontal & Control.SIZE_EXPAND and right.size_flags_horizontal & Control.SIZE_EXPAND
+		and left.size_flags_stretch_ratio == right.size_flags_stretch_ratio,
+		"on the %s screen the 2 history panels have the same width" % screen)
+
+
+func test_fight_preparation_shows_the_2_histories_side_by_side_in_equal_panels() -> bool:
+	var game := game_with_a_championship_match()
+	var ignis: Dragon = game.dragons[0]
+	var main := open_main_scene(game)
+	main.open_screen("championship")
+	check_histories_side_by_side(main, "championship", ignis.name,
+		game.championship.rivals[game.championship_match()["opponent"]].name)
+	main.open_screen("friendly", [ignis.id])
+	var opponent := game.friendly_opponent(ignis.id)
+	check(opponent != null, "Ignis has an opponent for the Amistoso")
+	if opponent != null:
+		check_histories_side_by_side(main, "friendly", ignis.name, opponent.name)
+	main.free()
+	return true
+

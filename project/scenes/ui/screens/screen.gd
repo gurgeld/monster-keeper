@@ -333,15 +333,15 @@ func add_history(title: String, history: FightHistory, parent: Node = content) -
 	add_label("Guarda: %s" % counts_text(GUARD_NAMES, history.guard_counts), 14, parent)
 
 
-## The history of the dragon and the one of its opponent, side by side (vault/llm/Batalha.md).
+## The history of the dragon and the one of its opponent, side by side in 2 panels of the same width
+## (vault/llm/Batalha.md).
 func add_histories(dragon_id: int, rival: Rival) -> void:
 	var dragon := game.dragon_of(dragon_id)
 	var row := HBoxContainer.new()
 	content.add_child(row)
 	for side: Array in [[dragon.name, dragon.history], [rival.name, rival.history]]:
-		var box := VBoxContainer.new()
-		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(box)
+		var box := Components.card(row)
+		box.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		add_history(side[0], side[1], box)
 
 
