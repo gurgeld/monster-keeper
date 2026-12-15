@@ -274,6 +274,8 @@ func _initialize() -> void:
 		"test_main_scene_opens_every_screen_of_a_new_game",
 		"test_main_scene_opens_every_screen_of_a_game_of_many_weeks",
 		"test_top_bar_follows_the_weeks_the_purchases_and_the_sales",
+		"test_glossary_gives_the_definition_of_a_known_term_only",
+		"test_glossary_has_the_text_of_the_vault",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -5662,4 +5664,30 @@ func test_top_bar_follows_the_weeks_the_purchases_and_the_sales() -> bool:
 	check(game.money > money, "the egg is sold")
 	check_top_bar(main, "eggs")
 	main.free()
+	return true
+
+
+# --- Hints of the Glossário (spec #115, seam 2) ---
+
+func test_glossary_gives_the_definition_of_a_known_term_only() -> bool:
+	check(Glossary.definition("Vitalidade") == "quanto dano o dragão aguenta numa luta. É a média dos 6 stats treináveis × o fator de idade. Não é treinada e é cheia em toda luta.",
+		"a known term gives its definition (got %s)" % Glossary.definition("Vitalidade"))
+	check(Glossary.definition("Abacaxi") == "", "an unknown term gives an empty text")
+	return true
+
+
+## The 2 copies change together: each definition of the data file is in vault/llm/Glossário.md, as
+## "**Term**: definition." The vault term may have more words or brackets, e.g. "Campeonato (Real)" or
+## "Torneio (Imperial)".
+func test_glossary_has_the_text_of_the_vault() -> bool:
+	var vault := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../vault/llm/Glossário.md"))
+	check(not vault.is_empty(), "the test reads the Glossário of the vault")
+	var terms: Dictionary = (load(Glossary.PATH) as Glossary).terms
+	check(terms.size() > 50, "the data file has the terms the UI shows")
+	for term: String in terms:
+		var found := false
+		for line in vault.split("\n"):
+			if line.replace("(", "").replace(")", "").begins_with("**" + term) and line.contains("**: " + terms[term] + " Ver [["):
+				found = true
+		check(found, "the definition of %s is the text of the vault" % term)
 	return true
