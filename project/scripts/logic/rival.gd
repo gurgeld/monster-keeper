@@ -14,6 +14,8 @@ var stats: Array[int] = []
 var career := 0
 ## Seasons it finished.
 var seasons := 0
+## The last fights and the counts of the season (vault/llm/Batalha.md, Histórico das escolhas).
+var history := FightHistory.new()
 
 
 ## The values a fight uses, with the fixed age of a Rival and Fadiga and Tensão 0.
@@ -21,7 +23,10 @@ func duelist(age: int) -> Duelist:
 	var resistances: Array[float] = []
 	for index in Genome.RESISTANCE_COUNT:
 		resistances.append(genome.bonus(index))
-	return Duelist.new(stats.duplicate(), resistances, age)
+	var duelist := Duelist.new(stats.duplicate(), resistances, age)
+	duelist.name = name
+	duelist.history = history
+	return duelist
 
 
 func bonus() -> Array[float]:

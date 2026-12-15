@@ -117,7 +117,7 @@ func _train(rival: Rival, weeks: int) -> void:
 
 
 ## Week 1 of a year: the Rivais that left go away (except the kept ones: the Rivais of the Torneio
-## Imperial), each Rival trains, and the seed draws the labels.
+## Imperial), the counts of the history restart, each Rival trains, and the seed draws the labels.
 func start_season(new_year: int, kept: Array[int] = []) -> void:
 	year = new_year
 	var members := {}
@@ -130,6 +130,8 @@ func start_season(new_year: int, kept: Array[int] = []) -> void:
 	for id: int in rivals.keys():
 		if not members.has(id):
 			rivals.erase(id)
+		else:
+			rivals[id].history.restart_counts()
 	tables = []
 	for kingdom in divisions.size():
 		tables.append([])
@@ -170,8 +172,10 @@ func play_week(week_of_year: int, player: Duelist = null) -> Array[Dictionary]:
 					bout["result"] = FightRules.Y_WINS if a == PLAYER else FightRules.X_WINS
 					bout["walkover"] = true
 				else:
-					bout["result"] = FightRules.fight(player if a == PLAYER else _duelist(a),
-						player if b == PLAYER else _duelist(b), game_rules.fight_balance)
+					var x := player if a == PLAYER else _duelist(a)
+					var y := player if b == PLAYER else _duelist(b)
+					bout["result"] = FightRules.fight(x, y, game_rules.fight_balance)
+					FightHistory.record(x, y, bout["result"])
 				played.append(bout)
 	results.append_array(played)
 	return played
