@@ -38,7 +38,7 @@ func bonus() -> Array[float]:
 
 func to_dict() -> Dictionary:
 	return {"id": id, "name": name, "genome": genome.to_text(), "stats": stats.duplicate(), "career": career,
-		"seasons": seasons}
+		"seasons": seasons, "history": history.to_dict()}
 
 
 static func from_dict(data: Dictionary) -> Rival:
@@ -49,4 +49,5 @@ static func from_dict(data: Dictionary) -> Rival:
 	rival.stats.assign(data["stats"].map(func(value: Variant) -> int: return int(value)))
 	rival.career = int(data["career"])
 	rival.seasons = int(data["seasons"])
+	rival.history = FightHistory.from_dict(data["history"])
 	return rival

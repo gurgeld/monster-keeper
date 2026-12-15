@@ -204,6 +204,8 @@ func _initialize() -> void:
 		"test_championship_and_imperial_fights_go_in_the_history_also_between_rivals",
 		"test_defeat_by_walkover_does_not_go_in_the_history",
 		"test_history_keeps_5_fights_and_the_counts_restart_in_week_1",
+		"test_save_keeps_the_history_of_the_dragons_and_the_rivals",
+		"test_version_9_save_gets_an_empty_history",
 		"test_friendly_entry_refusals",
 		"test_refusal_turns_a_friendly_into_a_defeat_by_walkover",
 		"test_1_competition_per_dragon_per_week",
@@ -4120,6 +4122,59 @@ func test_history_keeps_5_fights_and_the_counts_restart_in_week_1() -> bool:
 		"the counts of the dragon restart in week 1")
 	check(rival.history.recent.size() == FightHistory.SIZE and dragon.history.recent.size() == FightHistory.SIZE,
 		"the last fights stay in week 1")
+	return true
+
+
+func test_save_keeps_the_history_of_the_dragons_and_the_rivals() -> bool:
+	var game := game_in_championship(565, all_stats(520))
+	var dragon: Dragon = game.dragons[0]
+	game.enter_championship(dragon.id)
+	game.set_fight_choice(dragon.id, Duelist.BITE, Duelist.FIRE)
+	advance_to(game, 20)
+	var data := SaveFormat.make(game, {})
+	var parsed := SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a save with histories opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	var loaded_dragon: Dragon = loaded.dragons[0]
+	check(loaded_dragon.history.recent == dragon.history.recent and loaded_dragon.history.focus_counts == dragon.history.focus_counts
+		and loaded_dragon.history.guard_counts == dragon.history.guard_counts, "the history of the dragon survives the save")
+	var all_same := true
+	for id: int in game.championship.rivals:
+		var history: FightHistory = game.championship.rivals[id].history
+		var loaded_history: FightHistory = loaded.championship.rivals[id].history
+		all_same = all_same and loaded_history.recent == history.recent and loaded_history.focus_counts == history.focus_counts \
+			and loaded_history.guard_counts == history.guard_counts
+	check(all_same, "the histories of the Rivais survive the save")
+	check(loaded_dragon.history.recent[0]["result"] is int and loaded_dragon.history.recent[0]["attacks"][0] is int,
+		"the numbers of the history are whole numbers after the save")
+	data["game"]["dragons"][0]["history"]["recent"][0].erase("guard")
+	check(SaveFormat.parse(JSON.stringify(data))["status"] == SaveFormat.Status.INVALID, "a fight with no Guarda is invalid")
+	data = SaveFormat.make(game, {})
+	data["game"]["championship"]["rivals"][0]["history"]["focus_counts"] = [0, 0, 0]
+	check(SaveFormat.parse(JSON.stringify(data))["status"] == SaveFormat.Status.INVALID, "counts with no Livre are invalid")
+	data = SaveFormat.make(game, {})
+	data["game"]["dragons"][0].erase("history")
+	check(SaveFormat.parse(JSON.stringify(data))["status"] == SaveFormat.Status.INVALID, "a dragon with no history is invalid")
+	return true
+
+
+func test_version_9_save_gets_an_empty_history() -> bool:
+	check(SaveFormat.CURRENT_VERSION >= 10, "the history changes the save version")
+	var game := game_in_championship(566, all_stats(520))
+	game.enter_championship(game.dragons[0].id)
+	advance_to(game, 20)
+	var data := SaveFormat.make(game, {})
+	data["save_version"] = 9
+	data["game"]["dragons"][0].erase("history")
+	for rival: Dictionary in data["game"]["championship"]["rivals"]:
+		rival.erase("history")
+	var parsed := SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a version 9 save opens")
+	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(loaded.dragons[0].history.recent.is_empty() and loaded.dragons[0].history.focus_counts == [0, 0, 0, 0]
+		and loaded.dragons[0].history.guard_counts == [0, 0, 0, 0], "the dragon gets an empty history")
+	check(loaded.championship.rivals.values().all(func(rival: Rival) -> bool:
+		return rival.history.recent.is_empty() and rival.history.focus_counts == [0, 0, 0, 0]), "the Rivais get an empty history")
 	return true
 
 

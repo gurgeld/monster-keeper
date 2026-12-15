@@ -377,7 +377,8 @@ static func dict_error(data: Variant) -> String:
 static func _is_rival(rival: Variant) -> bool:
 	return Game._has_whole_numbers(rival, ["id", "career", "seasons"]) and rival.get("name") is String \
 		and Genome.is_valid_text(rival.get("genome")) \
-		and Game._is_list_of(rival.get("stats"), Game._is_whole_number) and rival["stats"].size() == TrainingRules.Stat.size()
+		and Game._is_list_of(rival.get("stats"), Game._is_whole_number) and rival["stats"].size() == TrainingRules.Stat.size() \
+		and FightHistory.is_valid(rival.get("history"))
 
 
 static func from_dict(data: Dictionary, rules_of_game: GameRules, seed_of_game: int) -> Championship:

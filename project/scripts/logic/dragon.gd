@@ -119,6 +119,7 @@ func to_dict() -> Dictionary:
 		"recovery_weeks": recovery_weeks,
 		"focus": focus,
 		"guard": guard,
+		"history": history.to_dict(),
 	}
 
 
@@ -146,6 +147,7 @@ static func from_dict(data: Dictionary) -> Dragon:
 	dragon.recovery_weeks = int(data.get("recovery_weeks", 0))
 	dragon.focus = int(data["focus"])
 	dragon.guard = int(data["guard"])
+	dragon.history = FightHistory.from_dict(data["history"])
 	return dragon
 
 

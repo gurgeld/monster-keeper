@@ -7,7 +7,7 @@ extends RefCounted
 ## INVALID is a broken file: the store tries the backup.
 enum Status { OK, NEWER, INVALID, CANNOT_MIGRATE }
 
-const CURRENT_VERSION := 9
+const CURRENT_VERSION := 10
 ## Version 1 is the old design (monsters with breeds). It cannot become a dragon save
 ## (vault/llm/Save.md, Migração impossível).
 const OLD_DESIGN_TEXT := "Este save é do design antigo e não abre nesta versão do jogo."
@@ -26,7 +26,8 @@ static func migrations() -> Array[Callable]:
 		_meal_in_the_routine,
 		_friendly_marks,
 		_starting_dragon,
-		_free_and_open]
+		_free_and_open,
+		_empty_history]
 
 
 ## 3 -> 4: a save from before the starting egg does not show the choice (vault/llm/Ovo.md, Ovo inicial).
@@ -103,6 +104,20 @@ static func _free_and_open(data: Dictionary) -> Variant:
 		if dragon is Dictionary:
 			dragon["focus"] = Duelist.FREE
 			dragon["guard"] = Duelist.OPEN
+	return data
+
+
+## 9 -> 10: every dragon and Rival gets an empty history of fights (v0.5, issue #112).
+static func _empty_history(data: Dictionary) -> Variant:
+	var game: Variant = data.get("game")
+	if not game is Dictionary:
+		return data
+	var owners: Array = game.get("dragons", []).duplicate()
+	if game.get("championship") is Dictionary:
+		owners.append_array(game["championship"].get("rivals", []))
+	for owner: Variant in owners:
+		if owner is Dictionary:
+			owner["history"] = FightHistory.new().to_dict()
 	return data
 
 

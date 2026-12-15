@@ -40,3 +40,31 @@ func _add(opponent: String, duelist: Duelist, result: int) -> void:
 	recent.resize(mini(recent.size(), SIZE))
 	focus_counts[duelist.focus] += 1
 	guard_counts[duelist.guard] += 1
+
+
+func to_dict() -> Dictionary:
+	return {"recent": recent.duplicate(true), "focus_counts": focus_counts.duplicate(),
+		"guard_counts": guard_counts.duplicate()}
+
+
+## True if from_dict can read data.
+static func is_valid(data: Variant) -> bool:
+	if not data is Dictionary:
+		return false
+	for key: String in ["focus_counts", "guard_counts"]:
+		if not (Game._is_list_of(data.get(key), Game._is_whole_number) and data[key].size() == 4):
+			return false
+	return Game._is_list_of(data.get("recent"), func(fight: Variant) -> bool:
+		return Game._has_whole_numbers(fight, ["focus", "guard", "result"]) and fight.get("opponent") is String \
+			and int(fight["focus"]) in range(Duelist.FREE + 1) and int(fight["guard"]) in range(Duelist.OPEN + 1) \
+			and Game._is_list_of(fight.get("attacks"), Game._is_whole_number))
+
+
+static func from_dict(data: Dictionary) -> FightHistory:
+	var history := FightHistory.new()
+	for fight: Dictionary in data["recent"]:
+		history.recent.append({"opponent": fight["opponent"], "focus": int(fight["focus"]), "guard": int(fight["guard"]),
+			"attacks": fight["attacks"].map(func(attack: Variant) -> int: return int(attack)), "result": int(fight["result"])})
+	history.focus_counts.assign(data["focus_counts"].map(func(count: Variant) -> int: return int(count)))
+	history.guard_counts.assign(data["guard_counts"].map(func(count: Variant) -> int: return int(count)))
+	return history
