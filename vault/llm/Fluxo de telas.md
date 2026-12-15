@@ -26,6 +26,26 @@ Decidido na revisão das mudanças da v0.5 (`vault/human/changes-v0-5.md`).
 - **Foco e Guarda:** a escolha fica na tela de inscrição e preparação da luta, com o histórico do dragão e o do Rival lado a lado. Ver [[Batalha]], "Foco e Guarda".
 - **Tela do Rival:** temperamento, últimas 5 lutas e contagens da temporada. A ficha do dragão do jogador mostra o mesmo histórico.
 
+## Mudanças da v0.6
+
+Decidido numa sessão de perguntas com o Daniel (grill), em 2026-12-15. Spec: issue #115. O estilo visual (cores, fonte, cartões, palavras de estado) está em [[Estilo da interface]]. Estas regras valem sobre o resto da nota. A "semana guiada" continua.
+
+- **Barra do topo:** todas as telas têm uma barra fixa com a semana, o dinheiro, as vagas, o prestígio e o botão **← Semana**. Na tela da Semana, o botão fica desativado. Os números saem da tela da Semana.
+- **Grupos do "Mais":** **Competir** (Campeonato, Torneio Imperial, Amistoso), **Rancho** (Loja, Ovos, Procriação, Vagas e venda) e **Registros** (Caderno de palavras, Memorial, Jogo).
+  *Mudança:* antes, os 10 botões tinham o mesmo peso.
+- **Tela da Semana:** cada dragão tem um cartão, com barras para os atributos de estado. A barra mostra o número, uma palavra curta e a mudança até a luta da semana (▲12, ▼6).
+  *Mudança:* substitui o texto "Fadiga 40 → 52" da v0.5. O relatório da semana fica em cartões com a cor do tipo (bom, atenção, perigo).
+- **Ficha em 2 colunas:**
+  - Esquerda: resumo (nome, sexo, fase e idade, vitórias, Poder, Vitalidade, gestação), barras de estado, stats e resistências, histórico de lutas.
+  - Direita: **grade de 12 semanas** e, logo abaixo, a rotina (lista, regras e refeição). A grade mostra só o plano da lista e os torneios; as regras podem mudar a ação na semana.
+  - No fim: Renomear e Vender. Vender fica separado e vermelho.
+  **Por quê:** o jogador vê o dragão e a rotina ao mesmo tempo. Quando ele muda a rotina, a grade logo acima muda.
+- **Preparação da luta:** na tela do Campeonato, o histórico do dragão e o do Rival ficam lado a lado, em painéis iguais.
+- **Boas-vindas:** na Semana 1 de um jogo novo, um cartão explica o ciclo em 3 frases. O cartão some depois da primeira semana.
+  *Mudança:* "Novo jogo" ainda leva à Semana 1 sem tutorial. O cartão não é um tutorial.
+- **Dicas:** quando o mouse fica sobre um termo do [[Glossário]], uma dica mostra a definição.
+- **Versão:** "v0.6" no canto inferior direito.
+
 ## Ordem
 
 1. **Novo jogo** → tela da **Semana 1**, com a pendência "Compre um ovo na loja". Não há tutorial nesta versão. *Substituído (v0.4):* ver "Mudanças da v0.4".
