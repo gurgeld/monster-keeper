@@ -296,6 +296,7 @@ func _initialize() -> void:
 		"test_sheet_shows_2_columns_the_grid_over_the_routine_and_a_red_sale",
 		"test_fight_preparation_shows_the_2_histories_side_by_side_in_equal_panels",
 		"test_competition_terms_have_hints",
+		"test_a_new_screen_opens_at_the_top_and_a_redraw_keeps_the_scroll",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -6238,5 +6239,31 @@ func test_competition_terms_have_hints() -> bool:
 		var terms := hinted_terms(main.content)
 		for term: String in cases[screen][1]:
 			check(term in terms, "the %s screen has the hint of %s (got %s)" % [screen, term, terms])
+	main.free()
+	return true
+
+
+# --- Scroll of the screens (spec #115, review) ---
+
+## A new screen opens at its top. A redraw of the same screen after a command (e.g. a change of the
+## routine on the sheet) keeps the place of the player.
+func test_a_new_screen_opens_at_the_top_and_a_redraw_keeps_the_scroll() -> bool:
+	var main := open_main_scene()
+	var scroll: ScrollContainer = main.get_node("Layout/Margin/Scroll")
+	var dragon: Dragon = main.game.dragons[0]
+	# The test has no frame, so the container does not measure the content: the scroll gets a range here.
+	scroll.get_v_scroll_bar().max_value = 10000
+	scroll.scroll_vertical = 40
+	check(scroll.scroll_vertical == 40, "the Week is scrolled")
+	main.open_screen("sheet", [dragon.id])
+	check(scroll.scroll_vertical == 0, "the sheet opens at its top (got %d)" % scroll.scroll_vertical)
+	scroll.scroll_vertical = 40
+	var step: OptionButton = main.content.find_children("*", "OptionButton", true, false)[0]
+	step.select(0)
+	step.item_selected.emit(0)
+	(main.screen("sheet") as SheetScreen).draw(dragon.id)
+	check(scroll.scroll_vertical == 40, "a redraw of the sheet keeps the scroll (got %d)" % scroll.scroll_vertical)
+	main.open_screen("week")
+	check(scroll.scroll_vertical == 0, "the Week opens at its top (got %d)" % scroll.scroll_vertical)
 	main.free()
 	return true

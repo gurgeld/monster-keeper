@@ -36,7 +36,10 @@ var notice := ""
 ## Screen ID → Screen. One of each, made when it first opens, so a screen keeps its choices
 ## (e.g. the kingdom of the Campeonato) between visits.
 var screens := {}
+## The ID of the screen in the content. A new screen opens at its top; a redraw keeps the scroll.
+var current_screen := ""
 
+@onready var scroll: ScrollContainer = $Layout/Margin/Scroll
 @onready var content: VBoxContainer = $Layout/Margin/Scroll/Content
 ## The bar at the top of every screen, out of the scroll: the week, the money, the slots, the
 ## prestige and "← Semana". The theme is res://ui/theme.tres (project setting gui/theme/custom).
@@ -89,6 +92,9 @@ func add_version_label() -> void:
 ## [id], the Campeonato takes an optional [kingdom] and the Amistoso an optional [dragon_id].
 func open_screen(screen_id: String, args := []) -> void:
 	week_button.disabled = screen_id == "week"
+	if screen_id != current_screen:
+		scroll.scroll_vertical = 0
+		current_screen = screen_id
 	screen(screen_id).callv("open", args)
 
 
