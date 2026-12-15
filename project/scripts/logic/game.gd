@@ -59,8 +59,6 @@ var friendlies: Array[Dictionary] = []
 var templates: Array[Dictionary] = []
 ## The prestige of the player, 0 to rules.max_prestige (vault/llm/Prestígio.md).
 var prestige := 0
-## A new game starts with the choice of 1 of the starting eggs (vault/llm/Ovo.md, Ovo inicial).
-var starting_egg_chosen := false
 
 
 func _init(game_rules: GameRules, new_game_seed: int) -> void:
@@ -71,6 +69,26 @@ func _init(game_rules: GameRules, new_game_seed: int) -> void:
 	championship = Championship.new(rules, game_seed)
 	imperial = Imperial.new(championship)
 	_refresh_shop()
+
+
+## A new game: the world of the Rivais and the starting dragon in the ranch (vault/llm/Ovo.md, Dragão inicial).
+static func start(game_rules: GameRules, new_game_seed: int) -> Game:
+	var game := Game.new(game_rules, new_game_seed)
+	game.create_world()
+	game.dragons.append(starting_dragon(game_rules, game.new_entity_id()))
+	return game
+
+
+## The starting dragon with this ID. Its state attributes are 0 and its routine is the one of a new dragon.
+static func starting_dragon(game_rules: GameRules, dragon_id: int) -> Dragon:
+	var dragon := Dragon.new()
+	dragon.id = dragon_id
+	dragon.name = game_rules.starting_dragon_name
+	dragon.sex = Dragon.Sex.FEMALE
+	dragon.genome = Genome.parse(game_rules.starting_dragon_genome)
+	dragon.stats = game_rules.starting_dragon_stats.duplicate()
+	dragon.age = game_rules.starting_dragon_age
+	return dragon
 
 
 ## The world of the Rivais for a new game: the hidden seasons, then the season of year 1
@@ -327,32 +345,6 @@ func _has_ready_pair() -> bool:
 			if breeding_block(father.id, mother.id) == "":
 				return true
 	return false
-
-
-## The starting eggs the player can choose, or none after the choice. Each one has its own seed.
-func starting_eggs() -> Array[Egg]:
-	var offered: Array[Egg] = []
-	if starting_egg_chosen:
-		return offered
-	for i in rules.starting_egg_genomes.size():
-		offered.append(Egg.from_fixed_genome(Genome.parse(rules.starting_egg_genomes[i]),
-			event_seed(game_seed, 0, i, "starting_egg")))
-	return offered
-
-
-## Stores the starting egg at this position, with no cost. The other ones are gone.
-## Returns "" on success, or the reason for the refusal.
-func choose_starting_egg(index: int) -> String:
-	if starting_egg_chosen:
-		return "O ovo inicial já foi escolhido."
-	var offered := starting_eggs()
-	if index < 0 or index >= offered.size():
-		return "Este ovo inicial não existe."
-	var egg := offered[index]
-	egg.id = new_entity_id()
-	eggs.append(egg)
-	starting_egg_chosen = true
-	return ""
 
 
 ## Buys the egg at this position in the shop. The egg gets its ID and its genome now.
@@ -1373,7 +1365,6 @@ func to_dict() -> Dictionary:
 		"imperial_entry": imperial_entry.duplicate(),
 		"templates": templates.duplicate(true),
 		"prestige": prestige,
-		"starting_egg_chosen": starting_egg_chosen,
 	}
 
 
@@ -1421,9 +1412,6 @@ static func dict_error(data: Dictionary) -> String:
 	# A game dict with no "prestige" (as the old saves of the migration tests) has prestige 0.
 	if not _is_whole_number(data.get("prestige", 0)):
 		return "O prestígio não é um número inteiro."
-	# A game dict with no "starting_egg_chosen" (as the old saves of the migration tests) has the choice made.
-	if not data.get("starting_egg_chosen", true) is bool:
-		return "O campo \"starting_egg_chosen\" não é verdadeiro ou falso."
 	# A game dict with no "championship" (as the old saves of the migration tests) reads as an empty one.
 	if data.has("championship"):
 		var error := Championship.dict_error(data["championship"])
@@ -1589,7 +1577,6 @@ static func from_dict(data: Dictionary, game_rules: GameRules) -> Game:
 		game.templates.append({"name": template["name"], "steps": routine.steps, "rules": routine.rules,
 			"meal_rules": routine.meal_rules, "default_meal": routine.default_meal})
 	game.prestige = int(data.get("prestige", 0))
-	game.starting_egg_chosen = data.get("starting_egg_chosen", true)
 	if data.has("championship"):
 		game.championship = Championship.from_dict(data["championship"], game_rules, game.game_seed)
 	game.imperial = Imperial.new(game.championship)
