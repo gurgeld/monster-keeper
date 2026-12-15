@@ -102,8 +102,13 @@ func play_week(week_of_year: int, player: Duelist = null, player_vitality := 0.0
 		else:
 			var x := player if a == Championship.PLAYER else _duelist(a)
 			var y := player if b == Championship.PLAYER else _duelist(b)
+			var week_id := Championship.absolute_week(year, week_of_year)
+			if a != Championship.PLAYER:
+				championship.rivals[a].choose(x, y, week_id, Game.event_seed(championship.game_seed, week_id, a, "imperial_choice"))
+			if b != Championship.PLAYER:
+				championship.rivals[b].choose(y, x, week_id, Game.event_seed(championship.game_seed, week_id, b, "imperial_choice"))
 			bout["result"] = FightRules.fight(x, y, championship.game_rules.fight_balance)
-			FightHistory.record(x, y, bout["result"])
+			FightHistory.record(x, y, bout["result"], week_id)
 		bout["winner"] = a if bout["result"] == FightRules.X_WINS else b
 		if bout["result"] == FightRules.DRAW:
 			var vitality_a := player_vitality if a == Championship.PLAYER else FightRules.vitality(_duelist(a))

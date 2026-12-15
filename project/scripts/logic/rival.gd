@@ -16,6 +16,14 @@ var career := 0
 var seasons := 0
 ## The last fights and the counts of the season (vault/llm/Batalha.md, Histórico das escolhas).
 var history := FightHistory.new()
+## RivalChoice.STUBBORN, STUDIOUS, CLEVER or UNPREDICTABLE. It does not change.
+var temperament := RivalChoice.STUBBORN
+
+
+## The temperament of the Rival with this ID, by its seed: 25% each (vault/llm/Rivais.md, Temperamento).
+static func roll_temperament(seed_of_game: int, id: int) -> int:
+	var rival_seed := Game.event_seed(seed_of_game, 0, id, "rival")
+	return Game.event_seed(rival_seed, 0, 0, "temperament") % RivalChoice.NAMES.size()
 
 
 ## The values a fight uses, with the fixed age of a Rival and Fadiga and Tensão 0.
@@ -29,6 +37,14 @@ func duelist(age: int) -> Duelist:
 	return duelist
 
 
+## Sets the Foco and the Guarda of me, the duelist of this Rival, against opponent: with the history
+## of the opponent until the week before week_id (absolute week), not its choice of this fight.
+func choose(me: Duelist, opponent: Duelist, week_id: int, choice_seed: int) -> void:
+	var choice := RivalChoice.choose(temperament, me, opponent, opponent.history.before_week(week_id), choice_seed)
+	me.focus = choice[0]
+	me.guard = choice[1]
+
+
 func bonus() -> Array[float]:
 	var result: Array[float] = []
 	for stat in TrainingRules.Stat.size():
@@ -38,7 +54,7 @@ func bonus() -> Array[float]:
 
 func to_dict() -> Dictionary:
 	return {"id": id, "name": name, "genome": genome.to_text(), "stats": stats.duplicate(), "career": career,
-		"seasons": seasons, "history": history.to_dict()}
+		"seasons": seasons, "history": history.to_dict(), "temperament": temperament}
 
 
 static func from_dict(data: Dictionary) -> Rival:
@@ -50,4 +66,5 @@ static func from_dict(data: Dictionary) -> Rival:
 	rival.career = int(data["career"])
 	rival.seasons = int(data["seasons"])
 	rival.history = FightHistory.from_dict(data["history"])
+	rival.temperament = int(data["temperament"])
 	return rival
