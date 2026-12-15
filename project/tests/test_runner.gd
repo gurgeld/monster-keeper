@@ -1591,8 +1591,8 @@ func test_training_week_follows_the_note_example() -> bool:
 	var dragon: Dragon = game.dragons[0]
 	check(game.set_routine(dragon.id, [GOLPE_TRAINING], []) == "", "the routine can have a training")
 	var report := game.advance_week()
-	check(dragon.stats == [156, 10, 10, 86, 10, 47], "Golpe +56, Velocidade +36, Inteligência +27 (got %s)" % [dragon.stats])
-	check(report["actions"] == [{"dragon": dragon.id, "action": GOLPE_TRAINING, "gains": [56, 0, 0, 36, 0, 27]}],
+	check(dragon.stats == [128, 10, 10, 68, 10, 33], "Golpe +28, Velocidade +18, Inteligência +13 (got %s)" % [dragon.stats])
+	check(report["actions"] == [{"dragon": dragon.id, "action": GOLPE_TRAINING, "gains": [28, 0, 0, 18, 0, 13]}],
 		"the report has the action and the gain of each stat (got %s)" % [report["actions"]])
 	return true
 
@@ -1607,7 +1607,7 @@ func test_training_gain_uses_the_state_of_the_start_of_the_week() -> bool:
 	dragon.motivation = 30
 	dragon.hunger = -20
 	var report := game.advance_week()
-	check(report["actions"][0]["gains"] == [52, 0, 0, 34, 0, 25],
+	check(report["actions"][0]["gains"] == [25, 0, 0, 16, 0, 12],
 		"the gain uses the Fator geral of the start of the week (got %s)" % [report["actions"][0]["gains"]])
 	check(dragon.fatigue == 47 and dragon.motivation == 26, "the Fadiga changes after the gain: 40 + 26 − 19")
 	return true
@@ -1969,7 +1969,7 @@ func test_meal_changes_the_hunger_every_week() -> bool:
 	check(game.set_meal_routine(dragon.id, [], Dragon.Meal.RICH) == "", "the meal changes with no week")
 	game.set_routine(dragon.id, [GOLPE_TRAINING], [])
 	var first := game.advance_week()
-	check(first["actions"][0]["gains"][TrainingRules.Stat.GOLPE] == 56, "the gain uses the Fome of the start of the week")
+	check(first["actions"][0]["gains"][TrainingRules.Stat.GOLPE] == 28, "the gain uses the Fome of the start of the week")
 	var seen: Array = [dragon.hunger]
 	for i in 3:
 		game.advance_week()
@@ -2221,10 +2221,10 @@ func test_training_gain_note_example() -> bool:
 	var rules := training_rules()
 	var points: Array[int] = [100, 10, 10, 50, 10, 20]
 	var bonus: Array[float] = [1.3, 1.0, 1.0, 1.0, 1.0, 1.1]
-	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0)
-	check(gains[TrainingRules.Stat.GOLPE] == 56, "Golpe 100 pts, bonus 130% gains 56")
-	check(gains[TrainingRules.Stat.VELOCIDADE] == 36, "Velocidade 50 pts, bonus 100% gains 36")
-	check(gains[TrainingRules.Stat.INTELIGENCIA] == 27, "Inteligência 20 pts, bonus 110% gains 27")
+	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0, 1.0)
+	check(gains[TrainingRules.Stat.GOLPE] == 28, "Golpe 100 pts, bonus 130% gains 28")
+	check(gains[TrainingRules.Stat.VELOCIDADE] == 18, "Velocidade 50 pts, bonus 100% gains 18")
+	check(gains[TrainingRules.Stat.INTELIGENCIA] == 13, "Inteligência 20 pts, bonus 110% gains 13 (rounded down)")
 	check(gains[TrainingRules.Stat.MORDIDA] == 0, "Golpe training gives nothing to Mordida")
 	return true
 
@@ -2261,7 +2261,7 @@ func test_training_gain_never_negative() -> bool:
 	var bonus: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 	var worst := rules.general_factor(100, 100, -100, 100)
 	for training in TrainingRules.Training.size():
-		for gain in rules.gains(training, points, bonus, worst):
+		for gain in rules.gains(training, points, bonus, worst, 1.0):
 			check(gain >= 0, "training %d gives no negative gain" % training)
 	return true
 
@@ -2270,10 +2270,10 @@ func test_training_gain_stops_at_999() -> bool:
 	var rules := training_rules()
 	var points: Array[int] = [995, 10, 10, 10, 10, 10]
 	var bonus: Array[float] = [1.7, 1.0, 1.0, 1.0, 1.0, 1.0]
-	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0)
+	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0, 1.0)
 	check(gains[TrainingRules.Stat.GOLPE] == 4, "995 pts gains only 4: the excess is lost")
 	points[TrainingRules.Stat.GOLPE] = 999
-	gains = rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0)
+	gains = rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0, 1.0)
 	check(gains[TrainingRules.Stat.GOLPE] == 0, "999 pts gains nothing")
 	return true
 
@@ -3448,9 +3448,9 @@ func test_match_comes_after_the_action_of_the_week() -> bool:
 	var bonus: Array[float] = []
 	for stat in TrainingRules.Stat.size():
 		bonus.append(dragon.bonus(stat))
-	var expected := training.gains(GOLPE_TRAINING, stats, bonus, training.general_factor(0, 0, 0, 0))
+	var expected := training.gains(GOLPE_TRAINING, stats, bonus, training.general_factor(0, 0, 0, 0), 1.0)
 	check(report["actions"][0]["gains"] == expected
-		and expected != training.gains(GOLPE_TRAINING, stats, bonus, training.general_factor(30, 12, motivation, 7)),
+		and expected != training.gains(GOLPE_TRAINING, stats, bonus, training.general_factor(30, 12, motivation, 7), 1.0),
 		"the gain uses the values of the start of the week (got %s, expected %s)" % [report["actions"][0]["gains"], expected])
 	return true
 
@@ -3459,7 +3459,7 @@ func test_match_uses_the_state_after_the_action_of_the_week() -> bool:
 	# Old order: both dragons fight with Fadiga and Tensão 100. New order: the one that rests fights with
 	# Fadiga 81 and Tensão 92, and the one that works (no gain of stats) with 96 and 97.
 	var worse := 0
-	for value in range(300, 1000, 50):
+	for value in range(200, 600, 10):
 		var results := []
 		for action: int in [Routine.REST, Routine.WORK]:
 			var game := game_in_championship(509, all_stats(value))
