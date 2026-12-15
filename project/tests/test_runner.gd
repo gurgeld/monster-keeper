@@ -271,9 +271,19 @@ func _initialize() -> void:
 		"test_saved_routine_and_template_accept_the_work",
 		"test_screens_show_the_version_of_the_project_settings",
 		"test_screens_show_the_effect_of_the_week_on_each_state_attribute",
+		"test_report_items_have_a_kind_good_warning_danger_or_neutral",
+		"test_report_kind_of_a_match_is_good_for_a_win_neutral_for_a_draw_and_warning_for_a_loss",
+		"test_report_kind_of_an_end_is_good_for_a_title_or_a_promotion_and_warning_for_a_relegation",
+		"test_report_kind_of_an_alert_keeps_the_colour_of_the_alert",
+		"test_state_word_and_level_change_at_the_limits_of_the_state_rules",
+		"test_state_words_agree_with_the_sex_of_the_dragon",
+		"test_state_change_shows_as_an_arrow_with_the_difference",
 		"test_main_scene_opens_every_screen_of_a_new_game",
 		"test_main_scene_opens_every_screen_of_a_game_of_many_weeks",
+		"test_main_scene_shows_the_report_after_the_week_buttons",
 		"test_top_bar_follows_the_weeks_the_purchases_and_the_sales",
+		"test_confirm_panel_cancel_does_nothing_and_the_danger_button_runs_the_action",
+		"test_every_confirmation_of_the_screens_uses_the_confirm_panel",
 		"test_glossary_gives_the_definition_of_a_known_term_only",
 		"test_glossary_has_the_text_of_the_vault",
 		"test_a_term_shows_its_definition_in_a_hint",
@@ -5502,9 +5512,134 @@ func test_screens_show_the_effect_of_the_week_on_each_state_attribute() -> bool:
 	return true
 
 
+## The word and the level of a state attribute (spec #115, Palavras de estado).
+func test_state_word_and_level_change_at_the_limits_of_the_state_rules() -> bool:
+	var rules := load_rules()
+	var female := Dragon.Sex.FEMALE
+	var cases := [
+		[StateRules.FATIGUE, 49, "Bem", Components.Kind.GOOD],
+		[StateRules.FATIGUE, 50, "Cansada", Components.Kind.WARNING],
+		[StateRules.FATIGUE, 79, "Cansada", Components.Kind.WARNING],
+		[StateRules.FATIGUE, 80, "Exausta", Components.Kind.DANGER],
+		[StateRules.TENSION, 49, "Bem", Components.Kind.GOOD],
+		[StateRules.TENSION, 50, "Tensa", Components.Kind.WARNING],
+		[StateRules.TENSION, 69, "Tensa", Components.Kind.WARNING],
+		[StateRules.TENSION, 70, "Muito tensa", Components.Kind.DANGER],
+		[StateRules.HUNGER, 49, "Satisfeita", Components.Kind.GOOD],
+		[StateRules.HUNGER, 50, "Com fome", Components.Kind.WARNING],
+		[StateRules.HUNGER, 79, "Com fome", Components.Kind.WARNING],
+		[StateRules.HUNGER, 80, "Faminta", Components.Kind.DANGER],
+		[StateRules.MOTIVATION, 1, "Animada", Components.Kind.GOOD],
+		[StateRules.MOTIVATION, 0, "Desanimada", Components.Kind.WARNING],
+		[StateRules.MOTIVATION, -49, "Desanimada", Components.Kind.WARNING],
+		[StateRules.MOTIVATION, -50, "Rebelde", Components.Kind.DANGER],
+	]
+	for case: Array in cases:
+		var state := StateWords.describe(case[0], case[1], female, rules)
+		check(state == {"word": case[2], "kind": case[3]}, "%s %d is %s, level %d (got %s)"
+			% [Screen.STATE_NAMES[case[0]], case[1], case[2], case[3], state])
+	return true
+
+
+func test_state_words_agree_with_the_sex_of_the_dragon() -> bool:
+	var rules := load_rules()
+	var cases := [
+		[StateRules.FATIGUE, 60, "Cansada", "Cansado"],
+		[StateRules.FATIGUE, 90, "Exausta", "Exausto"],
+		[StateRules.TENSION, 0, "Bem", "Bem"],
+		[StateRules.TENSION, 60, "Tensa", "Tenso"],
+		[StateRules.TENSION, 90, "Muito tensa", "Muito tenso"],
+		[StateRules.HUNGER, 0, "Satisfeita", "Satisfeito"],
+		[StateRules.HUNGER, 60, "Com fome", "Com fome"],
+		[StateRules.HUNGER, 90, "Faminta", "Faminto"],
+		[StateRules.MOTIVATION, 10, "Animada", "Animado"],
+		[StateRules.MOTIVATION, -10, "Desanimada", "Desanimado"],
+		[StateRules.MOTIVATION, -90, "Rebelde", "Rebelde"],
+	]
+	for case: Array in cases:
+		var female: String = StateWords.describe(case[0], case[1], Dragon.Sex.FEMALE, rules)["word"]
+		var male: String = StateWords.describe(case[0], case[1], Dragon.Sex.MALE, rules)["word"]
+		check(female == case[2] and male == case[3], "%s %d is %s for a female and %s for a male (got %s, %s)"
+			% [Screen.STATE_NAMES[case[0]], case[1], case[2], case[3], female, male])
+	return true
+
+
+func test_state_change_shows_as_an_arrow_with_the_difference() -> bool:
+	check(StateWords.change_text(40, 52) == "▲12", "a rise of 12 is ▲12 (got %s)" % StateWords.change_text(40, 52))
+	check(StateWords.change_text(10, 4) == "▼6", "a fall of 6 is ▼6 (got %s)" % StateWords.change_text(10, 4))
+	check(StateWords.change_text(-5, -5) == "", "no change has no arrow (got %s)" % StateWords.change_text(-5, -5))
+	return true
+
+
 func test_screens_show_the_version_of_the_project_settings() -> bool:
 	var main := load("res://scenes/main.gd")
 	check(main.version_text() == "v0.6", "the version text is v + application/config/version")
+	return true
+
+
+# --- Kind of the items of the week report (spec #115, seam 2) ---
+
+func test_report_items_have_a_kind_good_warning_danger_or_neutral() -> bool:
+	var cases := [["births", 4, Components.Kind.GOOD], ["ranch_eggs", 9, Components.Kind.GOOD],
+		["limits", {"dragon": 1, "attribute": Routine.Attribute.FATIGUE, "value": 80}, Components.Kind.WARNING],
+		["refusals", 1, Components.Kind.WARNING], ["meal_falls", 1, Components.Kind.WARNING],
+		["free_egg", true, Components.Kind.WARNING],
+		["hunger_limits", {"dragon": 1, "value": 80}, Components.Kind.DANGER], ["deaths", 1, Components.Kind.DANGER],
+		["actions", {"dragon": 1, "action": Routine.REST}, Components.Kind.NEUTRAL],
+		["admin_fee", 30, Components.Kind.NEUTRAL], ["shop_refreshed", true, Components.Kind.NEUTRAL]]
+	for case: Array in cases:
+		var kind := ReportKind.of(case[0], case[1])
+		check(kind == case[2], "a report item %s is of kind %d (got %d)" % [case[0], case[2], kind])
+	return true
+
+
+func test_report_kind_of_a_match_is_good_for_a_win_neutral_for_a_draw_and_warning_for_a_loss() -> bool:
+	var good := Components.Kind.GOOD
+	var neutral := Components.Kind.NEUTRAL
+	var warning := Components.Kind.WARNING
+	# A report read from the save has floats, not ints.
+	var cases := [
+		["championship_matches", {"result": FightRules.X_WINS, "walkover": false}, good],
+		["championship_matches", {"result": float(FightRules.DRAW), "walkover": false}, neutral],
+		["championship_matches", {"result": FightRules.Y_WINS, "walkover": false}, warning],
+		["championship_matches", {"result": FightRules.DRAW, "walkover": true}, warning],
+		["friendlies", {"result": FightRules.X_WINS, "walkover": false}, good],
+		["friendlies", {"result": FightRules.DRAW, "walkover": false}, neutral],
+		["friendlies", {"result": FightRules.Y_WINS, "walkover": false}, warning],
+		# In the Imperial a draw has a winner by the tiebreak.
+		["imperial_matches", {"result": FightRules.DRAW, "won": true, "walkover": false}, good],
+		["imperial_matches", {"result": FightRules.DRAW, "won": false, "walkover": false}, warning],
+		["prestige_change", 5, good], ["prestige_change", -5.0, warning]]
+	for case: Array in cases:
+		var kind := ReportKind.of(case[0], case[1])
+		check(kind == case[2], "the report item %s %s is of kind %d (got %d)" % [case[0], case[1], case[2], kind])
+	return true
+
+
+func test_report_kind_of_an_end_is_good_for_a_title_or_a_promotion_and_warning_for_a_relegation() -> bool:
+	var rules := load_rules().championship_rules
+	# Divisions A, B, C (0, 1, 2) of 8; the first 2 of B and C go up, the last 2 of A and B go down.
+	var cases := [
+		[{"division": 0, "place": 0}, Components.Kind.GOOD], [{"division": 1.0, "place": 1.0}, Components.Kind.GOOD],
+		[{"division": 0, "place": 3}, Components.Kind.NEUTRAL], [{"division": 2, "place": 2}, Components.Kind.NEUTRAL],
+		[{"division": 1, "place": 6}, Components.Kind.WARNING], [{"division": 0, "place": 7}, Components.Kind.WARNING]]
+	for case: Array in cases:
+		var kind := ReportKind.of("championship_end", case[0], rules)
+		check(kind == case[1], "the season end %s is of kind %d (got %d)" % [case[0], case[1], kind])
+	check(ReportKind.of("imperial_end", {"place": 0.0}) == Components.Kind.GOOD, "the 1st place of the Imperial is good")
+	check(ReportKind.of("imperial_end", {"place": 1}) == Components.Kind.NEUTRAL, "the 2nd place of the Imperial is neutral")
+	check(ReportKind.of("imperial_end", {"place": Imperial.QUARTERS_PLACE}) == Components.Kind.NEUTRAL,
+		"out in the quarters of the Imperial is neutral")
+	return true
+
+
+func test_report_kind_of_an_alert_keeps_the_colour_of_the_alert() -> bool:
+	check(ReportKind.of("alerts", {"kind": "fatigue", "text": ""}) == Components.Kind.WARNING, "a Fadiga alert is a warning")
+	check(ReportKind.of("alerts", {"kind": "hatch", "text": ""}) == Components.Kind.WARNING, "a hatch alert is a warning")
+	check(ReportKind.of("alerts", {"kind": "hunger", "text": ""}) == Components.Kind.DANGER, "a Fome alert is a danger")
+	check(ReportKind.of("alerts", {"kind": "death", "text": ""}) == Components.Kind.DANGER, "a death alert is a danger")
+	check(ReportKind.of("stop", "limit") == Components.Kind.NEUTRAL, "no alert in N weeks is neutral")
+	check(ReportKind.of("stop", "empty_ranch") == Components.Kind.WARNING, "the empty ranch is a warning")
 	return true
 
 
@@ -5600,6 +5735,16 @@ func test_main_scene_opens_every_screen_of_a_new_game() -> bool:
 	check(main.game != null and main.game.week == 1, "with no save, the scene starts a new game")
 	var texts := check_every_screen(main)
 	check("Pendências" in texts["week"] and "Passar 1 semana" in texts["week"], "the Week screen shows the pending items and the buttons")
+	var ignis: Dragon = main.game.dragons[0]
+	var card: Array = texts["week"].slice(texts["week"].find(ignis.name))
+	check(card.size() > 1 and card[1] == "Fêmea" and card[2].begins_with("Poder ") and card[3].begins_with("Vitalidade ")
+		and card[4].begins_with("Esta semana: ") and card[5] == "Ficha",
+		"the card of Ignis shows the name, the sex, the Poder, the Vitalidade, the action and Ficha (got %s)" % [card])
+	var plan: Dictionary = main.game.week_plan(ignis.id)
+	for i in Screen.STATE_NAMES.size():
+		var bar := "%s %d · %s" % [Screen.STATE_NAMES[i], plan["state"][i],
+			StateWords.describe(i, plan["state"][i], ignis.sex, main.game.rules)["word"]]
+		check(bar in card, "the card of Ignis has the bar %s (got %s)" % [bar, card])
 	var more: Array[String] = ["Mais", "Competir", "Campeonato", "Torneio Imperial", "Amistoso", "Rancho", "Loja", "Ovos",
 		"Procriação", "Vagas e venda", "Registros", "Caderno de palavras", "Memorial", "Jogo"]
 	check(texts["week"].slice(-more.size()) == more, "the Mais menu has 3 groups with 10 buttons (got %s)" % [texts["week"]])
@@ -5667,6 +5812,96 @@ func test_top_bar_follows_the_weeks_the_purchases_and_the_sales() -> bool:
 	(main.screen("eggs") as EggsScreen).on_sell_egg(game.eggs[0].id)
 	check(game.money > money, "the egg is sold")
 	check_top_bar(main, "eggs")
+	main.free()
+	return true
+
+
+## The report cards fade in after the week buttons; the report shows at once, with no error.
+func test_main_scene_shows_the_report_after_the_week_buttons() -> bool:
+	var main := open_main_scene()
+	for button: String in ["Passar 1 semana", "Avançar até um aviso"]:
+		var counter := ErrorCounter.new()
+		OS.add_logger(counter)
+		for node in main.content.find_children("*", "Button", true, false):
+			if node.text == button and not node.is_queued_for_deletion():
+				node.pressed.emit()
+				break
+		OS.remove_logger(counter)
+		var texts := screen_texts(main.content)
+		check(counter.errors.is_empty(), "%s draws the report with no error (got %s)" % [button, counter.errors])
+		check("O que aconteceu" in texts and "Passar 1 semana" in texts, "after %s, the Week shows the report (got %s)"
+			% [button, texts])
+	main.free()
+	return true
+
+
+# --- Confirm panel (spec #115, ticket #123) ---
+
+## The first button with this text under the node, or null.
+func find_button(node: Node, text: String) -> Button:
+	for child in node.get_children():
+		if child is Button and child.text == text:
+			return child
+		var found := find_button(child, text)
+		if found != null:
+			return found
+	return null
+
+
+func test_confirm_panel_cancel_does_nothing_and_the_danger_button_runs_the_action() -> bool:
+	var parent := Control.new()
+	root.add_child(parent)
+	var runs := [0]
+	var action := func() -> void: runs[0] += 1
+	var panel := Components.confirm(parent, "Vender Ignis por 100?", action, "Vender")
+	check(panel.get_parent() == parent and "Vender Ignis por 100?" in screen_texts(panel),
+		"the panel shows the question (got %s)" % [screen_texts(panel)])
+	var danger := find_button(panel, "Vender")
+	check(danger != null and danger.theme_type_variation == &"DangerButton", "the confirm button is a danger button")
+	find_button(panel, "Cancelar").pressed.emit()
+	check(runs[0] == 0 and panel.is_queued_for_deletion(), "Cancelar closes the panel and does nothing")
+	panel = Components.confirm(parent, "Novo jogo?", action)
+	find_button(panel, "Sim").pressed.emit()
+	check(runs[0] == 1 and panel.is_queued_for_deletion(), "the danger button closes the panel and runs the action once")
+	parent.free()
+	return true
+
+
+## The confirm panel open on the main scene now (the last child), or null.
+func open_confirm_panel(main: Control) -> Control:
+	var last := main.get_child(-1)
+	return last if last is ColorRect and not last.is_queued_for_deletion() else null
+
+
+func test_every_confirmation_of_the_screens_uses_the_confirm_panel() -> bool:
+	var main := open_main_scene()
+	var game: Game = main.game
+	var dragon: Dragon = game.dragons[0]
+	# With an egg, the last dragon can be sold.
+	game.money += 100000
+	check(game.buy_egg(0) == "", "an egg is bought")
+	main.open_screen("slots")
+	(main.screen("slots") as SlotsScreen).on_sell_dragon(dragon.id, func() -> void: pass)
+	var panel := open_confirm_panel(main)
+	check(panel != null and find_button(panel, "Vender") != null, "the sale asks in the panel, with a Vender button")
+	find_button(panel, "Cancelar").pressed.emit()
+	check(game.dragon_of(dragon.id) != null, "Cancelar keeps the dragon")
+	(main.screen("slots") as SlotsScreen).on_sell_dragon(dragon.id, func() -> void: pass)
+	find_button(open_confirm_panel(main), "Vender").pressed.emit()
+	check(game.dragon_of(dragon.id) == null, "Vender sells the dragon")
+
+	var game_screen: GameScreen = main.screen("game")
+	game_screen.on_new_game()
+	panel = open_confirm_panel(main)
+	check(panel != null and find_button(panel, "Novo jogo") != null, "the new game asks in the panel, with a Novo jogo button")
+	find_button(panel, "Cancelar").pressed.emit()
+	check(main.game == game, "Cancelar keeps the game")
+	var save := JSON.stringify(SaveFormat.make(Game.start(load_rules(), 3), {}))
+	game_screen.on_import_text(save)
+	panel = open_confirm_panel(main)
+	check(panel != null and find_button(panel, "Importar") != null, "the import asks in the panel, with an Importar button")
+	find_button(panel, "Importar").pressed.emit()
+	check(main.game != game, "Importar loads the save")
 	main.free()
 	return true
 

@@ -3,6 +3,13 @@
 class_name WeekScreen
 extends Screen
 
+## The time of the fade of the report cards, in seconds. The fade does not block the input.
+const FADE_SECONDS := 0.2
+
+## The cards of the report. They fade in when the Week opens after the player passes weeks.
+var report_box: VBoxContainer
+var fade_report := false
+
 
 func open() -> void:
 	clear_content()
@@ -19,49 +26,55 @@ func open() -> void:
 			add_label("A semana %d passou." % last_week)
 		else:
 			add_label("As semanas %d a %d passaram." % [int(last_report["week"]), last_week])
+		report_box = VBoxContainer.new()
+		content.add_child(report_box)
 		for dragon_id: Variant in last_report.get("births", []):
 			add_birth_card(int(dragon_id))
 		add_report_actions(last_report.get("actions", []))
 		for limit: Dictionary in last_report.get("limits", []):
-			add_label("%s chegou a %s %d." % [dragon_name(int(limit["dragon"])), ATTRIBUTE_NAMES[int(limit["attribute"])],
-				int(limit["value"])]).theme_type_variation = &"WarningLabel"
+			add_report_line("limits", limit, "%s chegou a %s %d." % [dragon_name(int(limit["dragon"])),
+				ATTRIBUTE_NAMES[int(limit["attribute"])], int(limit["value"])])
 		for limit: Dictionary in last_report.get("hunger_limits", []):
-			add_label("%s chegou a Fome %d. Com Fome %d, o dragão morre." % [dragon_name(int(limit["dragon"])),
-				int(limit["value"]), game.rules.state_rules.starvation_hunger]) \
-				.theme_type_variation = &"WarningLabel"
+			add_report_line("hunger_limits", limit, "%s chegou a Fome %d. Com Fome %d, o dragão morre." % [
+				dragon_name(int(limit["dragon"])), int(limit["value"]), game.rules.state_rules.starvation_hunger])
 		for dragon_id: Variant in last_report.get("refusals", []):
-			add_label("%s estava com Motivação %d no início da semana e recusou a ação: descansou."
-				% [dragon_name(int(dragon_id)), game.rules.state_rules.refusal_motivation]) \
-				.theme_type_variation = &"WarningLabel"
+			add_report_line("refusals", dragon_id, "%s estava com Motivação %d no início da semana e recusou a ação: descansou."
+				% [dragon_name(int(dragon_id)), game.rules.state_rules.refusal_motivation])
 		for dragon_id: Variant in last_report.get("meal_falls", []):
-			add_label("Sem dinheiro para a refeição de %s: ficou sem comida nesta semana." % dragon_name(int(dragon_id))) \
-				.theme_type_variation = &"WarningLabel"
+			add_report_line("meal_falls", dragon_id,
+				"Sem dinheiro para a refeição de %s: ficou sem comida nesta semana." % dragon_name(int(dragon_id)))
 		var admin_fee := int(last_report.get("admin_fee", 0))
 		if admin_fee > 0:
-			Components.set_hint(add_label("Gasto administrativo: %d." % admin_fee), ["Gasto administrativo"])
+			Components.set_hint(add_report_line("admin_fee", admin_fee, "Gasto administrativo: %d." % admin_fee),
+				["Gasto administrativo"])
 		for match: Dictionary in last_report.get("championship_matches", []):
-			add_label("Campeonato: %s." % match_text(match))
+			add_report_line("championship_matches", match, "Campeonato: %s." % match_text(match))
 		for end: Dictionary in last_report.get("championship_end", []):
 			add_season_end_card(end)
 		for match: Dictionary in last_report.get("imperial_matches", []):
-			add_label("Torneio Imperial (%s): %s." % [IMPERIAL_MATCH_NAMES[int(match["match"])], imperial_match_text(match)])
+			add_report_line("imperial_matches", match, "Torneio Imperial (%s): %s." % [
+				IMPERIAL_MATCH_NAMES[int(match["match"])], imperial_match_text(match)])
 		for end: Dictionary in last_report.get("imperial_end", []):
 			add_imperial_end_card(end)
 		for result: Dictionary in last_report.get("friendlies", []):
-			add_label(friendly_result_text(result))
+			add_report_line("friendlies", result, friendly_result_text(result))
 		var prestige_change := int(last_report.get("prestige_change", 0))
 		if prestige_change != 0:
-			Components.set_hint(add_label("Prestígio: %+d (agora %d)." % [prestige_change, game.prestige]), ["Prestígio"])
+			Components.set_hint(add_report_line("prestige_change", prestige_change, "Prestígio: %+d (agora %d)." % [prestige_change, game.prestige]),
+				["Prestígio"])
 		for dragon_id: Variant in last_report.get("deaths", []):
 			add_death_card(int(dragon_id))
 		var ranch_eggs: int = last_report.get("ranch_eggs", []).size()
 		if ranch_eggs > 0:
-			add_label("%d ovo(s) do rancho foram para os ovos guardados." % ranch_eggs)
+			add_report_line("ranch_eggs", ranch_eggs, "%d ovo(s) do rancho foram para os ovos guardados." % ranch_eggs)
 		add_report_stop(last_report)
 		if last_report.get("shop_refreshed", false):
-			add_label("A loja trocou os ovos.")
+			add_report_line("shop_refreshed", true, "A loja trocou os ovos.")
 		if last_report.get("free_egg", false):
-			add_label("Sem dragão, sem ovo e sem dinheiro: você recebeu um ovo grátis.")
+			add_report_line("free_egg", true, "Sem dragão, sem ovo e sem dinheiro: você recebeu um ovo grátis.")
+		if fade_report:
+			fade_report = false
+			fade_in(report_box)
 
 	Components.set_hint(add_label("Pendências", 22), ["Pendência"])
 	for item: Dictionary in game.pending():
@@ -72,12 +85,7 @@ func open() -> void:
 	if not game.dragons.is_empty():
 		add_label("Dragões", 22)
 	for dragon in game.dragons:
-		var plan := game.week_plan(dragon.id)
-		var played: String = action_name(plan["match"]) + " + " if plan["match"] != 0 else ""
-		var row := Components.label_button_row(content, "%s (%s) — %s — Vitalidade %d — esta semana: %s%s — %s" % [dragon.name,
-			SEX_NAMES[dragon.sex], power_text(dragon.genome), roundi(dragon.vitality()), played, action_name(plan["action"]),
-			state_change_text(plan["state"], plan["match_state"])], "Ficha", show_sheet.bind(dragon.id))
-		Components.set_hint(row, ["Poder", "Vitalidade", "Fadiga", "Tensão", "Motivação", "Fome"])
+		add_dragon_card(dragon)
 
 	var buttons := HBoxContainer.new()
 	content.add_child(buttons)
@@ -93,6 +101,24 @@ func open() -> void:
 			add_button(SCREENS[screen], show_screen.bind(screen), more)
 
 
+## The card of a dragon: name, sex, Poder, Vitalidade, the action of the week, the Ficha button and
+## the bars of the state attributes.
+func add_dragon_card(dragon: Dragon) -> void:
+	var plan := game.week_plan(dragon.id)
+	var box := Components.card(content)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 24)
+	box.add_child(header)
+	add_label(dragon.name, 20, header)
+	add_label(SEX_NAMES[dragon.sex], 16, header)
+	Components.set_hint(add_label(power_text(dragon.genome), 16, header), ["Poder"])
+	Components.term(header, "Vitalidade %d" % roundi(dragon.vitality()), "Vitalidade")
+	var played: String = action_name(plan["match"]) + " + " if plan["match"] != 0 else ""
+	Components.label_button_row(box, "Esta semana: %s%s" % [played, action_name(plan["action"])], "Ficha",
+		show_sheet.bind(dragon.id))
+	add_state_bars(dragon, plan, box)
+
+
 ## Opens the screen of a pending item. The routine items open the sheet of the dragon.
 func open_pending(item: Dictionary) -> void:
 	if item["screen"] == "sheet":
@@ -106,6 +132,7 @@ func open_pending(item: Dictionary) -> void:
 func add_report_actions(actions: Array) -> void:
 	if actions.is_empty():
 		return
+	var box := Components.card(report_box, ReportKind.of("actions", actions))
 	var lines := VBoxContainer.new()
 	lines.visible = false
 	var toggle := Button.new()
@@ -114,8 +141,8 @@ func add_report_actions(actions: Array) -> void:
 	toggle.pressed.connect(func() -> void:
 		lines.visible = not lines.visible
 		toggle.text = "Ações da semana (%d) %s" % [actions.size(), "▾" if lines.visible else "▸"])
-	content.add_child(toggle)
-	content.add_child(lines)
+	box.add_child(toggle)
+	box.add_child(lines)
 	for entry: Dictionary in actions:
 		var action := int(entry["action"])
 		var text := "descansou"
@@ -140,17 +167,30 @@ func add_report_actions(actions: Array) -> void:
 func add_report_stop(report: Dictionary) -> void:
 	match report.get("stop", ""):
 		"alert":
-			add_label("Avisos", 20)
+			add_label("Avisos", 20, report_box)
 			for alert: Dictionary in report["alerts"]:
-				add_label(alert["text"]).theme_type_variation = &"WarningLabel"
+				add_report_line("alerts", alert, alert["text"])
 		"limit":
-			add_label("Nenhum aviso em %d semanas." % int(report["weeks"]))
+			add_report_line("stop", "limit", "Nenhum aviso em %d semanas." % int(report["weeks"]))
 		"empty_ranch":
-			add_label("O rancho ficou sem dragão e sem ovo em incubação.")
+			add_report_line("stop", "empty_ranch", "O rancho ficou sem dragão e sem ovo em incubação.")
+
+
+## 1 item of the report in a card with the colour of its kind (ReportKind).
+func add_report_line(key: String, entry: Variant, text: String) -> Label:
+	var kind := ReportKind.of(key, entry, game.rules.championship_rules)
+	return Components.kind_label(Components.card(report_box, kind), text, kind)
+
+
+## A short fade from transparent. It changes only the look: the cards take clicks at once.
+func fade_in(node: CanvasItem) -> void:
+	node.modulate.a = 0.0
+	node.create_tween().tween_property(node, "modulate:a", 1.0, FADE_SECONDS)
 
 
 func on_advance_week() -> void:
 	last_report = game.advance_week()
+	fade_report = true
 	# Save before the report shows: if the tab closes now, the report shows on return.
 	save_now()
 	show_week()
@@ -158,6 +198,7 @@ func on_advance_week() -> void:
 
 func on_advance_until_alert() -> void:
 	last_report = game.advance_until_alert()
+	fade_report = true
 	# Save before the report shows, as after 1 week.
 	save_now()
 	show_week()
@@ -181,7 +222,7 @@ func add_birth_card(dragon_id: int) -> void:
 	var dragon := game.dragon_of(dragon_id)
 	if dragon == null:
 		return
-	var box := Components.card(content)
+	var box := Components.card(report_box, ReportKind.of("births", dragon_id))
 	add_label("Nasceu %s! (%s)" % [dragon.name, SEX_NAMES[dragon.sex]], 24, box)
 	var name_row := HBoxContainer.new()
 	box.add_child(name_row)
@@ -202,14 +243,14 @@ func add_death_card(dragon_id: int) -> void:
 	var record := game.memorial_of(dragon_id)
 	if record.is_empty():
 		return
-	var box := Components.card(content)
+	var box := Components.card(report_box, ReportKind.of("deaths", dragon_id))
 	add_label("%s morreu na semana %d de vida." % [record["name"], game.rules.life_weeks], 24, box)
 	add_memorial_record(record, box)
 
 
 ## The place, the prize and the egg of the player at the end of the season.
 func add_season_end_card(end: Dictionary) -> void:
-	var box := Components.card(content)
+	var box := Components.card(report_box, ReportKind.of("championship_end", end, game.rules.championship_rules))
 	add_label("Fim da temporada %d do Campeonato: %dº lugar na Divisão %s" % [int(end["year"]), int(end["place"]) + 1,
 		game.rules.championship_rules.division_names[int(end["division"])]], 24, box)
 	var prize := "Prêmio: %d" % int(end["prize"]) if int(end["prize"]) > 0 else "Sem prêmio."
@@ -220,7 +261,7 @@ func add_season_end_card(end: Dictionary) -> void:
 
 ## The place, the prize and the egg of the player at the end of the participation.
 func add_imperial_end_card(end: Dictionary) -> void:
-	var box := Components.card(content)
+	var box := Components.card(report_box, ReportKind.of("imperial_end", end))
 	add_label("Torneio Imperial do ano %d: %s" % [int(end["year"]), Game.imperial_place_text(int(end["place"]))], 24, box)
 	var prize := "Prêmio: %d" % int(end["prize"]) if int(end["prize"]) > 0 else "Sem prêmio."
 	if int(end["egg"]) > 0:

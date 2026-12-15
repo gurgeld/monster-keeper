@@ -12,8 +12,9 @@ func open() -> void:
 		add_label("A loja está vazia.")
 	for i in game.shop.size():
 		var egg := game.shop[i]
-		add_egg(egg, "Ovo %s — %d" % [SEX_NAMES[egg.sex], egg.price])
-		add_button("Comprar", on_buy_egg.bind(i))
+		var card := Components.card(content)
+		add_egg(egg, "Ovo %s — %d" % [SEX_NAMES[egg.sex], egg.price], card)
+		add_button("Comprar", on_buy_egg.bind(i), card)
 	add_button("Voltar", show_week).grab_focus()
 
 

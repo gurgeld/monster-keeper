@@ -129,6 +129,19 @@ static func state_change_text(state: Array, match_state: Array) -> String:
 	return " — ".join(parts)
 
 
+## The 4 state attributes of a dragon as bars: the value at the start of the week, the word, the colour
+## of the level and the change until the match of the week. plan = game.week_plan(dragon.id).
+func add_state_bars(dragon: Dragon, plan: Dictionary, parent: Node = content) -> void:
+	var ranges := [[0, Dragon.MAX_FATIGUE], [0, Dragon.MAX_TENSION], [Dragon.MIN_MOTIVATION, Dragon.MAX_MOTIVATION],
+		[Dragon.MIN_HUNGER, Dragon.MAX_HUNGER]]
+	for i in STATE_NAMES.size():
+		var value := int(plan["state"][i])
+		var state := StateWords.describe(i, value, dragon.sex, game.rules)
+		var bar := Components.state_bar(parent, "%s %d · %s" % [STATE_NAMES[i], value, state["word"]], value, ranges[i][0],
+			ranges[i][1], state["kind"], StateWords.change_text(value, int(plan["match_state"][i])))
+		Components.set_hint(bar, [STATE_NAMES[i]])
+
+
 ## "Golpe 130%  Mordida 100% ..." for the 6 trainable stats of a genome.
 func bonus_text(genome: Genome) -> String:
 	var parts := PackedStringArray()
@@ -259,23 +272,22 @@ func show_save_warnings() -> void:
 		notice = ""
 
 
+## A save warning (save com defeito, save antigo…) in a warning card.
 func add_warning(text: String) -> void:
-	var label := add_label(text)
-	label.theme_type_variation = &"WarningLabel"
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Components.kind_label(Components.card(content, Components.Kind.WARNING), text, Components.Kind.WARNING)
 
 
 ## An egg with the bonus of each stat and the power of its 2 parents. The genome of the egg and
 ## the genes of the parents stay hidden (vault/llm/Ovo.md, O que o jogador vê).
-func add_egg(egg: Egg, title: String) -> void:
-	add_label(title, 20)
+func add_egg(egg: Egg, title: String, parent: Node = content) -> void:
+	add_label(title, 20, parent)
 	if egg.father == null:
-		add_label("Pai: —   Mãe: —")
+		add_label("Pai: —   Mãe: —", 16, parent)
 		return
-	for parent: Genome in [egg.father, egg.mother]:
-		var role := "Pai" if parent == egg.father else "Mãe"
-		add_label("%s: %s — %s" % [role, power_text(parent), bonus_text(parent)])
-		add_label("      %s" % resistance_text(parent))
+	for genome: Genome in [egg.father, egg.mother]:
+		var role := "Pai" if genome == egg.father else "Mãe"
+		add_label("%s: %s — %s" % [role, power_text(genome), bonus_text(genome)], 16, parent)
+		add_label("      %s" % resistance_text(genome), 16, parent)
 
 
 ## Final stats, wins and placements of a dead dragon.
@@ -381,4 +393,4 @@ func on_sell_dragon(dragon_id: int, then: Callable) -> void:
 			refusal = game.sell_dragon(dragon_id)
 			if refusal == "":
 				save_now()
-			then.call())
+			then.call(), "Vender")

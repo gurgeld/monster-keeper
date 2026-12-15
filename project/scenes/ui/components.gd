@@ -141,17 +141,68 @@ static func card(parent: Node, kind := Kind.NEUTRAL) -> VBoxContainer:
 	return box
 
 
-## A dialog with "Sim" and "Cancelar". It frees itself when it closes.
-static func confirm(parent: Node, text: String, on_confirmed: Callable) -> void:
-	var dialog := ConfirmationDialog.new()
-	dialog.title = "Confirmação"
-	dialog.dialog_text = text
-	dialog.dialog_autowrap = true
-	dialog.ok_button_text = "Sim"
-	dialog.cancel_button_text = "Cancelar"
-	dialog.confirmed.connect(on_confirmed)
-	dialog.visibility_changed.connect(func() -> void:
-		if not dialog.visible:
-			dialog.queue_free())
-	parent.add_child(dialog)
-	dialog.popup_centered(Vector2i(480, 0))
+## A state attribute as a row: the text (for example "Fadiga 52 · Cansada"), a bar from min_value to
+## max_value in the colour of the kind, and the change of the week (for example "▲12"). Returns the row.
+static func state_bar(parent: Node, text: String, value: int, min_value: int, max_value: int, kind: Kind,
+		change: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	label(row, text).custom_minimum_size.x = 400
+	var bar := ProgressBar.new()
+	bar.min_value = min_value
+	bar.max_value = max_value
+	bar.value = value
+	bar.show_percentage = false
+	# The hint of the row shows over the bar too.
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.custom_minimum_size = Vector2(200, 20)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# The colours of the bar are the colours of the texts of the same kind in the theme.
+	var theme := ThemeDB.get_project_theme()
+	var text_colour := theme.get_color(&"font_color", &"Label")
+	var fill_colour := text_colour if kind == Kind.NEUTRAL else theme.get_color(&"font_color", LABEL_VARIATIONS[kind])
+	bar.add_theme_stylebox_override("background", _bar_style(Color(text_colour, 0.15)))
+	bar.add_theme_stylebox_override("fill", _bar_style(fill_colour))
+	row.add_child(bar)
+	label(row, change).custom_minimum_size.x = 100
+	return row
+
+
+static func _bar_style(colour: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = colour
+	style.set_corner_radius_all(6)
+	return style
+
+
+## A panel over the whole screen with a question, "Cancelar" and a red button (confirm_text) for an
+## action that cannot be undone. Only the red button runs on_confirmed. The panel blocks the screen
+## under it and frees itself when it closes. Esc is "Cancelar". Returns the panel.
+static func confirm(parent: Node, text: String, on_confirmed: Callable, confirm_text := "Sim") -> Control:
+	var overlay := ColorRect.new()
+	overlay.color = Color(0, 0, 0, 0.4)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
+	var box := card(center, Kind.WARNING)
+	box.custom_minimum_size.x = 640
+	label(box, "Confirmação", 20)
+	label(box, text)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	box.add_child(row)
+	var cancel := button(row, "Cancelar", overlay.queue_free)
+	var cancel_shortcut := InputEventAction.new()
+	cancel_shortcut.action = &"ui_cancel"
+	cancel.shortcut = Shortcut.new()
+	cancel.shortcut.events = [cancel_shortcut]
+	danger_button(row, confirm_text, func() -> void:
+		overlay.queue_free()
+		on_confirmed.call())
+	# The safe choice has the focus, so Enter does not run the action by accident.
+	cancel.grab_focus.call_deferred()
+	return overlay

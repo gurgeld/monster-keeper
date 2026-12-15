@@ -9,6 +9,7 @@ func open() -> void:
 	if game.memorial.is_empty():
 		add_label("Nenhum dragão morreu ainda.")
 	for record: Dictionary in game.memorial:
-		add_label(record["name"], 20)
-		add_memorial_record(record, content)
+		var card := Components.card(content)
+		add_label(record["name"], 20, card)
+		add_memorial_record(record, card)
 	add_button("Voltar", show_week).grab_focus()
