@@ -10,18 +10,24 @@ func open() -> void:
 	add_label("Dinheiro: %d" % game.money)
 	show_refusal()
 	add_label("Vagas livres: %d" % game.free_slots())
+	add_label("Incubação", 22)
+	if game.incubations.is_empty():
+		add_label("Nenhum ovo em incubação.")
 	for egg in game.incubations:
-		add_egg(egg, "Em incubação: ovo %s — choca em %d semana(s)" % [SEX_NAMES[egg.sex], egg.weeks_left])
+		var card := Components.card(content)
+		add_egg(egg, "Em incubação: ovo %s — choca em %d semana(s)" % [SEX_NAMES[egg.sex], egg.weeks_left], card)
 		if egg.enchantment_word != "":
-			add_label("Encantamento: %s (base %s)" % [egg.enchantment_word, egg.enchantment_base])
+			add_label("Encantamento: %s (base %s)" % [egg.enchantment_word, egg.enchantment_base], 16, card)
+	add_label("Ovos guardados", 22)
 	if game.eggs.is_empty():
 		add_label("Você não tem ovos guardados.")
 	else:
 		add_label("Ao incubar, você pode lançar 1 palavra de 5 letras (%d). Depois não dá mais." % game.rules.enchantment_cast_price)
 	for egg in game.eggs:
-		add_egg(egg, "Ovo %s" % SEX_NAMES[egg.sex])
+		var card := Components.card(content)
+		add_egg(egg, "Ovo %s" % SEX_NAMES[egg.sex], card)
 		var row := HBoxContainer.new()
-		content.add_child(row)
+		card.add_child(row)
 		var field := add_word_field(row)
 		add_button("Estudar (%d)" % game.rules.enchantment_study_price,
 			func() -> void: on_study_word(field.text, open), row)

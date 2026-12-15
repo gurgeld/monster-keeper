@@ -15,18 +15,24 @@ func open() -> void:
 	clear_content()
 	add_label(SCREENS["game"], 28)
 	show_save_warnings()
-	add_label("O jogo salva sozinho depois de cada semana e de cada ação.")
-	add_button("Novo jogo", on_new_game)
-	add_button("Exportar save", on_export)
+	var save := Components.card(content)
+	add_label("O jogo salva sozinho depois de cada semana e de cada ação.", 16, save)
+	add_button("Exportar save", on_export, save)
 
-	add_label("Importar", 22)
+	var import := Components.card(content)
+	add_label("Importar", 22, import)
 	if OS.has_feature("web"):
-		add_button("Importar arquivo", on_pick_file)
-	add_label("Ou cole o texto do save:")
+		add_button("Importar arquivo", on_pick_file, import)
+	add_label("Ou cole o texto do save:", 16, import)
 	var paste := TextEdit.new()
 	paste.custom_minimum_size = Vector2(0, 120)
-	content.add_child(paste)
-	add_button("Importar texto", func() -> void: on_import_text(paste.text))
+	import.add_child(paste)
+	add_button("Importar texto", func() -> void: on_import_text(paste.text), import)
+
+	# A new game erases the save, so it has its own card and a red button.
+	var new_game := Components.card(content, Components.Kind.DANGER)
+	add_label("Novo jogo apaga o save atual.", 16, new_game)
+	Components.danger_button(new_game, "Novo jogo", on_new_game)
 	add_button("Voltar", show_week).grab_focus()
 
 
@@ -42,11 +48,12 @@ func show_blocked(reason: String) -> void:
 		notice = ""
 	add_label("O save não foi alterado. Exporte o save para guardar uma cópia, ou comece um novo jogo.")
 	add_button("Exportar", on_export).grab_focus()
-	add_button("Novo jogo", on_new_game)
+	Components.danger_button(content, "Novo jogo", on_new_game)
 
 
 func on_new_game() -> void:
-	Components.confirm(main, "Novo jogo apaga o save atual. A partida atual não volta. Continuar?", main.start_new_game)
+	Components.confirm(main, "Novo jogo apaga o save atual. A partida atual não volta. Continuar?", main.start_new_game,
+		"Novo jogo")
 
 
 func on_export() -> void:
@@ -100,4 +107,4 @@ func on_import_text(text: String) -> void:
 			main.load_save(data)
 			save_now()
 			notice = "Save importado."
-			show_week())
+			show_week(), "Importar")

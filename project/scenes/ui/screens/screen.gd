@@ -278,15 +278,15 @@ func add_warning(text: String) -> void:
 
 ## An egg with the bonus of each stat and the power of its 2 parents. The genome of the egg and
 ## the genes of the parents stay hidden (vault/llm/Ovo.md, O que o jogador vê).
-func add_egg(egg: Egg, title: String) -> void:
-	add_label(title, 20)
+func add_egg(egg: Egg, title: String, parent: Node = content) -> void:
+	add_label(title, 20, parent)
 	if egg.father == null:
-		add_label("Pai: —   Mãe: —")
+		add_label("Pai: —   Mãe: —", 16, parent)
 		return
-	for parent: Genome in [egg.father, egg.mother]:
-		var role := "Pai" if parent == egg.father else "Mãe"
-		add_label("%s: %s — %s" % [role, power_text(parent), bonus_text(parent)])
-		add_label("      %s" % resistance_text(parent))
+	for genome: Genome in [egg.father, egg.mother]:
+		var role := "Pai" if genome == egg.father else "Mãe"
+		add_label("%s: %s — %s" % [role, power_text(genome), bonus_text(genome)], 16, parent)
+		add_label("      %s" % resistance_text(genome), 16, parent)
 
 
 ## Final stats, wins and placements of a dead dragon.
@@ -392,4 +392,4 @@ func on_sell_dragon(dragon_id: int, then: Callable) -> void:
 			refusal = game.sell_dragon(dragon_id)
 			if refusal == "":
 				save_now()
-			then.call())
+			then.call(), "Vender")
