@@ -25,25 +25,24 @@ static func attack_damages(attacker: Duelist, defender: Duelist, balance: FightB
 	return damages
 
 
-## Chance of each attack. Every attack with the highest damage gets the
-## highest chance, so with a tie the sum is above 1 (the mean divides by it).
+## Chance of each attack. The attack of the Foco gets the highest chance. With Livre, every attack
+## with the highest stat gets it, so with a tie the sum is above 1 (the mean divides by it).
 ## i = min(1; Int / 1000): the stats have no cap, and the lower chance must not go below 0.
-static func attack_chances(damages: Array[int], intelligence: int) -> Array[float]:
-	var highest: int = damages.max()
-	var i := minf(1.0, intelligence / 1000.0)
+static func attack_chances(attacker: Duelist) -> Array[float]:
+	var attacks := attacker.stats.slice(Duelist.STRIKE, Duelist.FIRE + 1)
+	var highest: int = attacks.max()
+	var i := minf(1.0, attacker.stats[Duelist.INTELLIGENCE] / 1000.0)
 	var chances: Array[float] = []
-	for damage: int in damages:
-		if damage == highest:
-			chances.append((1.0 + 2.0 * i) / 3.0)
-		else:
-			chances.append((1.0 - i) / 3.0)
+	for attack in attacks.size():
+		var focused: bool = attack == attacker.focus if attacker.focus != Duelist.FREE else attacks[attack] == highest
+		chances.append((1.0 + 2.0 * i) / 3.0 if focused else (1.0 - i) / 3.0)
 	return chances
 
 
 ## Dano Médio: mean of the damages weighted by the chances, × hit chance.
 static func average_damage(attacker: Duelist, defender: Duelist, balance: FightBalance) -> float:
 	var damages := attack_damages(attacker, defender, balance)
-	var chances := attack_chances(damages, attacker.stats[Duelist.INTELLIGENCE])
+	var chances := attack_chances(attacker)
 	var weighted := 0.0
 	var chance_sum := 0.0
 	for i in damages.size():

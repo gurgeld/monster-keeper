@@ -110,7 +110,8 @@ func _initialize() -> void:
 		"test_store_does_not_back_up_an_invalid_main_file",
 		"test_fight_hit_chance_stays_between_36_and_98_percent",
 		"test_fight_damage_and_chances_follow_the_spreadsheet",
-		"test_fight_tie_on_the_highest_damage_gives_both_the_highest_chance",
+		"test_focus_gets_the_highest_chance_and_free_follows_the_highest_stat",
+		"test_fight_tie_on_the_highest_stat_keeps_a_weighted_mean",
 		"test_age_factor_follows_the_curve_points",
 		"test_vitality_is_the_mean_of_6_stats_times_age_factor",
 		"test_rounds_to_die_follows_the_spreadsheet_and_the_order_of_size",
@@ -1308,20 +1309,38 @@ func test_fight_damage_and_chances_follow_the_spreadsheet() -> bool:
 	var pair := spreadsheet_duelists()
 	check(FightRules.attack_damages(pair[0], pair[1], fight_balance()) == [25, 38, 60], "X damages: ROUND(attack × resistance / 10)")
 	check(FightRules.attack_damages(pair[1], pair[0], fight_balance()) == [60, 37, 47], "Y damages: ROUND(attack × resistance / 10)")
-	var chances := FightRules.attack_chances([25, 38, 60], 598)
+	var chances := FightRules.attack_chances(pair[0])
 	check(is_equal_approx(chances[2], 0.732) and is_equal_approx(chances[0], 0.134) and is_equal_approx(chances[1], 0.134),
-		"Intelligence 598: highest damage 73.2%, others 13.4%")
-	check(FightRules.attack_chances([10, 20, 30], 1000) == [0.0, 0.0, 1.0], "Intelligence 1000 always uses the best attack")
-	check(FightRules.attack_chances([10, 20, 30], 1500) == [0.0, 0.0, 1.0],
-		"Intelligence above 1000 counts as 1000: the lower chance is 0, never negative")
+		"Intelligence 598, Livre: the highest stat (Fogo) 73.2%, others 13.4%")
 	check(absf(FightRules.average_damage(pair[0], pair[1], fight_balance()) - 43.9148) < 0.001, "X average damage ≈ 43.915")
-	check(absf(FightRules.average_damage(pair[1], pair[0], fight_balance()) - 49.0014) < 0.001, "Y average damage ≈ 49.001")
+	# Livre (v0.5): Y gives the highest chance to Fogo (938), not to Golpe (the highest damage, 60).
+	# i = 0.508: (60 × 0.164 + 37 × 0.164 + 47 × 0.672) × hit 90.58% ≈ 43.019.
+	check(absf(FightRules.average_damage(pair[1], pair[0], fight_balance()) - 43.0193) < 0.001, "Y average damage ≈ 43.019")
 	return true
 
 
-func test_fight_tie_on_the_highest_damage_gives_both_the_highest_chance() -> bool:
-	check(FightRules.attack_chances([30, 30, 10], 500) == [2.0 / 3.0, 2.0 / 3.0, 1.0 / 6.0],
-		"2 attacks with the highest damage both get the highest chance")
+func duelist_with(attacks: Array[int], intelligence: int, focus: int) -> Duelist:
+	var stats: Array[int] = attacks.duplicate()
+	stats.append_array([100, 100, intelligence])
+	var duelist := Duelist.new(stats, [1.0, 1.0, 1.0], 100)
+	duelist.focus = focus
+	return duelist
+
+
+func test_focus_gets_the_highest_chance_and_free_follows_the_highest_stat() -> bool:
+	var chances := FightRules.attack_chances(duelist_with([508, 508, 598], 598, Duelist.BITE))
+	check(is_equal_approx(chances[1], 0.732) and is_equal_approx(chances[0], 0.134) and is_equal_approx(chances[2], 0.134),
+		"Foco Mordida: Mordida 73.2%, also with a higher Fogo (got %s)" % [chances])
+	check(FightRules.attack_chances(duelist_with([10, 20, 30], 1000, Duelist.STRIKE)) == [1.0, 0.0, 0.0],
+		"Intelligence 1000 always uses the attack of the Foco")
+	check(FightRules.attack_chances(duelist_with([10, 20, 30], 1500, Duelist.FREE)) == [0.0, 0.0, 1.0],
+		"Intelligence above 1000 counts as 1000: the lower chance is 0, never negative")
+	check(FightRules.attack_chances(duelist_with([300, 300, 100], 500, Duelist.FREE)) == [2.0 / 3.0, 2.0 / 3.0, 1.0 / 6.0],
+		"Livre: 2 attacks with the highest stat both get the highest chance")
+	return true
+
+
+func test_fight_tie_on_the_highest_stat_keeps_a_weighted_mean() -> bool:
 	# Precision 2 × Speed: hit 98%. Weighted mean divides by the sum of chances:
 	# (30 × 2/3 + 30 × 2/3 + 10 × 1/6) / (3/2) = 27.78.
 	var attacker := Duelist.new([300, 300, 100, 100, 200, 500], [1.0, 1.0, 1.0], 100)
@@ -1351,7 +1370,7 @@ func test_vitality_is_the_mean_of_6_stats_times_age_factor() -> bool:
 
 func test_rounds_to_die_follows_the_spreadsheet_and_the_order_of_size() -> bool:
 	var pair := spreadsheet_duelists()
-	check(absf(FightRules.rounds_to_die(pair[0], pair[1], fight_balance()) - 10.5133) < 0.001, "spreadsheet X: 515.17 ÷ 49.00 ≈ 10.51")
+	check(absf(FightRules.rounds_to_die(pair[0], pair[1], fight_balance()) - 11.9752) < 0.001, "spreadsheet X: 515.17 ÷ 43.02 ≈ 11.98")
 	check(absf(FightRules.rounds_to_die(pair[1], pair[0], fight_balance()) - 13.2150) < 0.001, "spreadsheet Y: 580.33 ÷ 43.91 ≈ 13.21")
 	# Batalha.md "Ordem de grandeza": 6 equal stats, age factor 1.
 	for stat: int in [100, 500, 900]:
@@ -1376,7 +1395,7 @@ func test_fight_result_draws_inside_the_5_percent_band() -> bool:
 	check(FightRules.result(0.0, 0.0, band) == FightRules.DRAW, "0 and 0 is a draw")
 	check(FightRules.result(7.0, 7.0, 0.0) == FightRules.DRAW, "equal values are a draw, also with band 0")
 	var pair := spreadsheet_duelists()
-	check(FightRules.fight(pair[0], pair[1], fight_balance()) == FightRules.Y_WINS, "spreadsheet: Y lasts 13.2 rounds, X 10.5: Y wins")
+	check(FightRules.fight(pair[0], pair[1], fight_balance()) == FightRules.Y_WINS, "spreadsheet: Y lasts 13.2 rounds, X 12.0: Y wins")
 	return true
 
 
