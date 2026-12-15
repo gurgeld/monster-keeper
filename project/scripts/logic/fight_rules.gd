@@ -23,14 +23,16 @@ static func attack_damages(attacker: Duelist, defender: Duelist) -> Array[int]:
 
 ## Chance of each attack. Every attack with the highest damage gets the
 ## highest chance, so with a tie the sum is above 1 (the mean divides by it).
+## i = min(1; Int / 1000): the stats have no cap, and the lower chance must not go below 0.
 static func attack_chances(damages: Array[int], intelligence: int) -> Array[float]:
 	var highest: int = damages.max()
+	var i := minf(1.0, intelligence / 1000.0)
 	var chances: Array[float] = []
 	for damage: int in damages:
 		if damage == highest:
-			chances.append((1.0 + 2.0 * intelligence / 1000.0) / 3.0)
+			chances.append((1.0 + 2.0 * i) / 3.0)
 		else:
-			chances.append((1.0 - intelligence / 1000.0) / 3.0)
+			chances.append((1.0 - i) / 3.0)
 	return chances
 
 

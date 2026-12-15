@@ -67,9 +67,9 @@ func _initialize() -> void:
 		"test_invalid_save_is_detected",
 		"test_full_cycle_from_shop_to_sale",
 		"test_one_cycle_buy_hatch_train_fight_breed",
-		"test_age_changes_neither_training_gain_nor_stats",
+		"test_age_does_not_lower_the_stats",
 		"test_training_week_follows_the_note_example",
-		"test_training_gain_uses_the_state_of_the_start_of_the_week",
+		"test_training_gain_uses_the_age_factor", "test_training_gain_uses_the_state_of_the_start_of_the_week",
 		"test_training_week_follows_the_account",
 		"test_rest_has_only_the_natural_decay",
 		"test_routine_rule_on_fatigue_decides_the_week",
@@ -131,7 +131,7 @@ func _initialize() -> void:
 		"test_seven_trainings_each_sum_200_percent",
 		"test_training_general_factor",
 		"test_training_gain_never_negative",
-		"test_training_gain_stops_at_999",
+		"test_training_gain_has_no_cap", "test_training_gain_can_be_zero",
 		"test_enchantment_word_normalization",
 		"test_enchantment_hash_follows_the_spreadsheet",
 		"test_enchantment_key_comes_from_the_game_seed",
@@ -1073,14 +1073,9 @@ func test_one_cycle_buy_hatch_train_fight_breed() -> bool:
 	return true
 
 
-func test_age_changes_neither_training_gain_nor_stats() -> bool:
-	var young := game_with_example_dragon(77)
+func test_age_does_not_lower_the_stats() -> bool:
 	var old := game_with_example_dragon(77)
 	old.dragons[0].age = 200
-	for game: Game in [young, old]:
-		game.set_routine(game.dragons[0].id, [GOLPE_TRAINING] as Array[int], [] as Array[Dictionary])
-	check(young.advance_week()["actions"][0]["gains"] == old.advance_week()["actions"][0]["gains"],
-		"a dragon of 200 weeks gets the same gain as a young dragon")
 	var stats := old.dragons[0].stats.duplicate()
 	old.set_routine(old.dragons[0].id, [Routine.REST] as Array[int], [] as Array[Dictionary])
 	for i in 20:
@@ -1316,6 +1311,8 @@ func test_fight_damage_and_chances_follow_the_spreadsheet() -> bool:
 	check(is_equal_approx(chances[2], 0.732) and is_equal_approx(chances[0], 0.134) and is_equal_approx(chances[1], 0.134),
 		"Intelligence 598: highest damage 73.2%, others 13.4%")
 	check(FightRules.attack_chances([10, 20, 30], 1000) == [0.0, 0.0, 1.0], "Intelligence 1000 always uses the best attack")
+	check(FightRules.attack_chances([10, 20, 30], 1500) == [0.0, 0.0, 1.0],
+		"Intelligence above 1000 counts as 1000: the lower chance is 0, never negative")
 	check(absf(FightRules.average_damage(pair[0], pair[1]) - 43.9148) < 0.001, "X average damage ≈ 43.915")
 	check(absf(FightRules.average_damage(pair[1], pair[0]) - 49.0014) < 0.001, "Y average damage ≈ 49.001")
 	return true
@@ -1577,10 +1574,11 @@ const GOLPE_TRAINING := TrainingRules.Training.GOLPE
 
 
 ## A game with 1 dragon that has the stats and genome of the note example: Golpe 100 (bonus 130%),
-## Velocidade 50, Inteligência 20 (bonus 110%), the other stats 10.
+## Velocidade 50, Inteligência 20 (bonus 110%), the other stats 10. A young adult: age factor 1.
 func game_with_example_dragon(game_seed: int) -> Game:
 	var game := game_with_dragon(game_seed)
 	var dragon: Dragon = game.dragons[0]
+	dragon.age = 60
 	dragon.genome = Genome.parse("0a2a0d1d0i")
 	dragon.stats.assign([100, 10, 10, 50, 10, 20])
 	return game
@@ -1591,9 +1589,24 @@ func test_training_week_follows_the_note_example() -> bool:
 	var dragon: Dragon = game.dragons[0]
 	check(game.set_routine(dragon.id, [GOLPE_TRAINING], []) == "", "the routine can have a training")
 	var report := game.advance_week()
-	check(dragon.stats == [156, 10, 10, 86, 10, 47], "Golpe +56, Velocidade +36, Inteligência +27 (got %s)" % [dragon.stats])
-	check(report["actions"] == [{"dragon": dragon.id, "action": GOLPE_TRAINING, "gains": [56, 0, 0, 36, 0, 27]}],
+	check(dragon.stats == [128, 10, 10, 68, 10, 33], "Golpe +28, Velocidade +18, Inteligência +13 (got %s)" % [dragon.stats])
+	check(report["actions"] == [{"dragon": dragon.id, "action": GOLPE_TRAINING, "gains": [28, 0, 0, 18, 0, 13]}],
 		"the report has the action and the gain of each stat (got %s)" % [report["actions"]])
+	return true
+
+
+func test_training_gain_uses_the_age_factor() -> bool:
+	var gains := {}
+	for age: int in [15, 60]:
+		var game := game_with_example_dragon(82)
+		var dragon: Dragon = game.dragons[0]
+		dragon.age = age
+		game.set_routine(dragon.id, [GOLPE_TRAINING], [])
+		gains[age] = game.advance_week()["actions"][0]["gains"]
+	check(gains[60] == [28, 0, 0, 18, 0, 13], "a young adult (factor 1) gains as the note example (got %s)" % [gains[60]])
+	# Age 15: factor 1 − (35/50)² = 0.51. Golpe 28.01 × 0.51 = 14.28; Velocidade 18.1 × 0.51 = 9.23;
+	# Inteligência 13.49 × 0.51 = 6.88.
+	check(gains[15] == [14, 0, 0, 9, 0, 6], "a young dragon gains less (got %s)" % [gains[15]])
 	return true
 
 
@@ -1607,7 +1620,7 @@ func test_training_gain_uses_the_state_of_the_start_of_the_week() -> bool:
 	dragon.motivation = 30
 	dragon.hunger = -20
 	var report := game.advance_week()
-	check(report["actions"][0]["gains"] == [52, 0, 0, 34, 0, 25],
+	check(report["actions"][0]["gains"] == [25, 0, 0, 16, 0, 12],
 		"the gain uses the Fator geral of the start of the week (got %s)" % [report["actions"][0]["gains"]])
 	check(dragon.fatigue == 47 and dragon.motivation == 26, "the Fadiga changes after the gain: 40 + 26 − 19")
 	return true
@@ -1969,7 +1982,7 @@ func test_meal_changes_the_hunger_every_week() -> bool:
 	check(game.set_meal_routine(dragon.id, [], Dragon.Meal.RICH) == "", "the meal changes with no week")
 	game.set_routine(dragon.id, [GOLPE_TRAINING], [])
 	var first := game.advance_week()
-	check(first["actions"][0]["gains"][TrainingRules.Stat.GOLPE] == 56, "the gain uses the Fome of the start of the week")
+	check(first["actions"][0]["gains"][TrainingRules.Stat.GOLPE] == 28, "the gain uses the Fome of the start of the week")
 	var seen: Array = [dragon.hunger]
 	for i in 3:
 		game.advance_week()
@@ -2221,10 +2234,10 @@ func test_training_gain_note_example() -> bool:
 	var rules := training_rules()
 	var points: Array[int] = [100, 10, 10, 50, 10, 20]
 	var bonus: Array[float] = [1.3, 1.0, 1.0, 1.0, 1.0, 1.1]
-	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0)
-	check(gains[TrainingRules.Stat.GOLPE] == 56, "Golpe 100 pts, bonus 130% gains 56")
-	check(gains[TrainingRules.Stat.VELOCIDADE] == 36, "Velocidade 50 pts, bonus 100% gains 36")
-	check(gains[TrainingRules.Stat.INTELIGENCIA] == 27, "Inteligência 20 pts, bonus 110% gains 27")
+	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0, 1.0)
+	check(gains[TrainingRules.Stat.GOLPE] == 28, "Golpe 100 pts, bonus 130% gains 28")
+	check(gains[TrainingRules.Stat.VELOCIDADE] == 18, "Velocidade 50 pts, bonus 100% gains 18")
+	check(gains[TrainingRules.Stat.INTELIGENCIA] == 13, "Inteligência 20 pts, bonus 110% gains 13 (rounded down)")
 	check(gains[TrainingRules.Stat.MORDIDA] == 0, "Golpe training gives nothing to Mordida")
 	return true
 
@@ -2261,20 +2274,34 @@ func test_training_gain_never_negative() -> bool:
 	var bonus: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 	var worst := rules.general_factor(100, 100, -100, 100)
 	for training in TrainingRules.Training.size():
-		for gain in rules.gains(training, points, bonus, worst):
+		for gain in rules.gains(training, points, bonus, worst, 1.0):
 			check(gain >= 0, "training %d gives no negative gain" % training)
 	return true
 
 
-func test_training_gain_stops_at_999() -> bool:
+func test_training_gain_has_no_cap() -> bool:
 	var rules := training_rules()
 	var points: Array[int] = [995, 10, 10, 10, 10, 10]
 	var bonus: Array[float] = [1.7, 1.0, 1.0, 1.0, 1.0, 1.0]
-	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0)
-	check(gains[TrainingRules.Stat.GOLPE] == 4, "995 pts gains only 4: the excess is lost")
-	points[TrainingRules.Stat.GOLPE] = 999
-	gains = rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0)
-	check(gains[TrainingRules.Stat.GOLPE] == 0, "999 pts gains nothing")
+	# 100 × 1.7 / ∛995 = 17.06
+	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0, 1.0)
+	check(gains[TrainingRules.Stat.GOLPE] == 17, "995 pts gains 17: the stat goes above 999 (got %d)" % gains[0])
+	points[TrainingRules.Stat.GOLPE] = 1500
+	gains = rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0, 1.0)
+	check(gains[TrainingRules.Stat.GOLPE] == 14, "1500 pts still gains 14 (got %d)" % gains[0])
+	return true
+
+
+func test_training_gain_can_be_zero() -> bool:
+	var rules := training_rules()
+	var points: Array[int] = [100, 10, 10, 10, 10, 1000]
+	var bonus: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+	# Golpe training: Inteligência 1000 with Modificador 33.3% gets 100 × 0.333 / 10 = 3.33, × 0.25 = 0.83.
+	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0, 0.25)
+	check(gains[TrainingRules.Stat.INTELIGENCIA] == 0, "a small Modificador with a low age factor gains 0")
+	check(gains[TrainingRules.Stat.GOLPE] == 5, "the age factor multiplies the gain: 21.54 × 0.25 rounds down to 5")
+	gains = rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0, 0.0)
+	check(gains == [0, 0, 0, 0, 0, 0], "age factor 0 gains nothing")
 	return true
 
 
@@ -3448,9 +3475,9 @@ func test_match_comes_after_the_action_of_the_week() -> bool:
 	var bonus: Array[float] = []
 	for stat in TrainingRules.Stat.size():
 		bonus.append(dragon.bonus(stat))
-	var expected := training.gains(GOLPE_TRAINING, stats, bonus, training.general_factor(0, 0, 0, 0))
+	var expected := training.gains(GOLPE_TRAINING, stats, bonus, training.general_factor(0, 0, 0, 0), 1.0)
 	check(report["actions"][0]["gains"] == expected
-		and expected != training.gains(GOLPE_TRAINING, stats, bonus, training.general_factor(30, 12, motivation, 7)),
+		and expected != training.gains(GOLPE_TRAINING, stats, bonus, training.general_factor(30, 12, motivation, 7), 1.0),
 		"the gain uses the values of the start of the week (got %s, expected %s)" % [report["actions"][0]["gains"], expected])
 	return true
 
@@ -3459,7 +3486,7 @@ func test_match_uses_the_state_after_the_action_of_the_week() -> bool:
 	# Old order: both dragons fight with Fadiga and Tensão 100. New order: the one that rests fights with
 	# Fadiga 81 and Tensão 92, and the one that works (no gain of stats) with 96 and 97.
 	var worse := 0
-	for value in range(300, 1000, 50):
+	for value in range(200, 600, 10):
 		var results := []
 		for action: int in [Routine.REST, Routine.WORK]:
 			var game := game_in_championship(509, all_stats(value))

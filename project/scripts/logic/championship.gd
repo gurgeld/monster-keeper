@@ -111,7 +111,7 @@ func _new_name(rival_seed: int) -> String:
 func _train(rival: Rival, weeks: int) -> void:
 	var bonus := rival.bonus()
 	for i in weeks:
-		var gains := game_rules.training_rules.gains(RIVAL_TRAININGS[i % RIVAL_TRAININGS.size()], rival.stats, bonus, 1.0)
+		var gains := game_rules.training_rules.gains(RIVAL_TRAININGS[i % RIVAL_TRAININGS.size()], rival.stats, bonus, 1.0, 1.0)
 		for stat in gains.size():
 			rival.stats[stat] += gains[stat]
 

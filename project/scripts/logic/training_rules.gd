@@ -12,7 +12,6 @@ enum Training { GOLPE, MORDIDA, FOGO, GERAL, VELOCIDADE, PRECISAO, INTELIGENCIA 
 ## Modificador table: one row per Training, one value per Stat (fraction).
 @export var modifiers: Array[PackedFloat64Array]
 @export var base_gain: float
-@export var stat_cap: int
 ## Weights of the state attributes in the Fator geral.
 @export var fatigue_weight: float
 @export var tension_weight: float
@@ -29,13 +28,13 @@ func general_factor(fatigue: int, tension: int, motivation: int, hunger: int) ->
 
 
 ## Points each stat gains from one training. points and bonus have one entry
-## per Stat; bonus is the genetic multiplier (1.3 = 130%). The gain stops at
-## stat_cap: the excess is lost.
+## per Stat; bonus is the genetic multiplier (1.3 = 130%). age_factor is the
+## one of the Vitalidade (FightRules.age_factor); the Rivais use 1.
 func gains(training: Training, points: Array[int], bonus: Array[float],
-		general_factor: float) -> Array[int]:
+		general_factor: float, age_factor: float) -> Array[int]:
 	var result: Array[int] = []
 	for stat in Stat.size():
-		var raw := base_gain * general_factor * bonus[stat] \
+		var raw := base_gain * general_factor * age_factor * bonus[stat] \
 				* modifiers[training][stat] / pow(points[stat], 1.0 / 3.0)
-		result.append(clampi(roundi(raw), 0, stat_cap - points[stat]))
+		result.append(floori(raw))
 	return result
