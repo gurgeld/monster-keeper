@@ -100,6 +100,39 @@ static func card(parent: Node, kind := Kind.NEUTRAL) -> VBoxContainer:
 	return box
 
 
+## A state attribute as a row: the text (for example "Fadiga 52 · Cansada"), a bar from min_value to
+## max_value in the colour of the kind, and the change of the week (for example "▲12"). Returns the row.
+static func state_bar(parent: Node, text: String, value: int, min_value: int, max_value: int, kind: Kind,
+		change: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	label(row, text).custom_minimum_size.x = 400
+	var bar := ProgressBar.new()
+	bar.min_value = min_value
+	bar.max_value = max_value
+	bar.value = value
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(200, 20)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# The colours of the bar are the colours of the texts of the same kind in the theme.
+	var theme := ThemeDB.get_project_theme()
+	var text_colour := theme.get_color(&"font_color", &"Label")
+	var fill_colour := text_colour if kind == Kind.NEUTRAL else theme.get_color(&"font_color", LABEL_VARIATIONS[kind])
+	bar.add_theme_stylebox_override("background", _bar_style(Color(text_colour, 0.15)))
+	bar.add_theme_stylebox_override("fill", _bar_style(fill_colour))
+	row.add_child(bar)
+	label(row, change).custom_minimum_size.x = 100
+	return row
+
+
+static func _bar_style(colour: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = colour
+	style.set_corner_radius_all(6)
+	return style
+
+
 ## A dialog with "Sim" and "Cancelar". It frees itself when it closes.
 static func confirm(parent: Node, text: String, on_confirmed: Callable) -> void:
 	var dialog := ConfirmationDialog.new()

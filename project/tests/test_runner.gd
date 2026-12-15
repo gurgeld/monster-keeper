@@ -275,6 +275,9 @@ func _initialize() -> void:
 		"test_report_kind_of_a_match_is_good_for_a_win_neutral_for_a_draw_and_warning_for_a_loss",
 		"test_report_kind_of_an_end_is_good_for_a_title_or_a_promotion_and_warning_for_a_relegation",
 		"test_report_kind_of_an_alert_keeps_the_colour_of_the_alert",
+		"test_state_word_and_level_change_at_the_limits_of_the_state_rules",
+		"test_state_words_agree_with_the_sex_of_the_dragon",
+		"test_state_change_shows_as_an_arrow_with_the_difference",
 		"test_main_scene_opens_every_screen_of_a_new_game",
 		"test_main_scene_opens_every_screen_of_a_game_of_many_weeks",
 		"test_main_scene_shows_the_report_after_the_week_buttons",
@@ -5501,6 +5504,65 @@ func test_screens_show_the_effect_of_the_week_on_each_state_attribute() -> bool:
 	return true
 
 
+## The word and the level of a state attribute (spec #115, Palavras de estado).
+func test_state_word_and_level_change_at_the_limits_of_the_state_rules() -> bool:
+	var rules := load_rules()
+	var female := Dragon.Sex.FEMALE
+	var cases := [
+		[StateRules.FATIGUE, 49, "Bem", Components.Kind.GOOD],
+		[StateRules.FATIGUE, 50, "Cansada", Components.Kind.WARNING],
+		[StateRules.FATIGUE, 79, "Cansada", Components.Kind.WARNING],
+		[StateRules.FATIGUE, 80, "Exausta", Components.Kind.DANGER],
+		[StateRules.TENSION, 49, "Bem", Components.Kind.GOOD],
+		[StateRules.TENSION, 50, "Tensa", Components.Kind.WARNING],
+		[StateRules.TENSION, 69, "Tensa", Components.Kind.WARNING],
+		[StateRules.TENSION, 70, "Muito tensa", Components.Kind.DANGER],
+		[StateRules.HUNGER, 49, "Satisfeita", Components.Kind.GOOD],
+		[StateRules.HUNGER, 50, "Com fome", Components.Kind.WARNING],
+		[StateRules.HUNGER, 79, "Com fome", Components.Kind.WARNING],
+		[StateRules.HUNGER, 80, "Faminta", Components.Kind.DANGER],
+		[StateRules.MOTIVATION, 1, "Animada", Components.Kind.GOOD],
+		[StateRules.MOTIVATION, 0, "Desanimada", Components.Kind.WARNING],
+		[StateRules.MOTIVATION, -49, "Desanimada", Components.Kind.WARNING],
+		[StateRules.MOTIVATION, -50, "Rebelde", Components.Kind.DANGER],
+	]
+	for case: Array in cases:
+		var state := StateWords.describe(case[0], case[1], female, rules)
+		check(state == {"word": case[2], "kind": case[3]}, "%s %d is %s, level %d (got %s)"
+			% [Screen.STATE_NAMES[case[0]], case[1], case[2], case[3], state])
+	return true
+
+
+func test_state_words_agree_with_the_sex_of_the_dragon() -> bool:
+	var rules := load_rules()
+	var cases := [
+		[StateRules.FATIGUE, 60, "Cansada", "Cansado"],
+		[StateRules.FATIGUE, 90, "Exausta", "Exausto"],
+		[StateRules.TENSION, 0, "Bem", "Bem"],
+		[StateRules.TENSION, 60, "Tensa", "Tenso"],
+		[StateRules.TENSION, 90, "Muito tensa", "Muito tenso"],
+		[StateRules.HUNGER, 0, "Satisfeita", "Satisfeito"],
+		[StateRules.HUNGER, 60, "Com fome", "Com fome"],
+		[StateRules.HUNGER, 90, "Faminta", "Faminto"],
+		[StateRules.MOTIVATION, 10, "Animada", "Animado"],
+		[StateRules.MOTIVATION, -10, "Desanimada", "Desanimado"],
+		[StateRules.MOTIVATION, -90, "Rebelde", "Rebelde"],
+	]
+	for case: Array in cases:
+		var female: String = StateWords.describe(case[0], case[1], Dragon.Sex.FEMALE, rules)["word"]
+		var male: String = StateWords.describe(case[0], case[1], Dragon.Sex.MALE, rules)["word"]
+		check(female == case[2] and male == case[3], "%s %d is %s for a female and %s for a male (got %s, %s)"
+			% [Screen.STATE_NAMES[case[0]], case[1], case[2], case[3], female, male])
+	return true
+
+
+func test_state_change_shows_as_an_arrow_with_the_difference() -> bool:
+	check(StateWords.change_text(40, 52) == "▲12", "a rise of 12 is ▲12 (got %s)" % StateWords.change_text(40, 52))
+	check(StateWords.change_text(10, 4) == "▼6", "a fall of 6 is ▼6 (got %s)" % StateWords.change_text(10, 4))
+	check(StateWords.change_text(-5, -5) == "", "no change has no arrow (got %s)" % StateWords.change_text(-5, -5))
+	return true
+
+
 func test_screens_show_the_version_of_the_project_settings() -> bool:
 	var main := load("res://scenes/main.gd")
 	check(main.version_text() == "v0.6", "the version text is v + application/config/version")
@@ -5665,6 +5727,16 @@ func test_main_scene_opens_every_screen_of_a_new_game() -> bool:
 	check(main.game != null and main.game.week == 1, "with no save, the scene starts a new game")
 	var texts := check_every_screen(main)
 	check("Pendências" in texts["week"] and "Passar 1 semana" in texts["week"], "the Week screen shows the pending items and the buttons")
+	var ignis: Dragon = main.game.dragons[0]
+	var card: Array = texts["week"].slice(texts["week"].find(ignis.name))
+	check(card.size() > 1 and card[1] == "Fêmea" and card[2].begins_with("Poder ") and card[3].begins_with("Vitalidade ")
+		and card[4].begins_with("Esta semana: ") and card[5] == "Ficha",
+		"the card of Ignis shows the name, the sex, the Poder, the Vitalidade, the action and Ficha (got %s)" % [card])
+	var plan: Dictionary = main.game.week_plan(ignis.id)
+	for i in Screen.STATE_NAMES.size():
+		var bar := "%s %d · %s" % [Screen.STATE_NAMES[i], plan["state"][i],
+			StateWords.describe(i, plan["state"][i], ignis.sex, main.game.rules)["word"]]
+		check(bar in card, "the card of Ignis has the bar %s (got %s)" % [bar, card])
 	var more: Array[String] = ["Mais", "Competir", "Campeonato", "Torneio Imperial", "Amistoso", "Rancho", "Loja", "Ovos",
 		"Procriação", "Vagas e venda", "Registros", "Caderno de palavras", "Memorial", "Jogo"]
 	check(texts["week"].slice(-more.size()) == more, "the Mais menu has 3 groups with 10 buttons (got %s)" % [texts["week"]])
