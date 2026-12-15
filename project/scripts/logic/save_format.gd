@@ -7,7 +7,7 @@ extends RefCounted
 ## INVALID is a broken file: the store tries the backup.
 enum Status { OK, NEWER, INVALID, CANNOT_MIGRATE }
 
-const CURRENT_VERSION := 7
+const CURRENT_VERSION := 8
 ## Version 1 is the old design (monsters with breeds). It cannot become a dragon save
 ## (vault/llm/Save.md, Migração impossível).
 const OLD_DESIGN_TEXT := "Este save é do design antigo e não abre nesta versão do jogo."
@@ -24,7 +24,8 @@ static func migrations() -> Array[Callable]:
 		_add_starting_egg_choice,
 		_rules_at_least,
 		_meal_in_the_routine,
-		_friendly_marks]
+		_friendly_marks,
+		_starting_dragon]
 
 
 ## 3 -> 4: a save from before the starting egg does not show the choice (vault/llm/Ovo.md, Ovo inicial).
@@ -73,6 +74,22 @@ static func _meal_in_the_routine(data: Dictionary) -> Variant:
 ## 6 -> 7: a mark for the Amistoso can come before its week, with no "rival" yet (v0.4, issue #100).
 ## A version 6 Amistoso is confirmed in its week with its opponent: it stays as it is.
 static func _friendly_marks(data: Dictionary) -> Variant:
+	return data
+
+
+## 7 -> 8: the starting dragon takes the place of the choice of the starting egg (v0.5, issue #104,
+## vault/llm/Ovo.md, Dragão inicial). A save still waiting for the choice gets the starting dragon.
+static func _starting_dragon(data: Dictionary) -> Variant:
+	var game: Variant = data.get("game")
+	if not game is Dictionary:
+		return data
+	if game.get("starting_egg_chosen", true) == false and game.get("dragons") is Array \
+			and Game._is_whole_number(game.get("next_entity_id")):
+		var rules := load("res://data/rules.tres") as GameRules
+		var dragon_id := int(game["next_entity_id"])
+		game["dragons"].append(Game.starting_dragon(rules, dragon_id).to_dict())
+		game["next_entity_id"] = dragon_id + 1
+	game.erase("starting_egg_chosen")
 	return data
 
 

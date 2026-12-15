@@ -226,11 +226,11 @@ func _initialize() -> void:
 		"test_rival_name_has_a_numbered_fallback_when_every_roll_is_taken",
 		"test_competition_week_refusals_name_any_competition",
 		"test_player_tie_break_uses_the_vitality_of_week_39",
-		"test_starting_eggs_are_3_fixed_females_with_no_parents",
-		"test_starting_egg_choice_is_free_and_only_once",
-		"test_starting_egg_hatches_with_initial_stats_from_its_seed",
-		"test_save_keeps_the_starting_egg_choice",
-		"test_old_save_does_not_show_the_starting_eggs",
+		"test_new_game_starts_with_ignis",
+		"test_ignis_can_breed_in_week_2",
+		"test_save_keeps_ignis",
+		"test_old_save_waiting_for_the_starting_egg_gets_ignis",
+		"test_old_save_with_the_starting_egg_chosen_gets_no_ignis",
 		"test_work_from_the_list_gives_money_and_no_stat",
 		"test_work_from_a_rule_decides_the_week",
 		"test_motivation_minus_100_refuses_the_work",
@@ -4546,79 +4546,86 @@ func test_player_tie_break_uses_the_vitality_of_week_39() -> bool:
 	return true
 
 
-# --- Ovo inicial (vault/llm/Ovo.md, Ovo inicial) ---
+# --- Dragão inicial (vault/llm/Ovo.md, Dragão inicial) ---
 
 
-func test_starting_eggs_are_3_fixed_females_with_no_parents() -> bool:
-	var eggs := new_game(5).starting_eggs()
-	check(eggs.map(func(egg: Egg) -> String: return egg.genome.to_text()) == ["0b0g1d1g", "0c0h1e1h", "0a0i1f1i"],
-		"the 3 starting eggs have the fixed genomes")
-	check(eggs.all(func(egg: Egg) -> bool: return egg.sex == Dragon.Sex.FEMALE), "the 3 starting eggs are females")
-	check(eggs.all(func(egg: Egg) -> bool: return egg.father == null and egg.mother == null),
-		"the starting eggs have no parents")
-	var other := new_game(6).starting_eggs()
-	check(other.map(func(egg: Egg) -> String: return egg.genome.to_text())
-		== eggs.map(func(egg: Egg) -> String: return egg.genome.to_text()), "another seed gives the same genomes")
+func test_new_game_starts_with_ignis() -> bool:
+	var game := Game.start(load_rules(), 5)
+	check(game.week == 1 and game.money == 2000, "the new game starts in week 1 with 2000")
+	check(game.eggs.is_empty() and game.dragons.size() == 1, "the ranch has 1 dragon and no egg")
+	var ignis: Dragon = game.dragons[0]
+	check(ignis.name == "Ignis" and ignis.sex == Dragon.Sex.FEMALE and ignis.age == 50,
+		"Ignis is a female with 50 weeks")
+	check(ignis.genome.to_text() == "0a0h1e1h", "Ignis has the fixed genome (got %s)" % ignis.genome.to_text())
+	check(ignis.stats == [175, 199, 175, 175, 203, 175], "Ignis has the fixed stats (got %s)" % [ignis.stats])
+	check([ignis.fatigue, ignis.tension, ignis.motivation, ignis.hunger] == [0, 0, 0, 0],
+		"the 4 state attributes start at 0")
+	check(ignis.routine.to_dict() == Routine.new().to_dict(), "Ignis has the routine of a new dragon")
+	check(ignis.id > 0 and game.new_entity_id() > ignis.id, "Ignis has her own ID")
+	check(game.championship.tables.size() == 4, "the new game has the world of the Rivais")
+	var other := Game.start(load_rules(), 6)
+	check(other.dragons[0].stats == ignis.stats and other.dragons[0].genome.to_text() == "0a0h1e1h",
+		"another seed gives the same Ignis")
 	return true
 
 
-func test_starting_egg_choice_is_free_and_only_once() -> bool:
-	var game := new_game(5)
-	check(not game.starting_egg_chosen, "a new game has no starting egg chosen")
-	check(game.choose_starting_egg(3) != "" and game.eggs.is_empty(), "an egg that is not offered is refused")
-	check(game.choose_starting_egg(1) == "", "the player chooses the 2nd starting egg")
-	check(game.starting_egg_chosen, "the choice is made")
-	check(game.eggs.size() == 1 and game.eggs[0].genome.to_text() == "0c0h1e1h", "the chosen egg is stored")
-	check(game.eggs[0].id > 0, "the chosen egg gets an ID")
-	check(game.money == 2000, "the starting egg costs nothing")
-	check(game.starting_eggs().is_empty(), "the other 2 eggs are gone")
-	check(game.choose_starting_egg(0) != "" and game.eggs.size() == 1, "a 2nd choice is refused")
+func test_ignis_can_breed_in_week_2() -> bool:
+	var game := Game.start(load_rules(), 7)
+	var ignis: Dragon = game.dragons[0]
+	var male := Dragon.from_dict(ignis.to_dict())
+	male.id = game.new_entity_id()
+	male.sex = Dragon.Sex.MALE
+	male.age = 60
+	game.dragons.append(male)
+	check(game.breeding_block(male.id, ignis.id) != "", "in week 1 (50 weeks) Ignis cannot breed")
+	game.advance_week()
+	check(ignis.age == 51 and game.breeding_block(male.id, ignis.id) == "",
+		"in week 2 (51 weeks) Ignis can breed")
 	return true
 
 
-func test_starting_egg_hatches_with_initial_stats_from_its_seed() -> bool:
-	var game := new_game(5)
-	game.choose_starting_egg(0)
-	var dragon := hatch_first_egg(game)
-	check(dragon != null and dragon.genome.to_text() == "0b0g1d1g", "the starting egg hatches with its genome")
-	check(dragon.sex == Dragon.Sex.FEMALE, "the dragon of the starting egg is a female")
-	check(dragon.stats.all(func(value: int) -> bool: return value >= 10 and value <= 30),
-		"the initial stats are from 10 to 30")
-	var again := new_game(5)
-	again.choose_starting_egg(0)
-	check(hatch_first_egg(again).stats == dragon.stats, "the same seed gives the same initial stats")
-	var stats_of_seeds := {}
-	for game_seed in 5:
-		var other := new_game(100 + game_seed)
-		other.choose_starting_egg(0)
-		stats_of_seeds[hatch_first_egg(other).stats] = true
-	check(stats_of_seeds.size() > 1, "the initial stats come from the seed of the egg")
-	return true
-
-
-func test_save_keeps_the_starting_egg_choice() -> bool:
-	var game := new_game(5)
+func test_save_keeps_ignis() -> bool:
+	var game := Game.start(load_rules(), 8)
 	var parsed := SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
-	check(parsed["status"] == SaveFormat.Status.OK, "a save before the choice opens")
-	check(not Game.from_dict(parsed["data"]["game"], load_rules()).starting_egg_chosen,
-		"a save before the choice still shows the starting eggs")
-	game.choose_starting_egg(2)
-	parsed = SaveFormat.parse(JSON.stringify(SaveFormat.make(game, {})))
-	check(parsed["status"] == SaveFormat.Status.OK, "a save with the starting egg opens")
-	var loaded := Game.from_dict(parsed["data"]["game"], load_rules())
-	check(loaded.starting_egg_chosen, "the save keeps the choice")
-	check(loaded.to_dict() == game.to_dict(), "the starting egg with no parents survives the save")
+	check(parsed["status"] == SaveFormat.Status.OK, "the save of a new game opens")
+	check(Game.from_dict(parsed["data"]["game"], load_rules()).to_dict() == game.to_dict(), "Ignis survives the save")
 	return true
 
 
-func test_old_save_does_not_show_the_starting_eggs() -> bool:
-	var data := SaveFormat.make(game_with_dragon(334), {})
-	data["save_version"] = 3
-	data["game"].erase("starting_egg_chosen")
+## A version 7 save with the choice of the starting egg still to make.
+func save_waiting_for_the_starting_egg(chosen: bool) -> Dictionary:
+	var data := SaveFormat.make(new_game(9), {})
+	data["save_version"] = 7
+	data["game"]["starting_egg_chosen"] = chosen
+	return data
+
+
+func test_old_save_waiting_for_the_starting_egg_gets_ignis() -> bool:
+	var data := save_waiting_for_the_starting_egg(false)
+	var next_id: int = data["game"]["next_entity_id"]
 	var parsed := SaveFormat.parse(JSON.stringify(data))
-	check(parsed["status"] == SaveFormat.Status.OK, "a version 3 save opens")
-	check(Game.from_dict(parsed["data"]["game"], load_rules()).starting_egg_chosen,
-		"a version 3 save does not show the starting eggs")
+	check(parsed["status"] == SaveFormat.Status.OK, "a version 7 save waiting for the starting egg opens")
+	var game := Game.from_dict(parsed["data"]["game"], load_rules())
+	check(game.dragons.size() == 1 and game.eggs.is_empty(), "the save gets 1 dragon in place of the choice")
+	var ignis: Dragon = game.dragons[0]
+	var expected := Game.start(load_rules(), 9).dragons[0]
+	expected.id = next_id
+	check(ignis.to_dict() == expected.to_dict(), "the dragon is Ignis, with the next free ID")
+	check(game.new_entity_id() == next_id + 1, "the next ID comes after Ignis")
+	check(not parsed["data"]["game"].has("starting_egg_chosen"), "the choice of the starting egg is gone")
+	return true
+
+
+func test_old_save_with_the_starting_egg_chosen_gets_no_ignis() -> bool:
+	var data := save_waiting_for_the_starting_egg(true)
+	var parsed := SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a version 7 save with the choice made opens")
+	check(Game.from_dict(parsed["data"]["game"], load_rules()).dragons.is_empty(), "the save gets no Ignis")
+	var before := SaveFormat.make(game_with_dragon(334), {})
+	before["save_version"] = 3
+	parsed = SaveFormat.parse(JSON.stringify(before))
+	check(parsed["status"] == SaveFormat.Status.OK and parsed["data"]["game"]["dragons"].size() == 1,
+		"a version 3 save gets no Ignis")
 	return true
 
 
@@ -4637,9 +4644,9 @@ func test_work_from_the_list_gives_money_and_no_stat() -> bool:
 	var stats := dragon.stats.duplicate()
 	var money := game.money
 	var report := game.advance_week()
-	check(work_entry(report)["action"] == Routine.WORK and work_entry(report)["money"] == 10,
+	check(work_entry(report)["action"] == Routine.WORK and work_entry(report)["money"] == 30,
 		"the report tells the work and its money (got %s)" % [work_entry(report)])
-	check(game.money == money + 10 - 5 - report["admin_fee"], "+10 of the work, −5 of the normal meal, − the gasto administrativo (got %d)" % (game.money - money))
+	check(game.money == money + 30 - 5 - report["admin_fee"], "+30 of the work, −5 of the normal meal, − the gasto administrativo (got %d)" % (game.money - money))
 	check(dragon.stats == stats and work_entry(report)["gains"] == [0, 0, 0, 0, 0, 0], "the work gives no stat")
 	check([dragon.fatigue, dragon.tension, dragon.hunger] == [46, 17, -1],
 		"Fadiga 50 + 15 − 19, Tensão 20 + 5 − 8, Fome 0 + 5 − 11 + 5 (got %s)" % [[dragon.fatigue, dragon.tension, dragon.hunger]])
@@ -4656,7 +4663,7 @@ func test_work_from_a_rule_decides_the_week() -> bool:
 	var money := game.money
 	var report := game.advance_week()
 	check(actions_of(report) == [Routine.WORK], "the true rule makes the dragon work")
-	check(game.money == money + 5 - report["admin_fee"], "the work by rule also pays 10")
+	check(game.money == money + 25 - report["admin_fee"], "the work by rule also pays 30")
 	return true
 
 
