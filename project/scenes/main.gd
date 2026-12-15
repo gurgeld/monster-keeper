@@ -152,10 +152,6 @@ func power_text(genome: Genome) -> String:
 # --- Week ---
 
 func show_week() -> void:
-	# The choice of the starting egg comes before the Week and the shop (vault/llm/Ovo.md, Ovo inicial).
-	if not game.starting_egg_chosen:
-		show_starting_eggs()
-		return
 	clear_content()
 	add_label(Calendar.text(game.week), 28)
 	show_save_warnings()
@@ -401,30 +397,6 @@ func add_egg(egg: Egg, title: String) -> void:
 		var role := "Pai" if parent == egg.father else "Mãe"
 		add_label("%s: %s — %s" % [role, power_text(parent), bonus_text(parent)])
 		add_label("      %s" % resistance_text(parent))
-
-
-## The first screen of a new game: 3 starting eggs. Here the player sees the bonus of the genome of
-## the egg, because with no parents there is no other information (vault/llm/Ovo.md, Ovo inicial).
-func show_starting_eggs() -> void:
-	clear_content()
-	add_label("Escolha o ovo inicial", 28)
-	add_label("Escolha 1 ovo. Ele vai para os ovos guardados, sem custo. Os outros 2 somem.")
-	show_refusal()
-	var offered := game.starting_eggs()
-	for i in offered.size():
-		var egg := offered[i]
-		add_label("Ovo %s — %s" % [String.chr(65 + i), SEX_NAMES[egg.sex]], 20)
-		add_label("Pai: —   Mãe: —")
-		add_label("%s — %s" % [power_text(egg.genome), bonus_text(egg.genome)])
-		add_label("      %s" % resistance_text(egg.genome))
-		add_button("Escolher o ovo %s" % String.chr(65 + i), on_choose_starting_egg.bind(i))
-
-
-func on_choose_starting_egg(index: int) -> void:
-	refusal = game.choose_starting_egg(index)
-	if refusal == "":
-		save_now()
-	show_week()
 
 
 func on_buy_egg(shop_index: int) -> void:
@@ -885,8 +857,7 @@ func on_conceive(father_id: int, mother_id: int) -> void:
 
 func start_new_game() -> void:
 	# The game seed is rolled with no choice by the player.
-	game = Game.new(load(RULES_PATH) as GameRules, randi())
-	game.create_world()
+	game = Game.start(load(RULES_PATH) as GameRules, randi())
 	last_report = {}
 	save_now()
 	show_week()
