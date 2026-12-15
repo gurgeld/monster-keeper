@@ -100,17 +100,33 @@ static func card(parent: Node, kind := Kind.NEUTRAL) -> VBoxContainer:
 	return box
 
 
-## A dialog with "Sim" and "Cancelar". It frees itself when it closes.
-static func confirm(parent: Node, text: String, on_confirmed: Callable) -> void:
-	var dialog := ConfirmationDialog.new()
-	dialog.title = "Confirmação"
-	dialog.dialog_text = text
-	dialog.dialog_autowrap = true
-	dialog.ok_button_text = "Sim"
-	dialog.cancel_button_text = "Cancelar"
-	dialog.confirmed.connect(on_confirmed)
-	dialog.visibility_changed.connect(func() -> void:
-		if not dialog.visible:
-			dialog.queue_free())
-	parent.add_child(dialog)
-	dialog.popup_centered(Vector2i(480, 0))
+## A panel over the whole screen with a question, "Cancelar" and a red button (confirm_text) for an
+## action that cannot be undone. Only the red button runs on_confirmed. The panel blocks the screen
+## under it and frees itself when it closes. Esc is "Cancelar". Returns the panel.
+static func confirm(parent: Node, text: String, on_confirmed: Callable, confirm_text := "Sim") -> Control:
+	var overlay := ColorRect.new()
+	overlay.color = Color(0, 0, 0, 0.4)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
+	var box := card(center, Kind.WARNING)
+	box.custom_minimum_size.x = 640
+	label(box, "Confirmação", 20)
+	label(box, text)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	box.add_child(row)
+	var cancel := button(row, "Cancelar", overlay.queue_free)
+	var cancel_shortcut := InputEventAction.new()
+	cancel_shortcut.action = &"ui_cancel"
+	cancel.shortcut = Shortcut.new()
+	cancel.shortcut.events = [cancel_shortcut]
+	danger_button(row, confirm_text, func() -> void:
+		overlay.queue_free()
+		on_confirmed.call())
+	# The safe choice has the focus, so Enter does not run the action by accident.
+	cancel.grab_focus.call_deferred()
+	return overlay

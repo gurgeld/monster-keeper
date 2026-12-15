@@ -381,4 +381,4 @@ func on_sell_dragon(dragon_id: int, then: Callable) -> void:
 			refusal = game.sell_dragon(dragon_id)
 			if refusal == "":
 				save_now()
-			then.call())
+			then.call(), "Vender")

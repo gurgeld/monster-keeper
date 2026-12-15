@@ -274,6 +274,8 @@ func _initialize() -> void:
 		"test_main_scene_opens_every_screen_of_a_new_game",
 		"test_main_scene_opens_every_screen_of_a_game_of_many_weeks",
 		"test_top_bar_follows_the_weeks_the_purchases_and_the_sales",
+		"test_confirm_panel_cancel_does_nothing_and_the_danger_button_runs_the_action",
+		"test_every_confirmation_of_the_screens_uses_the_confirm_panel",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -5661,5 +5663,76 @@ func test_top_bar_follows_the_weeks_the_purchases_and_the_sales() -> bool:
 	(main.screen("eggs") as EggsScreen).on_sell_egg(game.eggs[0].id)
 	check(game.money > money, "the egg is sold")
 	check_top_bar(main, "eggs")
+	main.free()
+	return true
+
+
+# --- Confirm panel (spec #115, ticket #123) ---
+
+## The first button with this text under the node, or null.
+func find_button(node: Node, text: String) -> Button:
+	for child in node.get_children():
+		if child is Button and child.text == text:
+			return child
+		var found := find_button(child, text)
+		if found != null:
+			return found
+	return null
+
+
+func test_confirm_panel_cancel_does_nothing_and_the_danger_button_runs_the_action() -> bool:
+	var parent := Control.new()
+	root.add_child(parent)
+	var runs := [0]
+	var action := func() -> void: runs[0] += 1
+	var panel := Components.confirm(parent, "Vender Ignis por 100?", action, "Vender")
+	check(panel.get_parent() == parent and "Vender Ignis por 100?" in screen_texts(panel),
+		"the panel shows the question (got %s)" % [screen_texts(panel)])
+	var danger := find_button(panel, "Vender")
+	check(danger != null and danger.theme_type_variation == &"DangerButton", "the confirm button is a danger button")
+	find_button(panel, "Cancelar").pressed.emit()
+	check(runs[0] == 0 and panel.is_queued_for_deletion(), "Cancelar closes the panel and does nothing")
+	panel = Components.confirm(parent, "Novo jogo?", action)
+	find_button(panel, "Sim").pressed.emit()
+	check(runs[0] == 1 and panel.is_queued_for_deletion(), "the danger button closes the panel and runs the action once")
+	parent.free()
+	return true
+
+
+## The confirm panel open on the main scene now (the last child), or null.
+func open_confirm_panel(main: Control) -> Control:
+	var last := main.get_child(-1)
+	return last if last is ColorRect and not last.is_queued_for_deletion() else null
+
+
+func test_every_confirmation_of_the_screens_uses_the_confirm_panel() -> bool:
+	var main := open_main_scene()
+	var game: Game = main.game
+	var dragon: Dragon = game.dragons[0]
+	# With an egg, the last dragon can be sold.
+	game.money += 100000
+	check(game.buy_egg(0) == "", "an egg is bought")
+	main.open_screen("slots")
+	(main.screen("slots") as SlotsScreen).on_sell_dragon(dragon.id, func() -> void: pass)
+	var panel := open_confirm_panel(main)
+	check(panel != null and find_button(panel, "Vender") != null, "the sale asks in the panel, with a Vender button")
+	find_button(panel, "Cancelar").pressed.emit()
+	check(game.dragon_of(dragon.id) != null, "Cancelar keeps the dragon")
+	(main.screen("slots") as SlotsScreen).on_sell_dragon(dragon.id, func() -> void: pass)
+	find_button(open_confirm_panel(main), "Vender").pressed.emit()
+	check(game.dragon_of(dragon.id) == null, "Vender sells the dragon")
+
+	var game_screen: GameScreen = main.screen("game")
+	game_screen.on_new_game()
+	panel = open_confirm_panel(main)
+	check(panel != null and find_button(panel, "Novo jogo") != null, "the new game asks in the panel, with a Novo jogo button")
+	find_button(panel, "Cancelar").pressed.emit()
+	check(main.game == game, "Cancelar keeps the game")
+	var save := JSON.stringify(SaveFormat.make(Game.start(load_rules(), 3), {}))
+	game_screen.on_import_text(save)
+	panel = open_confirm_panel(main)
+	check(panel != null and find_button(panel, "Importar") != null, "the import asks in the panel, with an Importar button")
+	find_button(panel, "Importar").pressed.emit()
+	check(main.game != game, "Importar loads the save")
 	main.free()
 	return true

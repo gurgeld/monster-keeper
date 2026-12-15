@@ -46,7 +46,8 @@ func show_blocked(reason: String) -> void:
 
 
 func on_new_game() -> void:
-	Components.confirm(main, "Novo jogo apaga o save atual. A partida atual não volta. Continuar?", main.start_new_game)
+	Components.confirm(main, "Novo jogo apaga o save atual. A partida atual não volta. Continuar?", main.start_new_game,
+		"Novo jogo")
 
 
 func on_export() -> void:
@@ -100,4 +101,4 @@ func on_import_text(text: String) -> void:
 			main.load_save(data)
 			save_now()
 			notice = "Save importado."
-			show_week())
+			show_week(), "Importar")
