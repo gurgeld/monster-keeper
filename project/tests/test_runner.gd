@@ -195,6 +195,9 @@ func _initialize() -> void:
 		"test_friendly_win_pays_double_and_counts_as_a_match",
 		"test_friendly_draw_gives_the_bet_back_and_defeat_loses_it",
 		"test_friendly_fight_uses_the_fatigue_before_the_match",
+		"test_fight_choice_starts_free_and_open_and_stays_until_changed",
+		"test_fight_choice_refuses_values_out_of_the_lists",
+		"test_guard_of_the_player_changes_the_friendly_the_championship_and_the_imperial",
 		"test_friendly_entry_refusals",
 		"test_refusal_turns_a_friendly_into_a_defeat_by_walkover",
 		"test_1_competition_per_dragon_per_week",
@@ -3907,6 +3910,71 @@ func test_friendly_draw_gives_the_bet_back_and_defeat_loses_it() -> bool:
 		"a defeat pays nothing")
 	check(game.money == played[2] - 100 - meal, "a defeat loses the bet (meal and gasto administrativo as in the draw)")
 	check(game.dragons[0].motivation == -6, "a defeat gives −6, after the decay (got %d)" % game.dragons[0].motivation)
+	return true
+
+
+func test_fight_choice_starts_free_and_open_and_stays_until_changed() -> bool:
+	var played := play_friendly(540, 500, 300, 100)
+	var game: Game = played[0]
+	var dragon: Dragon = game.dragons[0]
+	check(dragon.focus == Duelist.FREE and dragon.guard == Duelist.OPEN, "the 1st fight uses Livre and Aberta")
+	check(game.set_fight_choice(dragon.id, Duelist.FIRE, Duelist.BITE) == "", "the player chooses Foco Fogo and Guarda Mordida")
+	advance_to(game, 11)
+	game.enter_friendly(dragon.id, 100)
+	game.advance_week()
+	check(dragon.focus == Duelist.FIRE and dragon.guard == Duelist.BITE, "with no change, the next fight repeats the choice")
+	var duelist := dragon.duelist()
+	check(duelist.focus == Duelist.FIRE and duelist.guard == Duelist.BITE, "the fight values carry the choice")
+	return true
+
+
+func test_fight_choice_refuses_values_out_of_the_lists() -> bool:
+	var game := game_with_dragon(541)
+	var dragon: Dragon = game.dragons[0]
+	check(game.set_fight_choice(dragon.id, 4, Duelist.OPEN) != "", "a Foco out of the list is refused")
+	check(game.set_fight_choice(dragon.id, Duelist.FREE, -1) != "", "a Guarda out of the list is refused")
+	check(game.set_fight_choice(999999, Duelist.FREE, Duelist.OPEN) != "", "a dragon not in the ranch is refused")
+	check(dragon.focus == Duelist.FREE and dragon.guard == Duelist.OPEN, "a refusal changes nothing")
+	return true
+
+
+## The Rival hits with Golpe (Livre: its highest stat). With all stats 520, the dragon loses with
+## Aberta (Rounds2die 14.3 against 15.3) and wins with Guarda Golpe (16.8 against 15.3).
+func make_golpe_rival(rival: Rival) -> void:
+	rival.genome = Genome.parse("")
+	rival.stats.assign([800, 300, 300, 500, 500, 500])
+
+
+func test_guard_of_the_player_changes_the_friendly_the_championship_and_the_imperial() -> bool:
+	for guard: int in [Duelist.OPEN, Duelist.STRIKE]:
+		var expected := FightRules.X_WINS if guard == Duelist.STRIKE else FightRules.Y_WINS
+		var game := game_with_friendly_world(542, 520, [[["", 300]]], [])
+		make_golpe_rival(game.championship.rivals[east_rival(game, 0, 0)])
+		game.dragons[0].genome = Genome.parse("")
+		advance_to(game, 9)
+		game.enter_friendly(game.dragons[0].id, 100)
+		check(game.set_fight_choice(game.dragons[0].id, Duelist.FREE, guard) == "", "the choice is accepted")
+		var result: int = game.advance_week()["friendlies"][0]["result"]
+		check(result == expected, "Amistoso, Guarda %d: result %d (got %d)" % [guard, expected, result])
+
+		game = game_in_championship(543, all_stats(520))
+		game.dragons[0].genome = Genome.parse("")
+		game.enter_championship(game.dragons[0].id)
+		advance_to(game, 13)
+		make_golpe_rival(game.championship.rivals[game.championship_match()["opponent"]])
+		game.set_fight_choice(game.dragons[0].id, Duelist.FREE, guard)
+		result = game.advance_week()["championship_matches"][0]["result"]
+		check(result == expected, "Campeonato, Guarda %d: result %d (got %d)" % [guard, expected, result])
+
+		game = game_in_imperial(544, all_stats(520))
+		game.dragons[0].genome = Genome.parse("")
+		advance_to(game, 53)
+		make_golpe_rival(game.championship.rivals[game.imperial_match()["opponent"]])
+		game.dragons[0].fatigue = 0
+		game.dragons[0].tension = 0
+		game.set_fight_choice(game.dragons[0].id, Duelist.FREE, guard)
+		result = game.advance_week()["imperial_matches"][0]["result"]
+		check(result == expected, "Torneio Imperial, Guarda %d: result %d (got %d)" % [guard, expected, result])
 	return true
 
 

@@ -39,6 +39,10 @@ var wins := 0
 ## The places of the dragon in the competitions: {"competition" ("championship"), "year", "division",
 ## "place" (0 = 1st)} each. The memorial shows them.
 var placements: Array[Dictionary] = []
+## The Foco and the Guarda of the next fight (Duelist.STRIKE, BITE, FIRE, or FREE and OPEN). The player
+## changes them; with no change, the dragon repeats the choice of its last fight (vault/llm/Batalha.md).
+var focus := Duelist.FREE
+var guard := Duelist.OPEN
 ## Only a mother: the week of the gestation (1 to 9), or 0 with no gestation (vault/llm/Procriação.md).
 var gestation_week := 0
 ## Only a mother: the egg of the gestation, fixed at the conception. null with no gestation.
@@ -66,7 +70,10 @@ func duelist() -> Duelist:
 	var resistances: Array[float] = []
 	for index in Genome.RESISTANCE_COUNT:
 		resistances.append(resistance(index))
-	return Duelist.new(stats.duplicate(), resistances, age)
+	var duelist := Duelist.new(stats.duplicate(), resistances, age)
+	duelist.focus = focus
+	duelist.guard = guard
+	return duelist
 
 
 ## Mean of the 6 trainable stats × age factor (vault/llm/Batalha.md, Vitalidade).

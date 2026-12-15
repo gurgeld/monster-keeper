@@ -515,6 +515,19 @@ func rename(dragon_id: int, new_name: String) -> String:
 	return ""
 
 
+## The Foco (Duelist.STRIKE, BITE, FIRE or FREE) and the Guarda (STRIKE, BITE, FIRE or OPEN) of the next
+## fights of a dragon, until the player changes them. Returns "" on success, or the reason for the refusal.
+func set_fight_choice(dragon_id: int, focus: int, guard: int) -> String:
+	var dragon := dragon_of(dragon_id)
+	if dragon == null:
+		return "Este dragão não está no rancho."
+	if focus < Duelist.STRIKE or focus > Duelist.FREE or guard < Duelist.STRIKE or guard > Duelist.OPEN:
+		return "Escolha um Foco e uma Guarda da lista."
+	dragon.focus = focus
+	dragon.guard = guard
+	return ""
+
+
 ## Replaces the routine of a dragon. steps are TrainingRules.Training values, Routine.REST or Routine.WORK; each rule
 ## is {"attribute": Routine.Attribute, "comparator": Routine.Comparator, "threshold": int, "action": int}. A new list starts again at
 ## step 1; new rules alone keep the step. Returns "" on success, or the reason for the refusal.
