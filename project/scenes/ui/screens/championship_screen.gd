@@ -27,22 +27,25 @@ func open(kingdom := kingdom_shown) -> void:
 		add_button("Reino do %s" % rules.kingdom_names[index], open.bind(index), kingdoms) \
 			.disabled = index == kingdom_shown
 	for division in rules.division_names.size():
-		add_label("Divisão %s" % rules.division_names[division], 22)
+		var box := Components.card(content)
+		add_label("Divisão %s" % rules.division_names[division], 22, box)
 		var table := championship.standings(kingdom_shown, division)
 		for place in table.size():
 			var row: Dictionary = table[place]
 			var line := HBoxContainer.new()
-			content.add_child(line)
+			box.add_child(line)
 			var label := add_wrapping_label("%dº  C%d  %s — %d pts (%dV %dE %dD) — Vitalidade %d" % [place + 1,
 				row["label"] + 1, competitor_name(row["rival"]), row["points"], row["wins"], row["draws"], row["losses"],
 				roundi(row["vitality"])], line)
+			Components.set_hint(label, ["Vitalidade", "Rounds2die"])
 			if row["rival"] == Championship.PLAYER:
 				label.theme_type_variation = &"GoodLabel"
 			else:
 				add_button("Ver Rival", main.open_screen.bind("rival", [row["rival"]]), line)
-				add_label("    %s — %s" % [power_text(championship.rivals[row["rival"]].genome),
-					rival_stats_text(championship.rivals[row["rival"]])], 14)
-				add_label("    %s" % resistance_text(championship.rivals[row["rival"]].genome), 14)
+				var rival: Rival = championship.rivals[row["rival"]]
+				Components.set_hint(add_label("    %s — %s" % [power_text(rival.genome), rival_stats_text(rival)], 14, box),
+					["Poder", "Stat"])
+				Components.set_hint(add_label("    %s" % resistance_text(rival.genome), 14, box), ["Resistência"])
 	add_label("Resultados", 22)
 	var any := false
 	for week in rules.match_weeks():
@@ -51,9 +54,10 @@ func open(kingdom := kingdom_shown) -> void:
 		if bouts.is_empty():
 			continue
 		any = true
-		add_label("Semana %d" % week, 18)
+		var box := Components.card(content)
+		add_label("Semana %d" % week, 18, box)
 		for bout: Dictionary in bouts:
-			add_label("    Divisão %s: %s" % [rules.division_names[bout["division"]], bout_text(bout)])
+			add_label("Divisão %s: %s" % [rules.division_names[bout["division"]], bout_text(bout)], 16, box)
 	if not any:
 		add_label("Nenhuma partida desta temporada ainda.")
 	add_button("Voltar", show_week).grab_focus()

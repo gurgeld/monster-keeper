@@ -212,6 +212,10 @@ func breeding_state_text(dragon: Dragon) -> String:
 	return ""
 
 
+func rival_vitality(rival: Rival) -> int:
+	return roundi(FightRules.vitality(rival.duelist(game.rules.championship_rules.rival_age)))
+
+
 func rival_stats_text(rival: Rival) -> String:
 	var parts := PackedStringArray()
 	for stat in STAT_NAMES.size():
@@ -292,15 +296,25 @@ func add_memorial_record(record: Dictionary, parent: Node) -> void:
 		add_label(placement_text(placement), 16, parent)
 
 
-## The Foco and the Guarda of the next fights of the dragon (vault/llm/Batalha.md, Foco e Guarda).
-## The player can change them until the click that passes the week of the fight.
-func add_fight_choice(dragon_id: int, redraw: Callable) -> void:
+## The Poder, the Vitalidade, the stats and the resistances of a Rival, with their hints.
+func add_rival_summary(rival: Rival, parent: Node = content) -> void:
+	Components.set_hint(add_label("%s — Vitalidade %d" % [power_text(rival.genome), rival_vitality(rival)], 16, parent),
+		["Poder", "Vitalidade", "Rounds2die"])
+	Components.set_hint(add_label(rival_stats_text(rival), 14, parent), ["Stat"])
+	Components.set_hint(add_label(resistance_text(rival.genome), 14, parent), ["Resistência"])
+
+
+## The Foco and the Guarda of the next fights of the dragon (vault/llm/Batalha.md, Foco e Guarda),
+## in a card. The player can change them until the click that passes the week of the fight.
+func add_fight_choice(dragon_id: int, redraw: Callable, parent: Node = content) -> void:
 	var dragon := game.dragon_of(dragon_id)
+	var box := Components.card(parent)
+	Components.set_hint(add_label("Foco e Guarda de %s" % dragon.name, 20, box), ["Foco", "Guarda", "Rounds2die"])
 	var row := HBoxContainer.new()
-	content.add_child(row)
-	add_label("Foco de %s:" % dragon.name, 16, row)
+	box.add_child(row)
+	Components.term(row, "Foco:", "Foco")
 	var focus := add_options(FOCUS_NAMES, dragon.focus, row)
-	add_label("Guarda:", 16, row)
+	Components.term(row, "Guarda:", "Guarda")
 	var guard := add_options(GUARD_NAMES, dragon.guard, row)
 	var on_change := func(_index: int) -> void:
 		refusal = game.set_fight_choice(dragon_id, focus.selected, guard.selected)
@@ -314,25 +328,25 @@ func add_fight_choice(dragon_id: int, redraw: Callable) -> void:
 ## The last fights and the counts of the season of a dragon or a Rival (vault/llm/Batalha.md,
 ## Histórico das escolhas).
 func add_history(title: String, history: FightHistory, parent: Node = content) -> void:
-	add_label("Histórico de %s" % title, 20, parent)
+	Components.term(parent, "Histórico de %s" % title, "Histórico", 20)
 	if history.recent.is_empty():
 		add_label("Nenhuma luta.", 14, parent)
 	for fight: Dictionary in history.recent:
 		add_label("Contra %s: Foco %s, Guarda %s — %s" % [fight["opponent"], FOCUS_NAMES[fight["focus"]],
 			GUARD_NAMES[fight["guard"]], RESULT_NAMES[fight["result"]]], 14, parent)
-	add_label("Na temporada — Foco: %s" % counts_text(FOCUS_NAMES, history.focus_counts), 14, parent)
-	add_label("Guarda: %s" % counts_text(GUARD_NAMES, history.guard_counts), 14, parent)
+	Components.term(parent, "Na temporada — Foco: %s" % counts_text(FOCUS_NAMES, history.focus_counts), "Foco", 14)
+	Components.term(parent, "Guarda: %s" % counts_text(GUARD_NAMES, history.guard_counts), "Guarda", 14)
 
 
-## The history of the dragon and the one of its opponent, side by side (vault/llm/Batalha.md).
-func add_histories(dragon_id: int, rival: Rival) -> void:
+## The history of the dragon and the one of its opponent, side by side in 2 panels of the same width
+## (vault/llm/Batalha.md).
+func add_histories(dragon_id: int, rival: Rival, parent: Node = content) -> void:
 	var dragon := game.dragon_of(dragon_id)
 	var row := HBoxContainer.new()
-	content.add_child(row)
+	parent.add_child(row)
 	for side: Array in [[dragon.name, dragon.history], [rival.name, rival.history]]:
-		var box := VBoxContainer.new()
-		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(box)
+		var box := Components.card(row)
+		box.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		add_history(side[0], side[1], box)
 
 
