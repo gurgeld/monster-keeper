@@ -201,6 +201,7 @@ func _initialize() -> void:
 		"test_friendly_cancel_until_the_week_before_gives_the_bet_back",
 		"test_death_before_the_friendly_gives_the_bet_back",
 		"test_friendly_mark_is_refused_with_a_match_in_the_week_of_the_friendly",
+		"test_filhote_is_refused_in_every_competition",
 		"test_save_keeps_the_mark_and_a_confirmed_friendly_of_version_6_stays",
 		"test_week_plan_shows_the_match_and_the_action_that_advance_week_plays",
 		"test_no_valid_friendly_week_means_no_next_friendly",
@@ -4085,6 +4086,52 @@ func game_in_world(game_seed: int, stats: Array[int]) -> Game:
 	game.create_world()
 	game.money = 10000
 	return game
+
+
+func test_filhote_is_refused_in_every_competition() -> bool:
+	# The entry in the Campeonato, and the change of the entered dragon in the window.
+	var game := game_in_championship(537, all_stats(100))
+	var dragon: Dragon = game.dragons[0]
+	var filhote := add_twin(game)
+	filhote.age = 14
+	var money := game.money
+	check("filhote" in game.enter_championship(filhote.id) and game.championship_entry.is_empty() and game.money == money,
+		"a Filhote cannot enter the Campeonato, and pays nothing")
+	check(game.enter_championship(dragon.id) == "", "a dragon of 75 weeks enters")
+	check("filhote" in game.enter_championship(filhote.id) and game.championship_entry["dragon"] == dragon.id,
+		"in the window, a Filhote cannot take the place of the entered dragon")
+	# The substitute in the Campeonato.
+	advance_to(game, 15)
+	dragon.age = game.rules.life_weeks - 1
+	filhote.age = 10
+	game.advance_week()
+	check(game.championship_entry["dragon"] == 0, "the entered dragon died in week 15")
+	check("filhote" in game.enter_championship(filhote.id) and game.championship_entry["dragon"] == 0,
+		"a Filhote is no substitute in the Campeonato")
+	filhote.age = 15
+	check(game.enter_championship(filhote.id) == "", "a Jovem is the substitute")
+	# The substitute in the Imperial.
+	game = game_in_imperial(607, all_stats(999))
+	dragon = game.dragons[0]
+	filhote = add_twin(game)
+	filhote.age = 10
+	dragon.age = game.rules.life_weeks - 1
+	game.advance_week()
+	check(game.imperial_entry["dragon"] == 0, "the qualified dragon dies")
+	check("filhote" in game.choose_imperial_substitute(filhote.id) and game.imperial_entry["dragon"] == 0,
+		"a Filhote is no substitute in the Imperial")
+	# The mark of the Amistoso: the age in the week of the Amistoso.
+	game = game_with_friendly_world(526, 500, [[["", 400]]], [])
+	dragon = game.dragons[0]
+	advance_to(game, 9)
+	var weeks_to_friendly := game.next_friendly_week() - game.week
+	dragon.age = 14 - weeks_to_friendly
+	money = game.money
+	check("filhote" in game.enter_friendly(dragon.id, 10) and game.friendlies.is_empty() and game.money == money,
+		"a dragon that is a Filhote in the week of the Amistoso cannot mark it")
+	dragon.age = 15 - weeks_to_friendly
+	check(game.enter_friendly(dragon.id, 10) == "", "a dragon that is a Jovem in the week of the Amistoso marks it")
+	return true
 
 
 func test_imperial_of_year_1_has_the_2_rivals_of_a_with_most_vitality() -> bool:

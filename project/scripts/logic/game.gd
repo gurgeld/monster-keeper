@@ -636,6 +636,8 @@ func enter_championship(dragon_id: int) -> String:
 	var dragon := dragon_of(dragon_id)
 	if dragon == null:
 		return "Este dragão não está no rancho."
+	if rules.is_filhote(dragon.age):
+		return _filhote_refusal(dragon)
 	if championship_entry.get("dragon", -1) == 0:
 		# 1 competition per week (vault/llm/Amistoso.md).
 		if not friendly_of(dragon_id).is_empty() and not _player_pair(next_friendly_week()).is_empty():
@@ -798,6 +800,11 @@ func imperial_match(at_week := week) -> Dictionary:
 	return {}
 
 
+## The refusal of a Filhote in a competition (vault/llm/Vida do dragão.md, Fases de idade).
+func _filhote_refusal(dragon: Dragon) -> String:
+	return "%s é filhote (semana %d de vida): o filhote não luta." % [dragon.name, dragon.age]
+
+
 ## For example "3º lugar" or "eliminado nas quartas".
 static func imperial_place_text(place: int) -> String:
 	return "eliminado nas quartas" if place == Imperial.QUARTERS_PLACE else "%dº lugar" % (place + 1)
@@ -811,6 +818,8 @@ func choose_imperial_substitute(dragon_id: int) -> String:
 	var dragon := dragon_of(dragon_id)
 	if dragon == null:
 		return "Este dragão não está no rancho."
+	if rules.is_filhote(dragon.age):
+		return _filhote_refusal(dragon)
 	# 1 competition per week (vault/llm/Amistoso.md).
 	if not imperial_match(next_friendly_week()).is_empty() and not friendly_of(dragon_id).is_empty():
 		return "%s está marcado para o próximo Amistoso, numa semana com partida." % dragon.name
@@ -997,6 +1006,9 @@ func enter_friendly(dragon_id: int, bet: int) -> String:
 	# week, so a conception can come with it (vault/llm/Treino semanal.md, Ordem da semana (v0.4)).
 	if next_friendly_week() == 0:
 		return "Não há semana de Amistoso no calendário."
+	var friendly_age := dragon.age + next_friendly_week() - week
+	if rules.is_filhote(friendly_age):
+		return "%s ainda é filhote na semana do Amistoso (semana %d de vida): o filhote não luta." % [dragon.name, friendly_age]
 	if not friendly_of(dragon_id).is_empty():
 		return "Este dragão já está marcado para o próximo Amistoso."
 	if competes_this_week(dragon_id, next_friendly_week()):
