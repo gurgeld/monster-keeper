@@ -523,7 +523,7 @@ func set_fight_choice(dragon_id: int, focus: int, guard: int) -> String:
 	var dragon := dragon_of(dragon_id)
 	if dragon == null:
 		return "Este dragão não está no rancho."
-	if focus < Duelist.STRIKE or focus > Duelist.FREE or guard < Duelist.STRIKE or guard > Duelist.OPEN:
+	if not Duelist.is_valid_choice(focus, guard):
 		return "Escolha um Foco e uma Guarda da lista."
 	dragon.focus = focus
 	dragon.guard = guard
@@ -1095,9 +1095,9 @@ func _run_friendlies(motivation_changes: Dictionary) -> Array[Dictionary]:
 		player.stats = rules.state_rules.fight_stats(player.stats, dragon.fatigue, dragon.tension)
 		var rival: Rival = championship.rivals[friendly["rival"]]
 		var opponent := rival.duelist(rules.championship_rules.rival_age)
-		rival.choose(opponent, player, week, event_seed(game_seed, week, rival.id, "friendly_choice"))
+		rival.choose(opponent, player, week, event_seed(game_seed, week, rival.id, "friendly_choice"), rules.fight_balance)
 		var result := FightRules.fight(player, opponent, rules.fight_balance)
-		FightHistory.record(player, opponent, result, week)
+		FightHistory.record(player, opponent, result, week, rules.fight_balance)
 		motivation_changes[dragon.id] = motivation_changes.get(dragon.id, 0) \
 			+ rules.state_rules.match_motivation(result, dragon.encounter_with(rival.id))
 		dragon.record_encounter(rival.id, result)
@@ -1189,10 +1189,7 @@ func _prepare_for_matches(actions: Array) -> void:
 		var dragon := dragon_of(entry["dragon"])
 		var state := rules.state_rules.before_match([dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger],
 			_state_action(entry["action"]), dragon.routine.meal_for(dragon.hunger))
-		dragon.fatigue = state[StateRules.FATIGUE]
-		dragon.tension = state[StateRules.TENSION]
-		dragon.motivation = state[StateRules.MOTIVATION]
-		dragon.hunger = state[StateRules.HUNGER]
+		dragon.set_state(state)
 
 
 ## On Sunday, a dragon with a Motivação of refusal loses its match or Amistoso of this week by W.O., with
@@ -1233,10 +1230,7 @@ func _feed_dragons(actions: Array, motivation_changes: Dictionary, starts: Dicti
 		if motivation_changes.has(dragon.id):
 			var state := state_rules.after_match([dragon.fatigue, dragon.tension, dragon.motivation, dragon.hunger],
 				motivation_changes[dragon.id])
-			dragon.fatigue = state[StateRules.FATIGUE]
-			dragon.tension = state[StateRules.TENSION]
-			dragon.motivation = state[StateRules.MOTIVATION]
-			dragon.hunger = state[StateRules.HUNGER]
+			dragon.set_state(state)
 	return falls
 
 
@@ -1509,8 +1503,7 @@ static func _is_dragon(dragon: Variant) -> bool:
 		return false
 	if dragon.get("pregnancy") != null and not _is_egg(dragon["pregnancy"]):
 		return false
-	if not (_has_whole_numbers(dragon, ["focus", "guard"]) and int(dragon["focus"]) in range(Duelist.FREE + 1)
-			and int(dragon["guard"]) in range(Duelist.OPEN + 1)):
+	if not (_has_whole_numbers(dragon, ["focus", "guard"]) and Duelist.is_valid_choice(int(dragon["focus"]), int(dragon["guard"]))):
 		return false
 	if not FightHistory.is_valid(dragon.get("history")):
 		return false

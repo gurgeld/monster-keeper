@@ -67,6 +67,14 @@ func power() -> float:
 	return genome.power()
 
 
+## Fadiga, Tensão, Motivação and Fome from a state array of StateRules (StateRules.FATIGUE...).
+func set_state(state: Array) -> void:
+	fatigue = state[StateRules.FATIGUE]
+	tension = state[StateRules.TENSION]
+	motivation = state[StateRules.MOTIVATION]
+	hunger = state[StateRules.HUNGER]
+
+
 ## The values a fight uses: stats, resistances and age (vault/llm/Batalha.md).
 func duelist() -> Duelist:
 	var resistances: Array[float] = []

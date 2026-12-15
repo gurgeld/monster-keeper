@@ -130,6 +130,7 @@ func _initialize() -> void:
 		"test_egg_generator_letters_do_not_repeat_in_a_grade",
 		"test_same_egg_generator_seed_gives_same_genome",
 		"test_training_gain_note_example",
+		"test_training_gain_survives_float_error_on_an_exact_value",
 		"test_seven_trainings_each_sum_200_percent",
 		"test_training_general_factor",
 		"test_training_gain_never_negative",
@@ -260,6 +261,7 @@ func _initialize() -> void:
 		"test_ignis_can_breed_in_week_2",
 		"test_save_keeps_ignis",
 		"test_old_save_waiting_for_the_starting_egg_gets_ignis",
+		"test_old_save_gets_the_ignis_of_v05_when_the_data_changes",
 		"test_old_save_with_the_starting_egg_chosen_gets_no_ignis",
 		"test_work_from_the_list_gives_money_and_no_stat",
 		"test_work_from_a_rule_decides_the_week",
@@ -1351,7 +1353,7 @@ func duelist_with(attacks: Array[int], intelligence: int, focus: int) -> Duelist
 func test_focus_gets_the_highest_chance_and_free_follows_the_highest_stat() -> bool:
 	var chances := FightRules.attack_chances(duelist_with([508, 508, 598], 598, Duelist.BITE))
 	check(is_equal_approx(chances[1], 0.732) and is_equal_approx(chances[0], 0.134) and is_equal_approx(chances[2], 0.134),
-		"Foco Mordida: Mordida 73.2%, also with a higher Fogo (got %s)" % [chances])
+		"Foco Mordida: Mordida 73.2%%, also with a higher Fogo (got %s)" % [chances])
 	check(FightRules.attack_chances(duelist_with([10, 20, 30], 1000, Duelist.STRIKE)) == [1.0, 0.0, 0.0],
 		"Intelligence 1000 always uses the attack of the Foco")
 	check(FightRules.attack_chances(duelist_with([10, 20, 30], 1500, Duelist.FREE)) == [0.0, 0.0, 1.0],
@@ -2299,6 +2301,16 @@ func test_training_gain_note_example() -> bool:
 	check(gains[TrainingRules.Stat.VELOCIDADE] == 18, "Velocidade 50 pts, bonus 100% gains 18")
 	check(gains[TrainingRules.Stat.INTELIGENCIA] == 13, "Inteligência 20 pts, bonus 110% gains 13 (rounded down)")
 	check(gains[TrainingRules.Stat.MORDIDA] == 0, "Golpe training gives nothing to Mordida")
+	return true
+
+
+func test_training_gain_survives_float_error_on_an_exact_value() -> bool:
+	var rules := training_rules()
+	var points: Array[int] = [8, 10, 10, 10, 10, 10]
+	var bonus: Array[float] = [1.16, 1.0, 1.0, 1.0, 1.0, 1.0]
+	# 100 × 1.16 / ∛8 = 58 exactly, but the float math gives 57.99999999999999.
+	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0, 1.0)
+	check(gains[TrainingRules.Stat.GOLPE] == 58, "Golpe 8 pts, bonus 116%% gains 58 (got %d)" % gains[0])
 	return true
 
 
@@ -4125,17 +4137,17 @@ func test_history_keeps_5_fights_and_the_counts_restart_in_week_1() -> bool:
 		if bout["a"] == id or bout["b"] == id:
 			fights += 1
 	var counted := func(counts: Array[int]) -> int: return counts.reduce(func(sum: int, n: int) -> int: return sum + n, 0)
-	check(fights > FightHistory.SIZE and rival.history.recent.size() == FightHistory.SIZE,
+	check(fights > 5 and rival.history.recent.size() == 5,
 		"the history keeps the last 5 fights (%d fights, got %d)" % [fights, rival.history.recent.size()])
 	check(counted.call(rival.history.focus_counts) == fights and counted.call(rival.history.guard_counts) == fights,
 		"the counts have every fight of the season")
-	check(counted.call(dragon.history.focus_counts) > FightHistory.SIZE, "the dragon counts its matches")
+	check(counted.call(dragon.history.focus_counts) > 5, "the dragon counts its matches")
 	advance_to(game, 53)
 	check(rival.history.focus_counts == [0, 0, 0, 0] and rival.history.guard_counts == [0, 0, 0, 0],
 		"the counts of the Rival restart in week 1")
 	check(dragon.history.focus_counts == [0, 0, 0, 0] and dragon.history.guard_counts == [0, 0, 0, 0],
 		"the counts of the dragon restart in week 1")
-	check(rival.history.recent.size() == FightHistory.SIZE and dragon.history.recent.size() == FightHistory.SIZE,
+	check(rival.history.recent.size() == 5 and dragon.history.recent.size() == 5,
 		"the last fights stay in week 1")
 	return true
 
@@ -4210,7 +4222,7 @@ func test_stubborn_rival_focuses_its_highest_stat_and_guards_the_highest_stat_of
 	var opponent := chooser([200, 100, 600], [0.5, 2.0, 2.0])
 	# Its history and the resistances of the opponent change nothing.
 	var fights: Array[Dictionary] = [past_fight(Duelist.STRIKE, Duelist.FIRE, [Duelist.STRIKE])]
-	check(RivalChoice.choose(RivalChoice.STUBBORN, me, opponent, fights, 1) == [Duelist.BITE, Duelist.FIRE],
+	check(RivalChoice.choose(RivalChoice.STUBBORN, me, opponent, fights, 1, fight_balance()) == [Duelist.BITE, Duelist.FIRE],
 		"Teimoso: Foco Mordida (its 500), Guarda Fogo (the 600 of the opponent)")
 	return true
 
@@ -4224,9 +4236,9 @@ func test_studious_rival_focuses_the_highest_damage_and_guards_the_most_used_foc
 	var fights: Array[Dictionary] = [past_fight(Duelist.FIRE, Duelist.STRIKE, [Duelist.FIRE]),
 		past_fight(Duelist.FIRE, Duelist.STRIKE, [Duelist.FIRE]), past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]),
 		past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]), past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE])]
-	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1) == [Duelist.STRIKE, Duelist.FIRE],
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1, fight_balance()) == [Duelist.STRIKE, Duelist.FIRE],
 		"Estudioso: Foco Golpe (damage 60), Guarda Fogo (2 of the last 3 fights; the older Mordidas do not count)")
-	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, [] as Array[Dictionary], 1) == [Duelist.STRIKE, Duelist.STRIKE],
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, [] as Array[Dictionary], 1, fight_balance()) == [Duelist.STRIKE, Duelist.STRIKE],
 		"Estudioso with no fights of the opponent: the Guarda of the Teimoso (its 600 of Golpe)")
 	return true
 
@@ -4237,19 +4249,19 @@ func test_studious_rival_counts_each_attack_of_a_free_fight_and_breaks_a_tie_by_
 	# Livre with Mordida and Fogo tied: 1 for each. Mordida 2, Fogo 1.
 	var fights: Array[Dictionary] = [past_fight(Duelist.FREE, Duelist.OPEN, [Duelist.BITE, Duelist.FIRE]),
 		past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]), past_fight(Duelist.STRIKE, Duelist.OPEN, [Duelist.STRIKE])]
-	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1)[1] == Duelist.BITE,
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1, fight_balance())[1] == Duelist.BITE,
 		"each tied attack of a Livre fight counts 1")
 	# Golpe 1, Mordida 1, Fogo 1: the last Foco (Fogo) wins the tie.
 	fights = [past_fight(Duelist.FIRE, Duelist.OPEN, [Duelist.FIRE]), past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]),
 		past_fight(Duelist.STRIKE, Duelist.OPEN, [Duelist.STRIKE])]
-	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1)[1] == Duelist.FIRE, "a tie goes to the last Foco")
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1, fight_balance())[1] == Duelist.FIRE, "a tie goes to the last Foco")
 	# Mordida and Fogo tied in the same last fight (Livre): the first in the order Golpe, Mordida, Fogo.
 	fights = [past_fight(Duelist.FREE, Duelist.OPEN, [Duelist.BITE, Duelist.FIRE])]
-	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1)[1] == Duelist.BITE,
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1, fight_balance())[1] == Duelist.BITE,
 		"a tie in the same fight goes to the first in the order Golpe, Mordida, Fogo")
 	# A Foco fight with all chances equal (Inteligência 0) counts only its Foco.
 	fights = [past_fight(Duelist.FIRE, Duelist.OPEN, [Duelist.STRIKE, Duelist.BITE, Duelist.FIRE])]
-	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1)[1] == Duelist.FIRE, "a Foco fight counts its Foco")
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1, fight_balance())[1] == Duelist.FIRE, "a Foco fight counts its Foco")
 	return true
 
 
@@ -4259,19 +4271,19 @@ func test_clever_rival_focuses_the_2nd_damage_when_the_opponent_guards_the_1st()
 	var opponent := chooser([600, 100, 200], [2.0, 0.5, 1.0])
 	var fights: Array[Dictionary] = [past_fight(Duelist.BITE, Duelist.STRIKE, [Duelist.BITE]),
 		past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]), past_fight(Duelist.BITE, Duelist.STRIKE, [Duelist.BITE])]
-	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1) == [Duelist.FIRE, Duelist.BITE],
+	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1, fight_balance()) == [Duelist.FIRE, Duelist.BITE],
 		"Esperto: Guarda Golpe in 2 of the last 3 fights, so Foco Fogo (the 2nd damage), Guarda Mordida")
-	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1) == [Duelist.STRIKE, Duelist.BITE],
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1, fight_balance()) == [Duelist.STRIKE, Duelist.BITE],
 		"the Estudioso does not look at the Guarda")
 	fights[0]["guard"] = Duelist.FIRE
-	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1) == [Duelist.STRIKE, Duelist.BITE],
+	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1, fight_balance()) == [Duelist.STRIKE, Duelist.BITE],
 		"Esperto: Guarda Golpe in 1 of the last 3 fights, so Foco Golpe")
 	fights.push_front(past_fight(Duelist.BITE, Duelist.STRIKE, [Duelist.BITE]))
 	fights.push_front(past_fight(Duelist.BITE, Duelist.FIRE, [Duelist.BITE]))
 	fights.push_front(past_fight(Duelist.BITE, Duelist.FIRE, [Duelist.BITE]))
-	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1)[0] == Duelist.STRIKE,
+	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1, fight_balance())[0] == Duelist.STRIKE,
 		"Esperto: the older fights do not count")
-	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, [] as Array[Dictionary], 1) == [Duelist.STRIKE, Duelist.STRIKE],
+	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, [] as Array[Dictionary], 1, fight_balance()) == [Duelist.STRIKE, Duelist.STRIKE],
 		"Esperto with no fights of the opponent: Foco Golpe, the Guarda of the Teimoso")
 	return true
 
@@ -4281,8 +4293,8 @@ func test_unpredictable_rival_rolls_focus_and_guard_by_the_seed() -> bool:
 	var opponent := chooser([600, 100, 200])
 	var seen := {}
 	for choice_seed in 200:
-		var choice := RivalChoice.choose(RivalChoice.UNPREDICTABLE, me, opponent, [] as Array[Dictionary], choice_seed)
-		check(choice == RivalChoice.choose(RivalChoice.UNPREDICTABLE, me, opponent, [] as Array[Dictionary], choice_seed),
+		var choice := RivalChoice.choose(RivalChoice.UNPREDICTABLE, me, opponent, [] as Array[Dictionary], choice_seed, fight_balance())
+		check(choice == RivalChoice.choose(RivalChoice.UNPREDICTABLE, me, opponent, [] as Array[Dictionary], choice_seed, fight_balance()),
 			"the same seed gives the same choice")
 		check(choice[0] in [Duelist.STRIKE, Duelist.BITE, Duelist.FIRE] and choice[1] in [Duelist.STRIKE, Duelist.BITE, Duelist.FIRE],
 			"Foco and Guarda are among the 3 attacks (no Livre, no Aberta)")
@@ -5370,6 +5382,26 @@ func test_old_save_waiting_for_the_starting_egg_gets_ignis() -> bool:
 	check(ignis.to_dict() == expected.to_dict(), "the dragon is Ignis, with the next free ID")
 	check(game.new_entity_id() == next_id + 1, "the next ID comes after Ignis")
 	check(not parsed["data"]["game"].has("starting_egg_chosen"), "the choice of the starting egg is gone")
+	return true
+
+
+func test_old_save_gets_the_ignis_of_v05_when_the_data_changes() -> bool:
+	var rules := load_rules()
+	var before := [rules.starting_dragon_name, rules.starting_dragon_genome,
+		rules.starting_dragon_stats.duplicate(), rules.starting_dragon_age]
+	rules.starting_dragon_name = "Outra"
+	rules.starting_dragon_genome = "0a0a0a0a"
+	rules.starting_dragon_stats = [1, 1, 1, 1, 1, 1] as Array[int]
+	rules.starting_dragon_age = 1
+	var parsed := SaveFormat.parse(JSON.stringify(save_waiting_for_the_starting_egg(false)))
+	rules.starting_dragon_name = before[0]
+	rules.starting_dragon_genome = before[1]
+	rules.starting_dragon_stats = before[2]
+	rules.starting_dragon_age = before[3]
+	var ignis: Dictionary = parsed["data"]["game"]["dragons"][0]
+	check(ignis["name"] == "Ignis" and ignis["age"] == 50, "the migration 7 -> 8 keeps the Ignis of v0.5 (got %s)" % ignis["name"])
+	check(Dragon.from_dict(ignis).stats == [175, 199, 175, 175, 203, 175], "the migration keeps the stats of v0.5")
+	check(Dragon.from_dict(ignis).genome.to_text() == "0a0h1e1h", "the migration keeps the genome of v0.5")
 	return true
 
 

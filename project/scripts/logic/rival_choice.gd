@@ -6,14 +6,12 @@ extends RefCounted
 ## Temperaments, 25% each.
 enum { STUBBORN, STUDIOUS, CLEVER, UNPREDICTABLE }
 const NAMES: Array[String] = ["Teimoso", "Estudioso", "Esperto", "Imprevisível"]
-## The fights of the opponent that the Estudioso and the Esperto study.
-const LAST_FIGHTS := 3
 
 
 ## [Foco, Guarda] of me against opponent. opponent_fights is the history of the opponent until the
 ## week before, the newest first (FightHistory.recent).
 static func choose(temperament: int, me: Duelist, opponent: Duelist, opponent_fights: Array[Dictionary],
-		choice_seed: int) -> Array[int]:
+		choice_seed: int, balance: FightBalance) -> Array[int]:
 	if temperament == UNPREDICTABLE:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = choice_seed
@@ -21,7 +19,7 @@ static func choose(temperament: int, me: Duelist, opponent: Duelist, opponent_fi
 	var stubborn_guard := _highest(opponent.stats)
 	if temperament == STUBBORN:
 		return [_highest(me.stats), stubborn_guard]
-	var last := opponent_fights.slice(0, LAST_FIGHTS)
+	var last := opponent_fights.slice(0, balance.rival_last_fights)
 	var guard := _most_used_focus(last) if not last.is_empty() else stubborn_guard
 	var by_damage := _by_damage(me, opponent)
 	var focus := by_damage[0]
@@ -31,11 +29,11 @@ static func choose(temperament: int, me: Duelist, opponent: Duelist, opponent_fi
 
 
 ## Golpe, Mordida, Fogo from the highest damage of me against the resistances of the opponent without
-## its Guarda (FightRules.attack_damages with Guarda Aberta). A tie keeps the order Golpe, Mordida, Fogo.
+## its Guarda (FightRules.damage). A tie keeps the order Golpe, Mordida, Fogo.
 static func _by_damage(me: Duelist, opponent: Duelist) -> Array[int]:
 	var damages: Array[int] = []
 	for attack: int in [Duelist.STRIKE, Duelist.BITE, Duelist.FIRE]:
-		damages.append(roundi(me.stats[attack] * opponent.resistances[attack] / 10.0))
+		damages.append(FightRules.damage(me, opponent, attack))
 	var order: Array[int] = [Duelist.STRIKE, Duelist.BITE, Duelist.FIRE]
 	order.sort_custom(func(a: int, b: int) -> bool: return damages[a] > damages[b] or (damages[a] == damages[b] and a < b))
 	return order

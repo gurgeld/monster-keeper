@@ -36,5 +36,7 @@ func gains(training: Training, points: Array[int], bonus: Array[float],
 	for stat in Stat.size():
 		var raw := base_gain * general_factor * age_factor * bonus[stat] \
 				* modifiers[training][stat] / pow(points[stat], 1.0 / 3.0)
-		result.append(floori(raw))
+		# The epsilon keeps an exact value (58) that the float math gives as
+		# 57.999… from losing a point.
+		result.append(floori(raw + 1e-6))
 	return result

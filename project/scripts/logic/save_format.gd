@@ -88,7 +88,12 @@ static func _starting_dragon(data: Dictionary) -> Variant:
 		return data
 	if game.get("starting_egg_chosen", true) == false and game.get("dragons") is Array \
 			and Game._is_whole_number(game.get("next_entity_id")):
-		var rules := load("res://data/rules.tres") as GameRules
+		# The Ignis of v0.5, frozen here: a later change of data/rules.tres must not change an old migration.
+		var rules := GameRules.new()
+		rules.starting_dragon_name = "Ignis"
+		rules.starting_dragon_genome = "0a0h1e1h"
+		rules.starting_dragon_stats = [175, 199, 175, 175, 203, 175] as Array[int]
+		rules.starting_dragon_age = 50
 		var dragon_id := int(game["next_entity_id"])
 		game["dragons"].append(Game.starting_dragon(rules, dragon_id).to_dict())
 		game["next_entity_id"] = dragon_id + 1

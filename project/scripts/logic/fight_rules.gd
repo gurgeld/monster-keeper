@@ -21,8 +21,13 @@ static func attack_damages(attacker: Duelist, defender: Duelist, balance: FightB
 		var multiplier := 1.0
 		if defender.guard != Duelist.OPEN:
 			multiplier = balance.guarded_resistance if attack == defender.guard else balance.other_resistance
-		damages.append(roundi(attacker.stats[attack] * defender.resistances[attack] * multiplier / 10.0))
+		damages.append(damage(attacker, defender, attack, multiplier))
 	return damages
+
+
+## Damage of one attack against the resistance of the defender, × the multiplier of its Guarda.
+static func damage(attacker: Duelist, defender: Duelist, attack: int, multiplier := 1.0) -> int:
+	return roundi(attacker.stats[attack] * defender.resistances[attack] * multiplier / 10.0)
 
 
 ## Chance of each attack. The attack of the Foco gets the highest chance. With Livre, every attack
