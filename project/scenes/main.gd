@@ -46,6 +46,9 @@ var screens := {}
 
 func _ready() -> void:
 	week_button.pressed.connect(open_screen.bind("week"))
+	Components.set_hint($Layout/TopBar/Row/Week, ["Semana"])
+	Components.set_hint($Layout/TopBar/Row/Slots, ["Vaga"])
+	Components.set_hint($Layout/TopBar/Row/Prestige, ["Prestígio"])
 	add_version_label()
 	var result := store.read()
 	if not result["found"]:

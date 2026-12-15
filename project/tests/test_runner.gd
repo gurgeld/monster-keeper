@@ -276,6 +276,8 @@ func _initialize() -> void:
 		"test_top_bar_follows_the_weeks_the_purchases_and_the_sales",
 		"test_glossary_gives_the_definition_of_a_known_term_only",
 		"test_glossary_has_the_text_of_the_vault",
+		"test_a_term_shows_its_definition_in_a_hint",
+		"test_top_bar_terms_have_hints",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -5690,4 +5692,39 @@ func test_glossary_has_the_text_of_the_vault() -> bool:
 			if line.replace("(", "").replace(")", "").begins_with("**" + term) and line.contains("**: " + terms[term] + " Ver [["):
 				found = true
 		check(found, "the definition of %s is the text of the vault" % term)
+	return true
+
+
+## The hint of a control: the tooltip the mouse shows. A label ignores the mouse by default, so a
+## label with a hint must let it pass.
+func hint_of(control: Control) -> String:
+	return control.tooltip_text if control.mouse_filter != Control.MOUSE_FILTER_IGNORE else ""
+
+
+func test_a_term_shows_its_definition_in_a_hint() -> bool:
+	var box := VBoxContainer.new()
+	var term := Components.term(box, "Fadiga 52", "Fadiga")
+	var hint := hint_of(term)
+	check(term.text == "Fadiga 52" and term.get_parent() == box, "the term shows its text")
+	check(hint.begins_with("Fadiga: atributo de estado de 0 a 100%.") and hint.ends_with("na luta."),
+		"the hint has the term and its definition (got %s)" % hint)
+	check(Array(hint.split("\n")).all(func(line: String) -> bool: return line.length() <= Components.HINT_LINE_LENGTH),
+		"the long definition wraps, so the hint stays on the screen (got %s)" % hint)
+	check(hint_of(Components.term(box, "Poder")).begins_with("Poder: indicador"), "with no term, the text is the term")
+	check(hint_of(Components.term(box, "Dinheiro")) == "", "a word that is not in the Glossário has no hint")
+	var row := Label.new()
+	Components.set_hint(row, ["Poder", "Abacaxi", "Fome"])
+	check(hint_of(row).begins_with("Poder: ") and hint_of(row).contains("\n\nFome: ") and not hint_of(row).contains("Abacaxi"),
+		"a control can have the hint of many terms (got %s)" % hint_of(row))
+	box.free()
+	row.free()
+	return true
+
+
+func test_top_bar_terms_have_hints() -> bool:
+	var main := open_main_scene()
+	check(hint_of(main.get_node("Layout/TopBar/Row/Week")).begins_with("Semana: unidade mínima"), "the week of the top bar has a hint")
+	check(hint_of(main.get_node("Layout/TopBar/Row/Slots")).begins_with("Vaga: lugar"), "the slots of the top bar have a hint")
+	check(hint_of(main.get_node("Layout/TopBar/Row/Prestige")).begins_with("Prestígio: pontos"), "the prestige of the top bar has a hint")
+	main.free()
 	return true

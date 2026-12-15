@@ -17,6 +17,9 @@ const HEADER_FONT_SIZE := 18
 ## All font sizes are 2× the sizes of the prototype, and the button height too (vault/llm/Fluxo de telas.md, v0.4).
 const FONT_SCALE := 2
 const BUTTON_MIN_HEIGHT := 32 * FONT_SCALE
+## The longest line of a hint. The tooltip of Godot does not wrap, so a long definition would go
+## out of the screen.
+const HINT_LINE_LENGTH := 48
 
 
 static func label(parent: Node, text: String, font_size := 16) -> Label:
@@ -37,6 +40,44 @@ static func kind_label(parent: Node, text: String, kind: Kind, font_size := 16) 
 	var new_label := label(parent, text, font_size)
 	new_label.theme_type_variation = LABEL_VARIATIONS[kind]
 	return new_label
+
+
+## A label of a term of the Glossário, with its definition in a hint (tooltip) under the mouse.
+## With no term, the text is the term. For example term(box, "Fadiga 52", "Fadiga").
+static func term(parent: Node, text: String, glossary_term := "", font_size := 16) -> Label:
+	var new_label := label(parent, text, font_size)
+	set_hint(new_label, [glossary_term if glossary_term != "" else text])
+	return new_label
+
+
+## Gives a control the hint of some terms: each term with its definition (vault/llm/Glossário.md).
+## A term that is not in the Glossário has no hint.
+static func set_hint(control: Control, terms: Array[String]) -> void:
+	var parts := PackedStringArray()
+	for glossary_term in terms:
+		var definition := Glossary.definition(glossary_term)
+		if definition != "":
+			parts.append(wrap_text("%s: %s" % [glossary_term, definition]))
+	if parts.is_empty():
+		return
+	control.tooltip_text = "\n\n".join(parts)
+	# A label ignores the mouse by default, and then it shows no tooltip.
+	if control.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+		control.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+## The text in lines of HINT_LINE_LENGTH characters or less, broken between words.
+static func wrap_text(text: String) -> String:
+	var lines := PackedStringArray()
+	var line := ""
+	for word in text.split(" "):
+		if line != "" and line.length() + 1 + word.length() > HINT_LINE_LENGTH:
+			lines.append(line)
+			line = word
+		else:
+			line = word if line == "" else line + " " + word
+	lines.append(line)
+	return "\n".join(lines)
 
 
 ## A label in a row with a button: it takes the free width and wraps, so the button stays on the screen.
