@@ -70,11 +70,7 @@ func open() -> void:
 	if not game.dragons.is_empty():
 		add_label("Dragões", 22)
 	for dragon in game.dragons:
-		var plan := game.week_plan(dragon.id)
-		var played: String = action_name(plan["match"]) + " + " if plan["match"] != 0 else ""
-		Components.label_button_row(content, "%s (%s) — %s — Vitalidade %d — esta semana: %s%s — %s" % [dragon.name,
-			SEX_NAMES[dragon.sex], power_text(dragon.genome), roundi(dragon.vitality()), played, action_name(plan["action"]),
-			state_change_text(plan["state"], plan["match_state"])], "Ficha", show_sheet.bind(dragon.id))
+		add_dragon_card(dragon)
 
 	var buttons := HBoxContainer.new()
 	content.add_child(buttons)
@@ -88,6 +84,24 @@ func open() -> void:
 		content.add_child(more)
 		for screen: String in MORE_GROUPS[group]:
 			add_button(SCREENS[screen], show_screen.bind(screen), more)
+
+
+## The card of a dragon: name, sex, Poder, Vitalidade, the action of the week, the Ficha button and
+## the bars of the state attributes.
+func add_dragon_card(dragon: Dragon) -> void:
+	var plan := game.week_plan(dragon.id)
+	var box := Components.card(content)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 24)
+	box.add_child(header)
+	add_label(dragon.name, 20, header)
+	add_label(SEX_NAMES[dragon.sex], 16, header)
+	add_label(power_text(dragon.genome), 16, header)
+	add_label("Vitalidade %d" % roundi(dragon.vitality()), 16, header)
+	var played: String = action_name(plan["match"]) + " + " if plan["match"] != 0 else ""
+	Components.label_button_row(box, "Esta semana: %s%s" % [played, action_name(plan["action"])], "Ficha",
+		show_sheet.bind(dragon.id))
+	add_state_bars(dragon, plan, box)
 
 
 ## Opens the screen of a pending item. The routine items open the sheet of the dragon.

@@ -129,6 +129,18 @@ static func state_change_text(state: Array, match_state: Array) -> String:
 	return " — ".join(parts)
 
 
+## The 4 state attributes of a dragon as bars: the value at the start of the week, the word, the colour
+## of the level and the change until the match of the week. plan = game.week_plan(dragon.id).
+func add_state_bars(dragon: Dragon, plan: Dictionary, parent: Node = content) -> void:
+	var ranges := [[0, Dragon.MAX_FATIGUE], [0, Dragon.MAX_TENSION], [Dragon.MIN_MOTIVATION, Dragon.MAX_MOTIVATION],
+		[Dragon.MIN_HUNGER, Dragon.MAX_HUNGER]]
+	for i in STATE_NAMES.size():
+		var value := int(plan["state"][i])
+		var state := StateWords.describe(i, value, dragon.sex, game.rules)
+		Components.state_bar(parent, "%s %d · %s" % [STATE_NAMES[i], value, state["word"]], value, ranges[i][0],
+			ranges[i][1], state["kind"], StateWords.change_text(value, int(plan["match_state"][i])))
+
+
 ## "Golpe 130%  Mordida 100% ..." for the 6 trainable stats of a genome.
 func bonus_text(genome: Genome) -> String:
 	var parts := PackedStringArray()
