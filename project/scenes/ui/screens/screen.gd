@@ -259,10 +259,9 @@ func show_save_warnings() -> void:
 		notice = ""
 
 
+## A save warning (save com defeito, save antigo…) in a warning card.
 func add_warning(text: String) -> void:
-	var label := add_label(text)
-	label.theme_type_variation = &"WarningLabel"
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Components.kind_label(Components.card(content, Components.Kind.WARNING), text, Components.Kind.WARNING)
 
 
 ## An egg with the bonus of each stat and the power of its 2 parents. The genome of the egg and
