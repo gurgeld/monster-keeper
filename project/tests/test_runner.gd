@@ -300,6 +300,7 @@ func _initialize() -> void:
 		"test_rename_refusal_on_the_week_shows_at_the_top_once",
 		"test_week_report_shows_the_important_items_first",
 		"test_state_bar_has_the_colour_of_its_kind",
+		"test_training_names_follow_the_trainings",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -6349,4 +6350,11 @@ func test_state_bar_has_the_colour_of_its_kind() -> bool:
 		var fill := (bar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color
 		check(fill.is_equal_approx(cases[kind]), "a bar of kind %d has the colour %s (got %s)" % [kind, cases[kind], fill])
 	box.free()
+	return true
+
+
+func test_training_names_follow_the_trainings() -> bool:
+	check(Screen.TRAINING_NAMES == ["Golpe", "Mordida", "Fogo", "Geral", "Velocidade", "Precisão", "Inteligência"],
+		"the names are in the order of TrainingRules.Training (got %s)" % [Screen.TRAINING_NAMES])
+	check(Screen.TRAINING_NAMES.size() == TrainingRules.Training.size(), "each training has a name")
 	return true

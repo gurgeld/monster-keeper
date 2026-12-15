@@ -28,7 +28,7 @@ const STAT_NAMES: Array[String] = ["Golpe", "Mordida", "Fogo", "Velocidade", "Pr
 ## In the order of the genome letters a, b, c.
 const RESISTANCE_NAMES: Array[String] = ["Res. Golpe", "Res. Mordida", "Res. Fogo"]
 ## In the order of TrainingRules.Training: the name of the stat of each training, and "Geral".
-var TRAINING_NAMES: Array[String] = _training_names()
+const TRAINING_NAMES: Array[String] = ["Golpe", "Mordida", "Fogo", "Geral", "Velocidade", "Precisão", "Inteligência"]
 ## In the order of Routine.Attribute.
 const ATTRIBUTE_NAMES: Array[String] = ["Fadiga", "Tensão"]
 ## Index = StateRules FATIGUE, TENSION, MOTIVATION, HUNGER.
@@ -186,13 +186,6 @@ func action_name(action: int) -> String:
 	if action == Routine.WORK:
 		return "Trabalhar"
 	return "Descansar" if action == Routine.REST else "Treino %s" % TRAINING_NAMES[action]
-
-
-static func _training_names() -> Array[String]:
-	var names: Array[String] = []
-	for training: String in TrainingRules.Training.keys():
-		names.append(STAT_NAMES[TrainingRules.Stat[training]] if TrainingRules.Stat.has(training) else "Geral")
-	return names
 
 
 ## For example "Campeonato do ano 2: 1º lugar na Divisão C".
