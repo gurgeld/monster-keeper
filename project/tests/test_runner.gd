@@ -130,6 +130,7 @@ func _initialize() -> void:
 		"test_egg_generator_letters_do_not_repeat_in_a_grade",
 		"test_same_egg_generator_seed_gives_same_genome",
 		"test_training_gain_note_example",
+		"test_training_gain_survives_float_error_on_an_exact_value",
 		"test_seven_trainings_each_sum_200_percent",
 		"test_training_general_factor",
 		"test_training_gain_never_negative",
@@ -2299,6 +2300,16 @@ func test_training_gain_note_example() -> bool:
 	check(gains[TrainingRules.Stat.VELOCIDADE] == 18, "Velocidade 50 pts, bonus 100% gains 18")
 	check(gains[TrainingRules.Stat.INTELIGENCIA] == 13, "Inteligência 20 pts, bonus 110% gains 13 (rounded down)")
 	check(gains[TrainingRules.Stat.MORDIDA] == 0, "Golpe training gives nothing to Mordida")
+	return true
+
+
+func test_training_gain_survives_float_error_on_an_exact_value() -> bool:
+	var rules := training_rules()
+	var points: Array[int] = [8, 10, 10, 10, 10, 10]
+	var bonus: Array[float] = [1.16, 1.0, 1.0, 1.0, 1.0, 1.0]
+	# 100 × 1.16 / ∛8 = 58 exactly, but the float math gives 57.99999999999999.
+	var gains := rules.gains(TrainingRules.Training.GOLPE, points, bonus, 1.0, 1.0)
+	check(gains[TrainingRules.Stat.GOLPE] == 58, "Golpe 8 pts, bonus 116%% gains 58 (got %d)" % gains[0])
 	return true
 
 
