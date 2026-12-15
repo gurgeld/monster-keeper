@@ -2,6 +2,8 @@
 
 Medida dos números iniciais do [[Campeonato]], dos [[Rivais]] e do [[Prestígio]]. Não é regra: é o porquê dos números.
 
+**A rever (v0.5):** os resultados abaixo usam a fórmula do treino com 200. A v0.5 mudou a fórmula (ver [[Treino semanal]]). *Decisão do Daniel:* rodar a simulação de novo, aceitar o resultado e registrar os números novos aqui.
+
 Script: `etc/sim/v3_balance.gd`. Ele usa as classes de lógica do jogo (genoma, Gerador de Ovo, treino, luta). Para rodar:
 
 ```

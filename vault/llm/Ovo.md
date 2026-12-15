@@ -10,12 +10,29 @@ Decidido no mapa de design (ticket "Ovo: como o genoma inicial é sorteado").
 
 ## Origens do ovo
 
-- O jogador consegue ovos de 5 formas: escolhe o ovo inicial no começo do jogo, compra na loja, encontra em expedições, ganha em torneios e gera com a procriação no rancho.
-- **Todo ovo tem pai e mãe**, com uma exceção: o ovo inicial. O genoma dos outros ovos sempre vem da regra da [[Procriação]].
+- O jogador consegue ovos de 4 formas: compra na loja, encontra em expedições, ganha em torneios e gera com a procriação no rancho.
+- **Todo ovo tem pai e mãe.** O genoma sempre vem da regra da [[Procriação]].
+  *Mudança (v0.5):* antes, o ovo inicial era a exceção. O Dragão inicial (abaixo) substitui o ovo inicial.
   - Ovo do rancho: os pais são 2 dragões do jogador.
   - Outros ovos (loja, expedição, torneio): os pais são **pais fictícios**.
 
-## Ovo inicial
+## Dragão inicial
+
+Decidido na revisão das mudanças da v0.5 (`vault/human/changes-v0-5.md`).
+
+- O jogo novo começa com **1 dragão já criado**: a **Ignis**. Ela é sempre a mesma. Não há escolha.
+- **Fêmea**, com **50 semanas** de idade (fase jovem). Na semana seguinte, ela chega à fase jovem adulto e pode procriar.
+- **Genoma fixo:** `0a0h1e1h` (Res. Golpe, Precisão, Mordida e Precisão). Sem pais: a tela mostra "—".
+- **Stats fixos:** Golpe 175, Mordida 199, Fogo 175, Velocidade 175, Precisão 203, Inteligência 175.
+- Os 4 [[Atributos de estado]] começam em 0. A rotina é a de todo dragão novo.
+
+**Por quê estes stats:** são o resultado de 26 treinos Geral nas semanas 15 a 50 (3 treinos e 1 descanso), com a fórmula da v0.5 ([[Treino semanal]]), stats iniciais 20 e Fator geral 1. *Decisão do Daniel.*
+
+**Por quê um dragão e não um ovo:** *decisão do Daniel.* O jogador pode competir já no início.
+
+## Ovo inicial (saiu na v0.5)
+
+**Substituído (v0.5):** o Dragão inicial substitui o ovo inicial. O texto abaixo é histórico.
 
 Decidido na revisão das mudanças da v0.4 (`vault/human/changes-v0-4.md`).
 

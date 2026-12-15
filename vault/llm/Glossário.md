@@ -8,7 +8,7 @@ _Evitar_: espécie, tipo.
 **Dragão**: o ser que o jogador cria. Só há uma espécie. Ver [[Visão geral]].
 _Evitar_: monstro, criatura.
 
-**Stat**: um dos 9 valores do dragão: 6 treináveis (Golpe, Mordida, Fogo, Velocidade, Precisão, Inteligência, de 0 a 999) e 3 resistências (Res. Golpe, Res. Mordida, Res. Fogo). Ver [[Stats]].
+**Stat**: um dos 9 valores do dragão: 6 treináveis (Golpe, Mordida, Fogo, Velocidade, Precisão, Inteligência, de 0 sem teto) e 3 resistências (Res. Golpe, Res. Mordida, Res. Fogo). Ver [[Stats]].
 _Evitar_: atributo (reservado para coisas que não são stats, como fadiga).
 
 **Resistência**: stat que multiplica o dano recebido de um tipo de ataque. O genoma fixa o valor, e o treino não muda nada. Ver [[Genoma]].
@@ -22,7 +22,7 @@ _Evitar_: batalha (é o nome do sistema), combate.
 **Vitalidade**: quanto dano o dragão aguenta numa luta. É a média dos 6 stats treináveis × o fator de idade. Não é treinada e é cheia em toda luta. Ver [[Batalha]].
 _Evitar_: vida, HP.
 
-**Fator de idade**: número de 0 a 1 que multiplica a Vitalidade. Sobe até a semana 50, fica em 1 até a semana 100 e cai até 0 na semana 300. Ver [[Batalha]].
+**Fator de idade**: número de 0 a 1 que multiplica a Vitalidade e o ganho do treino. Sobe até a semana 50, fica em 1 até a semana 100 e cai até 0 na semana 300. Ver [[Batalha]].
 
 **Acerto**: chance de um ataque acertar, de 36% a 98%. Vem da Precisão do atacante contra a Velocidade do defensor. Ver [[Batalha]].
 _Evitar_: esquiva (é o lado do defensor).
@@ -56,8 +56,9 @@ _Evitar_: nível (é do torneio), qualidade, tipo.
 
 **Loja**: lugar onde o jogador compra ovos. Mostra 5 ovos e troca os não comprados a cada 4 semanas. Ver [[Economia]].
 
-**Ovo inicial**: um dos 3 ovos que o jogador recebe no início do jogo. Ele escolhe 1, e os outros 2 somem. O genoma é fixo (`0b0g1d1g`, `0c0h1e1h` ou `0a0i1f1i`), o jogador vê o Bônus genético antes de escolher, o ovo não tem pais e é sempre fêmea. Ver [[Ovo]].
-_Evitar_: ovo gratuito (confunde com o Ovo grátis).
+**Dragão inicial**: o dragão que o jogador recebe no início do jogo, a Ignis. É sempre a mesma: fêmea, 50 semanas de idade, genoma `0a0h1e1h`, sem pais, já treinado. Substitui o Ovo inicial (v0.5). Ver [[Ovo]].
+
+**Ovo inicial** *(saiu, v0.5)*: um dos 3 ovos à escolha no início do jogo. O Dragão inicial substitui o ovo inicial.
 
 **Ovo grátis**: ovo de qualidade baixa que o jogador recebe quando não tem monstro, não tem ovo e não pode comprar o ovo mais barato da loja. Ver [[Economia]].
 
@@ -115,8 +116,19 @@ _Evitar_: estado mental, humor.
 
 **Obediência** *(design antigo, a revisar)*: atributo de estado de 0 a 100, calculado na hora com Inteligência, fase de idade, aspectos, estresse e fadiga. Decide se o monstro segue a estratégia e, abaixo de 50, se pula a ação. Ver [[Atributos de estado]] e [[Batalha]].
 
-**Estratégia** *(design antigo, a revisar)*: escolha do jogador para uma edição: Equilibrada, Ataque ou Guarda. Vale enquanto o monstro obedece. Ver [[Batalha]].
+**Estratégia** *(design antigo, saiu)*: escolha do jogador para uma edição: Equilibrada, Ataque ou Guarda. Vale enquanto o monstro obedece. O Foco e a Guarda (v0.5) substituem a estratégia. Ver [[Batalha]].
 _Evitar_: postura, tática.
+
+**Foco**: escolha de cada dragão antes de cada luta: 1 ataque (Golpe, Mordida ou Fogo), que recebe a chance maior. Sem Foco, o dragão luta "Livre". Ver [[Batalha]].
+_Evitar_: estratégia, ataque preferido.
+
+**Guarda**: escolha de cada dragão antes de cada luta: 1 ataque contra o qual ele se protege. A resistência a esse ataque fica menor (menos dano), e as resistências aos outros 2 ficam maiores. Sem Guarda, o dragão luta com a Guarda "Aberta", com as resistências normais. Ver [[Batalha]].
+_Evitar_: defesa, estratégia Guarda (design antigo).
+
+**Temperamento**: regra fixa com que um Rival escolhe o Foco e a Guarda: Teimoso, Estudioso, Esperto ou Imprevisível. A seed sorteia o temperamento quando o Rival nasce, com chance igual, e ele não muda. Ver [[Rivais]].
+_Evitar_: personalidade, aspecto (são do design antigo).
+
+**Histórico (de escolhas)**: as últimas 5 lutas de um dragão (oponente, Foco, Guarda e resultado) e as contagens de cada Foco e Guarda na temporada. Os Rivais usam o histórico para escolher. Uma derrota por W.O. não entra. Ver [[Batalha]].
 
 **Mutação**: bônus raro rolado no ovo, não herdado. Ver [[Mutação]].
 
@@ -202,8 +214,9 @@ _Evitar_: elemento.
 
 **Ano**: 52 semanas (4 estações, 13 meses). Ver [[Calendário]].
 
-**Fase (de idade)**: filhote (semanas 0 a 50), auge (51 a 100) ou velhice (101 a 300). É só um nome para um trecho do fator de idade. Não muda o treino. O auge é o início da procriação. Ver [[Vida do dragão]].
-_Evitar_: estágio, idade (para a fase), jovem, velho.
+**Fase (de idade)**: filhote (semanas 0 a 14), jovem (15 a 50), jovem adulto (51 a 100), adulto (101 a 200) ou idoso (201 a 300). O filhote não pode treinar, trabalhar nem lutar. O jovem adulto é o início da procriação. Ver [[Vida do dragão]].
+_Evitar_: estágio, idade (para a fase), bebê, auge, velhice, velho.
+*Mudança (v0.5):* antes, havia 3 fases: filhote (0 a 50), auge (51 a 100) e velhice (101 a 300), e a fase não mudava nenhuma regra.
 
 **Fator da fase** *(design antigo, a revisar)*: número que multiplicava o ganho do treino: 1,25 no jovem, 1,0 no auge, 0,5 no velho. Não está no ganho do redesign. Ver [[Treino semanal]].
 
@@ -220,7 +233,7 @@ _Evitar_: slot.
 
 **Regra (da rotina)**: condição da rotina, na forma "se o atributo de estado X for (`<=`, `<`, `=`, `>=` ou `>`) N, fazer a ação Y". Ver [[Treino semanal]].
 
-**Fase (de idade)**: um dos 3 períodos da vida do dragão: filhote, auge e velhice. Não muda o ganho do treino. Ver [[Vida do dragão]].
+**Fase (de idade)**: um dos 5 períodos da vida do dragão: filhote, jovem, jovem adulto, adulto e idoso. Ver a definição acima e [[Vida do dragão]].
 _Evitar_: estágio, era.
 
 **Regra de refeição**: condição da rotina, na forma "se a Fome for (`<=`, `<`, `=`, `>=` ou `>`) N, Refeição Y". No máximo 3. Lê a Fome depois da partida da semana. Ver [[Atributos de estado]].

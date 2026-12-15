@@ -28,20 +28,23 @@ Nenhum treino baixa um stat (não há Modificador negativo). As 3 resistências 
 Para cada um dos 6 stats treináveis:
 
 ```
-ganho(stat) = ROUND( 200 × FatorGeral × BônusGenético(stat) × Modificador(treino, stat) / ∛pontos(stat) )
+ganho(stat) = ARREDONDAR.PARA.BAIXO( 100 × FatorGeral × FatorIdade × BônusGenético(stat) × Modificador(treino, stat) / ∛pontos(stat) )
 
 FatorGeral  = (1 − (0,4 × Fadiga + 0,5 × Tensão)) × (1 + Motivação / 3) × (1 − Fome / 3)
 ```
 
 - **Mudança (changes-v3):** o número no início da fórmula passou de 100 para 200. *Decisão do Daniel*, depois de testar o jogo. O Daniel atualiza a planilha.
+- **Mudança (v0.5, `vault/human/changes-v0-5.md`), decisão do Daniel:** o número volta para **100**, o arredondamento passa a ser **para baixo**, o **fator de idade** entra na fórmula e o **teto de 999 sai**.
 - **Retorno decrescente:** o ganho divide pela raiz cúbica dos pontos atuais **do próprio stat**. Um stat baixo sobe rápido, mesmo quando é o stat secundário do treino.
 - **Bônus genético:** o de cada stat (`1 + soma` das intensidades dos genes daquele stat). Ver [[Genoma]].
 - **Fator geral:** é igual para os 6 stats. Ele vem dos [[Atributos de estado]] do dragão.
-- **Arredondamento:** uma vez por stat, no fim. Um stat alto com Modificador pequeno pode ganhar 0.
-- **Teto:** o stat para em 999. O excesso é perdido. O ovo começa com stats de 10 a 30 (ver [[Ovo]]), então a raiz cúbica nunca é zero.
-- **Sem equipamento e sem idade:** nada mais multiplica o ganho. A idade não muda o treino (ver [[Vida do dragão]]).
+- **Fator de idade:** o mesmo da Vitalidade (ver [[Batalha]]). Um dragão jovem ou idoso treina menos. Os [[Rivais]] usam o fator 1.
+- **Arredondamento:** para baixo, uma vez por stat, no fim. Um stat alto com Modificador pequeno, ou um dragão com fator de idade baixo, pode ganhar 0.
+  *Mudança (v0.5):* antes, o arredondamento era o normal. O Daniel considerou o arredondamento para cima, mas escolheu para baixo.
+- **Sem teto** (v0.5): o stat não tem limite. Antes, o stat parava em 999. O ovo começa com stats de 10 a 30 (ver [[Ovo]]), então a raiz cúbica nunca é zero.
+- **Sem equipamento:** nada mais multiplica o ganho.
 
-**Exemplo** (treino Golpe, Fator geral 100%): Golpe 100 pontos com Bônus 130% → +56; Velocidade 50 pontos com Bônus 100% → +36; Inteligência 20 pontos com Bônus 110% → +27.
+**Exemplo** (treino Golpe, Fator geral 100%, fator de idade 1): Golpe 100 pontos com Bônus 130% → +28; Velocidade 50 pontos com Bônus 100% → +18; Inteligência 20 pontos com Bônus 110% → +13.
 
 ### Faixas dos atributos de estado
 
@@ -64,14 +67,15 @@ Decidido no mapa de design antigo (ticket "Rancho"). Mantido no redesign. Os lim
 
 - **Relógio único:** todos os dragões usam a mesma semana e envelhecem juntos.
 - **Cada dragão tem 1 ação por semana:** treinar, descansar, trabalhar ou procriar. O descanso usa a semana inteira.
-- **A partida não é uma ação** (v0.4). Uma partida de competição ([[Campeonato]], [[Torneio Imperial]] ou [[Amistoso]]) acontece **antes** da ação da semana. O dragão pode jogar uma partida e treinar, descansar, trabalhar ou procriar na mesma semana. Ver "Ordem da semana (v0.4)".
+- **A partida não é uma ação** (v0.4). Uma partida de competição ([[Campeonato]], [[Torneio Imperial]] ou [[Amistoso]]) acontece **depois** da ação da semana (v0.5). O dragão pode jogar uma partida e treinar, descansar, trabalhar ou procriar na mesma semana. Ver "Ordem da semana (v0.5)".
+- **Filhote** (semanas 0 a 14, v0.5): não pode treinar, trabalhar nem jogar partidas. Ele sempre descansa, e o jogo ignora a rotina dele. Ver [[Vida do dragão]].
 - **Cada clique passa 1 semana.** O jogo executa a rotina de todos os dragões.
 - Cada dragão tem uma **rotina** com 2 partes:
   - uma **lista** de até 8 passos, que se repete; cada passo é um treino ou um descanso;
   - até 3 **regras de ação**, na forma "se o atributo de estado X for (`<=`, `<`, `=`, `>=` ou `>`) N, fazer a ação Y". O jogador escolhe X, o comparador, N e Y;
   - até 3 **regras de refeição** e uma linha **"senão"**. Ver [[Atributos de estado]], seção "Fome".
 - **Como o jogo escolhe a ação:**
-  1. O jogo lê os valores antes da ação da semana, depois da partida (se houver).
+  1. O jogo lê os valores do início da semana.
   2. A primeira regra verdadeira, em ordem, decide a ação. Nesta semana, a lista não anda.
   3. Se nenhuma regra é verdadeira, o jogo usa o próximo passo da lista.
 - A lista recomeça do passo 1 só quando a **lista** muda. Se o jogador muda só as regras, a lista continua no mesmo passo. A lista precisa de pelo menos 1 passo.
@@ -99,13 +103,31 @@ Decidido na revisão das mudanças de dezembro de 2026 (`vault/human/changes-v3.
 Decidido na revisão das mudanças da v0.4 (`vault/human/changes-v0-4.md`).
 
 - **Trabalhar** é uma ação da semana, ao lado de treinar e descansar.
-- O dragão recebe **+10** de dinheiro e não ganha stat. O valor é fixo e não depende dos stats.
+- O dragão recebe **+30** de dinheiro e não ganha stat. O valor é fixo e não depende dos stats.
+  *Mudança (v0.5), decisão do Daniel:* antes, o trabalho dava +10.
 - Efeitos nos [[Atributos de estado]]: Fadiga +15, Tensão +5, Fome +5.
 - Um dragão com Motivação −100 recusa o trabalho, como toda ação: ele descansa e não recebe dinheiro.
 
-**Por quê tão pouco:** com refeição normal (−5), o trabalho rende cerca de +5 por semana. É uma renda pequena de propósito, para não ser melhor que competir. Números iniciais, para ajustar no balanceamento.
+**Por quê pouco:** com refeição normal (−5), o trabalho rende cerca de +25 por semana (antes, +5). É uma renda pequena de propósito, para não ser melhor que competir. Números iniciais, para ajustar no balanceamento.
 
-### Ordem da semana (v0.4)
+### Ordem da semana (v0.5)
+
+Decidido na revisão das mudanças da v0.5 (`vault/human/changes-v0-5.md`). Imagine a semana assim: a ação acontece de segunda a sábado, e a partida acontece no domingo. Para cada dragão:
+
+1. **Início da semana:** a rotina decide a ação e a refeição, com os valores do início da semana. A tela mostra a ação e o **efeito dela em cada atributo de estado** (por exemplo, "Fadiga 40 → 52"), para o jogador saber como o dragão vai estar na partida.
+2. **De segunda a sábado:** a ação, a refeição e a degradação natural acontecem. O jogo prende cada valor na faixa dele. O ganho do treino usa os valores do início da semana.
+3. **Domingo:** a **partida** (se houver). A luta usa os stats depois do treino e os atributos de estado do passo 2. São os valores que a tela mostrou no passo 1.
+4. **Depois da partida:** os efeitos da partida entram nos atributos de estado, e o jogo prende o valor na faixa. O jogador vê os valores novos no início da semana seguinte.
+
+- O W.O. acontece se a Motivação está em −100 no domingo. Um dragão com Motivação −100 no início da semana recusa a ação e descansa.
+- A luta usa a idade do início da semana.
+- O oponente do [[Amistoso]] continua escolhido no início da semana.
+
+*Mudança (v0.5), decisão do Daniel:* antes, a partida vinha antes da ação e pesava no treino da mesma semana. Agora o treino pesa na partida da mesma semana, e a partida pesa só na semana seguinte. **Por quê:** o jogador vê com antecedência como o dragão vai estar na partida.
+
+### Ordem da semana (v0.4, saiu)
+
+**Substituída (v0.5):** ver "Ordem da semana (v0.5)". O texto abaixo é histórico.
 
 Decidido na revisão das mudanças da v0.4 (`vault/human/changes-v0-4.md`). Para cada dragão:
 

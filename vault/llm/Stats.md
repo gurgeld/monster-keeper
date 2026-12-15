@@ -10,6 +10,6 @@ Fonte: planilha "Monster-keeper", abas [Treino](https://docs.google.com/spreadsh
 
 O dragão tem 9 stats e a Vitalidade.
 
-- **6 stats treináveis**: Golpe, Mordida, Fogo (ataques); Velocidade, Precisão, Inteligência (especiais). Escala de 0 a 999. O treino sobe estes stats, e o Bônus genético de cada stat multiplica o ganho. Ver [[Treino semanal]].
+- **6 stats treináveis**: Golpe, Mordida, Fogo (ataques); Velocidade, Precisão, Inteligência (especiais). Escala a partir de 0, sem teto (v0.5; antes, até 999). O treino sobe estes stats, e o Bônus genético de cada stat multiplica o ganho. Ver [[Treino semanal]].
 - **3 resistências**: Res. Golpe, Res. Mordida, Res. Fogo. Cada uma é o multiplicador do dano recebido daquele tipo de ataque. O genoma fixa o valor, e o treino não muda nada. Ver [[Genoma]].
 - **Vitalidade**: não é treinada. É a média dos 6 stats treináveis × um fator de idade. Ver [[Batalha]].

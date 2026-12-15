@@ -9,9 +9,11 @@ Decidido na revisão das mudanças de dezembro de 2026 (`vault/human/changes-v3.
 ## O que um Rival tem
 
 - **Nome** próprio, único no mundo. O jogo cria o nome com sílabas, pela seed.
+- **Temperamento** (v0.5): ver "Temperamento".
 - **Genoma**, **stats** e **resistências**, como um dragão do jogador.
+- O jogador vê o **Poder** do genoma do Rival (v0.5) na tela do Rival, na tabela do Campeonato e no oponente do Amistoso. Ver [[Genoma]].
 - Não tem atributos de estado: na luta, a Fadiga e a Tensão dele são 0. Não come e não procria.
-- **Não envelhece:** o fator de idade dele é sempre 1 (auge).
+- **Não envelhece:** o fator de idade dele é sempre 1 (jovem adulto), também no treino.
 - Há cerca de **96 competidores**: 4 reinos × 3 divisões × 8. Quando o jogador tem posição, ele ocupa uma dessas vagas.
 
 ## Rival novo
@@ -51,7 +53,34 @@ Pontos que as notas não fixavam. Os números ficam em `project/data/championshi
 - **Vagas sem candidato:** se a divisão de baixo não tem competidores suficientes para a cadeia, a vaga na A ou na B fica com um Rival novo, como na [[Simulação do Campeonato]]. É raro: precisa de mais de 4 aposentadorias numa divisão.
 - **Desempenho medido** (Chrome sem tela, exportação web): o novo jogo, com as 20 temporadas escondidas, leva cerca de 0,6 s uma vez. Uma semana de partidas leva cerca de 10 ms, e a semana 39 (fim da temporada) cerca de 25 ms.
 
+## Temperamento
+
+Decidido na revisão das mudanças da v0.5 (`vault/human/changes-v0-5.md`). Ver [[Batalha]], "Foco e Guarda".
+
+- Cada Rival tem 1 temperamento. A seed sorteia o temperamento quando o Rival nasce, com **25%** para cada. Ele não muda na carreira.
+- Na migração do save, a seed de cada Rival antigo sorteia o temperamento dele.
+- O Rival escolhe o Foco e a Guarda **no início da semana da luta**, com o histórico até a semana anterior. Ele não vê a escolha do jogador para a luta atual.
+
+| Temperamento | Foco | Guarda |
+|---|---|---|
+| Teimoso | o ataque com o maior stat dele | contra o ataque com o maior stat do oponente |
+| Estudioso | o ataque de maior dano contra o oponente (resistências sem Guarda) | contra o Foco que o oponente mais usou nas últimas 3 lutas |
+| Esperto | como o Estudioso. Mas, se o oponente usou Guarda contra o 1º ataque de maior dano em pelo menos 2 das últimas 3 lutas, Foco no 2º ataque de maior dano | como o Estudioso |
+| Imprevisível | sorteado pela seed entre os 3 ataques | sorteada pela seed entre os 3 ataques |
+
+Casos sem dados:
+
+- **Oponente sem lutas no histórico:** o Estudioso e o Esperto escolhem a Guarda pela regra do Teimoso.
+- **Luta "Livre" no histórico:** conta como o ataque que recebeu a chance maior nessa luta.
+- **Empate na contagem:** conta o Foco usado por último.
+
+**Por quê:** se o jogador repete sempre o mesmo Foco, o Rival Estudioso aprende e se protege. O jogador precisa variar e estudar o Rival.
+
+**Depois (fora da v0.5):** scout: pagar para ver o temperamento e o histórico atualizado dos Rivais.
+
 ## Força em regime
+
+**A rever (v0.5):** a fórmula do treino mudou (100, fator de idade, arredondamento para baixo, sem teto). *Decisão do Daniel:* rodar a [[Simulação do Campeonato]] de novo e aceitar o resultado. Os números abaixo são da fórmula antiga.
 
 Medido na [[Simulação do Campeonato]], com a fórmula do treino com 200:
 
