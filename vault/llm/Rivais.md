@@ -80,12 +80,12 @@ Casos sem dados:
 
 ## Força em regime
 
-**A rever (v0.5):** a fórmula do treino mudou (100, fator de idade, arredondamento para baixo, sem teto). *Decisão do Daniel:* rodar a [[Simulação do Campeonato]] de novo e aceitar o resultado. Os números abaixo são da fórmula antiga.
-
-Medido na [[Simulação do Campeonato]], com a fórmula do treino com 200:
+Medido na [[Simulação do Campeonato]], com a fórmula do treino da v0.5 (ticket #109):
 
 | Divisão | Stat médio dos Rivais | 10% mais fracos | 10% mais fortes |
 |---|---|---|---|
-| A | 748 | 607 | 820 |
-| B | 689 | 585 | 779 |
-| C | 571 | 442 | 710 |
+| A | 466 | 359 | 543 |
+| B | 408 | 344 | 478 |
+| C | 331 | 258 | 406 |
+
+*Mudança (v0.5), decisão do Daniel:* a fórmula do treino mudou (100, fator de idade, arredondamento para baixo, sem teto), e o Daniel aceitou o resultado. Com a fórmula com 200, os números eram A 748 (607 a 820), B 689 (585 a 779) e C 571 (442 a 710).
