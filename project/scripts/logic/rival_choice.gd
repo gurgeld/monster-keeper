@@ -31,11 +31,11 @@ static func choose(temperament: int, me: Duelist, opponent: Duelist, opponent_fi
 
 
 ## Golpe, Mordida, Fogo from the highest damage of me against the resistances of the opponent without
-## its Guarda (FightRules.attack_damages with Guarda Aberta). A tie keeps the order Golpe, Mordida, Fogo.
+## its Guarda (FightRules.damage). A tie keeps the order Golpe, Mordida, Fogo.
 static func _by_damage(me: Duelist, opponent: Duelist) -> Array[int]:
 	var damages: Array[int] = []
 	for attack: int in [Duelist.STRIKE, Duelist.BITE, Duelist.FIRE]:
-		damages.append(roundi(me.stats[attack] * opponent.resistances[attack] / 10.0))
+		damages.append(FightRules.damage(me, opponent, attack))
 	var order: Array[int] = [Duelist.STRIKE, Duelist.BITE, Duelist.FIRE]
 	order.sort_custom(func(a: int, b: int) -> bool: return damages[a] > damages[b] or (damages[a] == damages[b] and a < b))
 	return order
