@@ -277,6 +277,7 @@ func _initialize() -> void:
 		"test_report_kind_of_an_alert_keeps_the_colour_of_the_alert",
 		"test_main_scene_opens_every_screen_of_a_new_game",
 		"test_main_scene_opens_every_screen_of_a_game_of_many_weeks",
+		"test_main_scene_shows_the_report_after_the_week_buttons",
 		"test_top_bar_follows_the_weeks_the_purchases_and_the_sales",
 	]
 	for t: String in tests:
@@ -5731,5 +5732,24 @@ func test_top_bar_follows_the_weeks_the_purchases_and_the_sales() -> bool:
 	(main.screen("eggs") as EggsScreen).on_sell_egg(game.eggs[0].id)
 	check(game.money > money, "the egg is sold")
 	check_top_bar(main, "eggs")
+	main.free()
+	return true
+
+
+## The report cards fade in after the week buttons; the report shows at once, with no error.
+func test_main_scene_shows_the_report_after_the_week_buttons() -> bool:
+	var main := open_main_scene()
+	for button: String in ["Passar 1 semana", "Avançar até um aviso"]:
+		var counter := ErrorCounter.new()
+		OS.add_logger(counter)
+		for node in main.content.find_children("*", "Button", true, false):
+			if node.text == button and not node.is_queued_for_deletion():
+				node.pressed.emit()
+				break
+		OS.remove_logger(counter)
+		var texts := screen_texts(main.content)
+		check(counter.errors.is_empty(), "%s draws the report with no error (got %s)" % [button, counter.errors])
+		check("O que aconteceu" in texts and "Passar 1 semana" in texts, "after %s, the Week shows the report (got %s)"
+			% [button, texts])
 	main.free()
 	return true
