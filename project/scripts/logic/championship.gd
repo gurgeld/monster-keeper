@@ -185,11 +185,11 @@ func play_week(week_of_year: int, player: Duelist = null) -> Array[Dictionary]:
 ## goes in the history of both. choice_kind is the kind of the seed of the choice (Game.event_seed).
 func fight(a: int, x: Duelist, b: int, y: Duelist, week_id: int, choice_kind: String) -> int:
 	if a != PLAYER:
-		rivals[a].choose(x, y, week_id, Game.event_seed(game_seed, week_id, a, choice_kind))
+		rivals[a].choose(x, y, week_id, Game.event_seed(game_seed, week_id, a, choice_kind), game_rules.fight_balance)
 	if b != PLAYER:
-		rivals[b].choose(y, x, week_id, Game.event_seed(game_seed, week_id, b, choice_kind))
+		rivals[b].choose(y, x, week_id, Game.event_seed(game_seed, week_id, b, choice_kind), game_rules.fight_balance)
 	var result := FightRules.fight(x, y, game_rules.fight_balance)
-	FightHistory.record(x, y, result, week_id)
+	FightHistory.record(x, y, result, week_id, game_rules.fight_balance)
 	return result
 
 

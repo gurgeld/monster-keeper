@@ -39,8 +39,9 @@ func duelist(age: int) -> Duelist:
 
 ## Sets the Foco and the Guarda of me, the duelist of this Rival, against opponent: with the history
 ## of the opponent until the week before week_id (absolute week), not its choice of this fight.
-func choose(me: Duelist, opponent: Duelist, week_id: int, choice_seed: int) -> void:
-	var choice := RivalChoice.choose(temperament, me, opponent, opponent.history.before_week(week_id), choice_seed)
+func choose(me: Duelist, opponent: Duelist, week_id: int, choice_seed: int, balance: FightBalance) -> void:
+	var choice := RivalChoice.choose(temperament, me, opponent, opponent.history.before_week(week_id), choice_seed,
+		balance)
 	me.focus = choice[0]
 	me.guard = choice[1]
 

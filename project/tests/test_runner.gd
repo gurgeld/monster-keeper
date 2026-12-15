@@ -4137,17 +4137,17 @@ func test_history_keeps_5_fights_and_the_counts_restart_in_week_1() -> bool:
 		if bout["a"] == id or bout["b"] == id:
 			fights += 1
 	var counted := func(counts: Array[int]) -> int: return counts.reduce(func(sum: int, n: int) -> int: return sum + n, 0)
-	check(fights > FightHistory.SIZE and rival.history.recent.size() == FightHistory.SIZE,
+	check(fights > 5 and rival.history.recent.size() == 5,
 		"the history keeps the last 5 fights (%d fights, got %d)" % [fights, rival.history.recent.size()])
 	check(counted.call(rival.history.focus_counts) == fights and counted.call(rival.history.guard_counts) == fights,
 		"the counts have every fight of the season")
-	check(counted.call(dragon.history.focus_counts) > FightHistory.SIZE, "the dragon counts its matches")
+	check(counted.call(dragon.history.focus_counts) > 5, "the dragon counts its matches")
 	advance_to(game, 53)
 	check(rival.history.focus_counts == [0, 0, 0, 0] and rival.history.guard_counts == [0, 0, 0, 0],
 		"the counts of the Rival restart in week 1")
 	check(dragon.history.focus_counts == [0, 0, 0, 0] and dragon.history.guard_counts == [0, 0, 0, 0],
 		"the counts of the dragon restart in week 1")
-	check(rival.history.recent.size() == FightHistory.SIZE and dragon.history.recent.size() == FightHistory.SIZE,
+	check(rival.history.recent.size() == 5 and dragon.history.recent.size() == 5,
 		"the last fights stay in week 1")
 	return true
 
@@ -4222,7 +4222,7 @@ func test_stubborn_rival_focuses_its_highest_stat_and_guards_the_highest_stat_of
 	var opponent := chooser([200, 100, 600], [0.5, 2.0, 2.0])
 	# Its history and the resistances of the opponent change nothing.
 	var fights: Array[Dictionary] = [past_fight(Duelist.STRIKE, Duelist.FIRE, [Duelist.STRIKE])]
-	check(RivalChoice.choose(RivalChoice.STUBBORN, me, opponent, fights, 1) == [Duelist.BITE, Duelist.FIRE],
+	check(RivalChoice.choose(RivalChoice.STUBBORN, me, opponent, fights, 1, fight_balance()) == [Duelist.BITE, Duelist.FIRE],
 		"Teimoso: Foco Mordida (its 500), Guarda Fogo (the 600 of the opponent)")
 	return true
 
@@ -4236,9 +4236,9 @@ func test_studious_rival_focuses_the_highest_damage_and_guards_the_most_used_foc
 	var fights: Array[Dictionary] = [past_fight(Duelist.FIRE, Duelist.STRIKE, [Duelist.FIRE]),
 		past_fight(Duelist.FIRE, Duelist.STRIKE, [Duelist.FIRE]), past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]),
 		past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]), past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE])]
-	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1) == [Duelist.STRIKE, Duelist.FIRE],
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1, fight_balance()) == [Duelist.STRIKE, Duelist.FIRE],
 		"Estudioso: Foco Golpe (damage 60), Guarda Fogo (2 of the last 3 fights; the older Mordidas do not count)")
-	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, [] as Array[Dictionary], 1) == [Duelist.STRIKE, Duelist.STRIKE],
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, [] as Array[Dictionary], 1, fight_balance()) == [Duelist.STRIKE, Duelist.STRIKE],
 		"Estudioso with no fights of the opponent: the Guarda of the Teimoso (its 600 of Golpe)")
 	return true
 
@@ -4249,19 +4249,19 @@ func test_studious_rival_counts_each_attack_of_a_free_fight_and_breaks_a_tie_by_
 	# Livre with Mordida and Fogo tied: 1 for each. Mordida 2, Fogo 1.
 	var fights: Array[Dictionary] = [past_fight(Duelist.FREE, Duelist.OPEN, [Duelist.BITE, Duelist.FIRE]),
 		past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]), past_fight(Duelist.STRIKE, Duelist.OPEN, [Duelist.STRIKE])]
-	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1)[1] == Duelist.BITE,
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1, fight_balance())[1] == Duelist.BITE,
 		"each tied attack of a Livre fight counts 1")
 	# Golpe 1, Mordida 1, Fogo 1: the last Foco (Fogo) wins the tie.
 	fights = [past_fight(Duelist.FIRE, Duelist.OPEN, [Duelist.FIRE]), past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]),
 		past_fight(Duelist.STRIKE, Duelist.OPEN, [Duelist.STRIKE])]
-	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1)[1] == Duelist.FIRE, "a tie goes to the last Foco")
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1, fight_balance())[1] == Duelist.FIRE, "a tie goes to the last Foco")
 	# Mordida and Fogo tied in the same last fight (Livre): the first in the order Golpe, Mordida, Fogo.
 	fights = [past_fight(Duelist.FREE, Duelist.OPEN, [Duelist.BITE, Duelist.FIRE])]
-	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1)[1] == Duelist.BITE,
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1, fight_balance())[1] == Duelist.BITE,
 		"a tie in the same fight goes to the first in the order Golpe, Mordida, Fogo")
 	# A Foco fight with all chances equal (Inteligência 0) counts only its Foco.
 	fights = [past_fight(Duelist.FIRE, Duelist.OPEN, [Duelist.STRIKE, Duelist.BITE, Duelist.FIRE])]
-	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1)[1] == Duelist.FIRE, "a Foco fight counts its Foco")
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1, fight_balance())[1] == Duelist.FIRE, "a Foco fight counts its Foco")
 	return true
 
 
@@ -4271,19 +4271,19 @@ func test_clever_rival_focuses_the_2nd_damage_when_the_opponent_guards_the_1st()
 	var opponent := chooser([600, 100, 200], [2.0, 0.5, 1.0])
 	var fights: Array[Dictionary] = [past_fight(Duelist.BITE, Duelist.STRIKE, [Duelist.BITE]),
 		past_fight(Duelist.BITE, Duelist.OPEN, [Duelist.BITE]), past_fight(Duelist.BITE, Duelist.STRIKE, [Duelist.BITE])]
-	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1) == [Duelist.FIRE, Duelist.BITE],
+	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1, fight_balance()) == [Duelist.FIRE, Duelist.BITE],
 		"Esperto: Guarda Golpe in 2 of the last 3 fights, so Foco Fogo (the 2nd damage), Guarda Mordida")
-	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1) == [Duelist.STRIKE, Duelist.BITE],
+	check(RivalChoice.choose(RivalChoice.STUDIOUS, me, opponent, fights, 1, fight_balance()) == [Duelist.STRIKE, Duelist.BITE],
 		"the Estudioso does not look at the Guarda")
 	fights[0]["guard"] = Duelist.FIRE
-	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1) == [Duelist.STRIKE, Duelist.BITE],
+	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1, fight_balance()) == [Duelist.STRIKE, Duelist.BITE],
 		"Esperto: Guarda Golpe in 1 of the last 3 fights, so Foco Golpe")
 	fights.push_front(past_fight(Duelist.BITE, Duelist.STRIKE, [Duelist.BITE]))
 	fights.push_front(past_fight(Duelist.BITE, Duelist.FIRE, [Duelist.BITE]))
 	fights.push_front(past_fight(Duelist.BITE, Duelist.FIRE, [Duelist.BITE]))
-	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1)[0] == Duelist.STRIKE,
+	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, fights, 1, fight_balance())[0] == Duelist.STRIKE,
 		"Esperto: the older fights do not count")
-	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, [] as Array[Dictionary], 1) == [Duelist.STRIKE, Duelist.STRIKE],
+	check(RivalChoice.choose(RivalChoice.CLEVER, me, opponent, [] as Array[Dictionary], 1, fight_balance()) == [Duelist.STRIKE, Duelist.STRIKE],
 		"Esperto with no fights of the opponent: Foco Golpe, the Guarda of the Teimoso")
 	return true
 
@@ -4293,8 +4293,8 @@ func test_unpredictable_rival_rolls_focus_and_guard_by_the_seed() -> bool:
 	var opponent := chooser([600, 100, 200])
 	var seen := {}
 	for choice_seed in 200:
-		var choice := RivalChoice.choose(RivalChoice.UNPREDICTABLE, me, opponent, [] as Array[Dictionary], choice_seed)
-		check(choice == RivalChoice.choose(RivalChoice.UNPREDICTABLE, me, opponent, [] as Array[Dictionary], choice_seed),
+		var choice := RivalChoice.choose(RivalChoice.UNPREDICTABLE, me, opponent, [] as Array[Dictionary], choice_seed, fight_balance())
+		check(choice == RivalChoice.choose(RivalChoice.UNPREDICTABLE, me, opponent, [] as Array[Dictionary], choice_seed, fight_balance()),
 			"the same seed gives the same choice")
 		check(choice[0] in [Duelist.STRIKE, Duelist.BITE, Duelist.FIRE] and choice[1] in [Duelist.STRIKE, Duelist.BITE, Duelist.FIRE],
 			"Foco and Guarda are among the 3 attacks (no Livre, no Aberta)")

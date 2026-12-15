@@ -4,9 +4,6 @@
 class_name FightHistory
 extends RefCounted
 
-## The fights that stay in recent.
-const SIZE := 5
-
 ## The last fights, the newest first: {"opponent" (name), "focus", "guard", "attacks" (the attacks with
 ## the highest chance: the Foco, or with Livre the attacks with the highest stat), "result" (FightRules,
 ## seen from this dragon)}.
@@ -21,10 +18,10 @@ var _fights_in_week := 0
 
 
 ## Puts the fight of x against y in the 2 histories. result is the FightRules result seen from x.
-## week is the absolute week of the fight.
-static func record(x: Duelist, y: Duelist, result: int, week: int) -> void:
-	x.history._add(y.name, x, result, week)
-	y.history._add(x.name, y, -result, week)
+## week is the absolute week of the fight. balance.history_size fights stay in recent.
+static func record(x: Duelist, y: Duelist, result: int, week: int, balance: FightBalance) -> void:
+	x.history._add(y.name, x, result, week, balance.history_size)
+	y.history._add(x.name, y, -result, week, balance.history_size)
 
 
 ## The last fights before this absolute week, the newest first: a choice of this week does not see the
@@ -39,7 +36,7 @@ func restart_counts() -> void:
 	guard_counts.fill(0)
 
 
-func _add(opponent: String, duelist: Duelist, result: int, week: int) -> void:
+func _add(opponent: String, duelist: Duelist, result: int, week: int, size: int) -> void:
 	if week != _week:
 		_week = week
 		_fights_in_week = 0
@@ -52,7 +49,7 @@ func _add(opponent: String, duelist: Duelist, result: int, week: int) -> void:
 			attacks.append(attack)
 	recent.push_front({"opponent": opponent, "focus": duelist.focus, "guard": duelist.guard, "attacks": attacks,
 		"result": result})
-	recent.resize(mini(recent.size(), SIZE))
+	recent.resize(mini(recent.size(), size))
 	focus_counts[duelist.focus] += 1
 	guard_counts[duelist.guard] += 1
 
