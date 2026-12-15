@@ -271,6 +271,8 @@ func _initialize() -> void:
 		"test_saved_routine_and_template_accept_the_work",
 		"test_screens_show_the_version_of_the_project_settings",
 		"test_screens_show_the_effect_of_the_week_on_each_state_attribute",
+		"test_state_word_and_level_change_at_the_limits_of_the_state_rules",
+		"test_state_words_agree_with_the_sex_of_the_dragon",
 		"test_main_scene_opens_every_screen_of_a_new_game",
 		"test_main_scene_opens_every_screen_of_a_game_of_many_weeks",
 		"test_top_bar_follows_the_weeks_the_purchases_and_the_sales",
@@ -5493,6 +5495,58 @@ func test_screens_show_the_effect_of_the_week_on_each_state_attribute() -> bool:
 		== "Fadiga 40 → 52 — Tensão 20 → 22 — Motivação 10 → 6 — Fome 0 → -1",
 		"the text has each value at the start of the week and before the match (got %s)"
 		% Screen.state_change_text([40, 20, 10, 0], [52, 22, 6, -1]))
+	return true
+
+
+## The word and the level of a state attribute (spec #115, Palavras de estado).
+func test_state_word_and_level_change_at_the_limits_of_the_state_rules() -> bool:
+	var rules := load_rules()
+	var female := Dragon.Sex.FEMALE
+	var cases := [
+		[StateRules.FATIGUE, 49, "Bem", Components.Kind.GOOD],
+		[StateRules.FATIGUE, 50, "Cansada", Components.Kind.WARNING],
+		[StateRules.FATIGUE, 79, "Cansada", Components.Kind.WARNING],
+		[StateRules.FATIGUE, 80, "Exausta", Components.Kind.DANGER],
+		[StateRules.TENSION, 49, "Bem", Components.Kind.GOOD],
+		[StateRules.TENSION, 50, "Tensa", Components.Kind.WARNING],
+		[StateRules.TENSION, 69, "Tensa", Components.Kind.WARNING],
+		[StateRules.TENSION, 70, "Muito tensa", Components.Kind.DANGER],
+		[StateRules.HUNGER, 49, "Satisfeita", Components.Kind.GOOD],
+		[StateRules.HUNGER, 50, "Com fome", Components.Kind.WARNING],
+		[StateRules.HUNGER, 79, "Com fome", Components.Kind.WARNING],
+		[StateRules.HUNGER, 80, "Faminta", Components.Kind.DANGER],
+		[StateRules.MOTIVATION, 1, "Animada", Components.Kind.GOOD],
+		[StateRules.MOTIVATION, 0, "Desanimada", Components.Kind.WARNING],
+		[StateRules.MOTIVATION, -49, "Desanimada", Components.Kind.WARNING],
+		[StateRules.MOTIVATION, -50, "Rebelde", Components.Kind.DANGER],
+	]
+	for case: Array in cases:
+		var state := StateWords.describe(case[0], case[1], female, rules)
+		check(state == {"word": case[2], "kind": case[3]}, "%s %d is %s, level %d (got %s)"
+			% [Screen.STATE_NAMES[case[0]], case[1], case[2], case[3], state])
+	return true
+
+
+func test_state_words_agree_with_the_sex_of_the_dragon() -> bool:
+	var rules := load_rules()
+	var cases := [
+		[StateRules.FATIGUE, 60, "Cansada", "Cansado"],
+		[StateRules.FATIGUE, 90, "Exausta", "Exausto"],
+		[StateRules.TENSION, 0, "Bem", "Bem"],
+		[StateRules.TENSION, 60, "Tensa", "Tenso"],
+		[StateRules.TENSION, 90, "Muito tensa", "Muito tenso"],
+		[StateRules.HUNGER, 0, "Satisfeita", "Satisfeito"],
+		[StateRules.HUNGER, 60, "Com fome", "Com fome"],
+		[StateRules.HUNGER, 90, "Faminta", "Faminto"],
+		[StateRules.MOTIVATION, 10, "Animada", "Animado"],
+		[StateRules.MOTIVATION, -10, "Desanimada", "Desanimado"],
+		[StateRules.MOTIVATION, -90, "Rebelde", "Rebelde"],
+	]
+	for case: Array in cases:
+		var female: String = StateWords.describe(case[0], case[1], Dragon.Sex.FEMALE, rules)["word"]
+		var male: String = StateWords.describe(case[0], case[1], Dragon.Sex.MALE, rules)["word"]
+		check(female == case[2] and male == case[3], "%s %d is %s for a female and %s for a male (got %s, %s)"
+			% [Screen.STATE_NAMES[case[0]], case[1], case[2], case[3], female, male])
 	return true
 
 
