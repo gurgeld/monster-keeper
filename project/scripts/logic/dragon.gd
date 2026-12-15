@@ -113,6 +113,8 @@ func to_dict() -> Dictionary:
 		"gestation_week": gestation_week,
 		"pregnancy": pregnancy.to_dict() if pregnancy != null else null,
 		"recovery_weeks": recovery_weeks,
+		"focus": focus,
+		"guard": guard,
 	}
 
 
@@ -138,6 +140,8 @@ static func from_dict(data: Dictionary) -> Dragon:
 	if data.get("pregnancy") != null:
 		dragon.pregnancy = Egg.from_dict(data["pregnancy"])
 	dragon.recovery_weeks = int(data.get("recovery_weeks", 0))
+	dragon.focus = int(data["focus"])
+	dragon.guard = int(data["guard"])
 	return dragon
 
 

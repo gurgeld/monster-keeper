@@ -198,6 +198,8 @@ func _initialize() -> void:
 		"test_fight_choice_starts_free_and_open_and_stays_until_changed",
 		"test_fight_choice_refuses_values_out_of_the_lists",
 		"test_guard_of_the_player_changes_the_friendly_the_championship_and_the_imperial",
+		"test_save_keeps_the_fight_choice",
+		"test_version_8_save_gets_free_and_open",
 		"test_friendly_entry_refusals",
 		"test_refusal_turns_a_friendly_into_a_defeat_by_walkover",
 		"test_1_competition_per_dragon_per_week",
@@ -3975,6 +3977,38 @@ func test_guard_of_the_player_changes_the_friendly_the_championship_and_the_impe
 		game.set_fight_choice(game.dragons[0].id, Duelist.FREE, guard)
 		result = game.advance_week()["imperial_matches"][0]["result"]
 		check(result == expected, "Torneio Imperial, Guarda %d: result %d (got %d)" % [guard, expected, result])
+	return true
+
+
+func test_save_keeps_the_fight_choice() -> bool:
+	var game := game_with_dragon(545)
+	var dragon: Dragon = game.dragons[0]
+	game.set_fight_choice(dragon.id, Duelist.BITE, Duelist.FIRE)
+	var data := SaveFormat.make(game, {})
+	var parsed := SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a save with a choice opens")
+	var loaded: Dragon = Game.from_dict(parsed["data"]["game"], load_rules()).dragons[0]
+	check(loaded.focus == Duelist.BITE and loaded.guard == Duelist.FIRE, "the Foco and the Guarda survive the save")
+	data["game"]["dragons"][0]["focus"] = 4
+	check(SaveFormat.parse(JSON.stringify(data))["status"] == SaveFormat.Status.INVALID, "a Foco out of the list is invalid")
+	data["game"]["dragons"][0]["focus"] = Duelist.BITE
+	data["game"]["dragons"][0].erase("guard")
+	check(SaveFormat.parse(JSON.stringify(data))["status"] == SaveFormat.Status.INVALID, "a dragon with no Guarda is invalid")
+	return true
+
+
+func test_version_8_save_gets_free_and_open() -> bool:
+	check(SaveFormat.CURRENT_VERSION >= 9, "the Foco and the Guarda change the save version")
+	var game := game_with_dragon(546)
+	game.set_fight_choice(game.dragons[0].id, Duelist.BITE, Duelist.FIRE)
+	var data := SaveFormat.make(game, {})
+	data["save_version"] = 8
+	data["game"]["dragons"][0].erase("focus")
+	data["game"]["dragons"][0].erase("guard")
+	var parsed := SaveFormat.parse(JSON.stringify(data))
+	check(parsed["status"] == SaveFormat.Status.OK, "a version 8 save opens")
+	var loaded: Dragon = Game.from_dict(parsed["data"]["game"], load_rules()).dragons[0]
+	check(loaded.focus == Duelist.FREE and loaded.guard == Duelist.OPEN, "the migration gives Livre and Aberta")
 	return true
 
 

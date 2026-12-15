@@ -1505,6 +1505,9 @@ static func _is_dragon(dragon: Variant) -> bool:
 		return false
 	if dragon.get("pregnancy") != null and not _is_egg(dragon["pregnancy"]):
 		return false
+	if not (_has_whole_numbers(dragon, ["focus", "guard"]) and int(dragon["focus"]) in range(Duelist.FREE + 1)
+			and int(dragon["guard"]) in range(Duelist.OPEN + 1)):
+		return false
 	var routine: Variant = dragon.get("routine")
 	return routine is Dictionary and _is_routine_lists(routine) and _is_whole_number(routine.get("next_step"))
 
